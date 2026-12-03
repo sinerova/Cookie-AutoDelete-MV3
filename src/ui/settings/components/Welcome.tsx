@@ -45,6 +45,10 @@ const displayReleaseNotes = (releases: ReleaseNote[]) => {
   );
 };
 
+// The review links point at the store listings. Turn this on once the extension is
+// published to the Chrome Web Store / Firefox Add-ons and update the URLs below.
+const SHOW_REVIEW_LINK = false;
+
 // Get the review link for different browsers
 const getReviewLink = (bName: browserName = detectBrowser()) => {
   switch (bName) {
@@ -103,14 +107,18 @@ const Welcome: React.FunctionComponent<WelcomeProps> = ({
       <a href="https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/wiki/FAQ:-Common-Questions-and-Issues">
         <span>{`${browser.i18n.getMessage('faqText')}`}</span>
       </a>
-      <br />
-      <br />
-      <a href={getReviewLink(bName)}>
-        {browser.i18n.getMessage(
-          'reviewLinkMessage',
-          browser.i18n.getMessage('extensionName'),
-        )}
-      </a>
+      {SHOW_REVIEW_LINK && (
+        <>
+          <br />
+          <br />
+          <a href={getReviewLink(bName)}>
+            {browser.i18n.getMessage(
+              'reviewLinkMessage',
+              browser.i18n.getMessage('extensionName'),
+            )}
+          </a>
+        </>
+      )}
       <hr />
       <h2>{browser.i18n.getMessage('releaseNotesText')}</h2>
 
@@ -118,7 +126,7 @@ const Welcome: React.FunctionComponent<WelcomeProps> = ({
       <p>
         {browser.i18n.getMessage('oldReleasesText')}{' '}
         <a
-          href="https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/releases"
+          href="https://github.com/sinerova/Cookie-AutoDelete-MV3/releases"
           target="_blank"
           rel="noreferrer"
         >
