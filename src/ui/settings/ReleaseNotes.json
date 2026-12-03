@@ -1,9 +1,16 @@
 {
   "releases": [
     {
+      "version": "4.1.0",
+      "notes": [
+        "Added:  Light and dark mode.  The popup and the settings pages follow the system by default and switch live; Settings > Extension Options > Theme lets you pick Automatic, Light or Dark.",
+        "Changed:  The About and Welcome links for issues and releases, and the extension's homepage, now point to the Cookie-AutoDelete-MV3 repository.",
+        "Changed:  The store review link is hidden until the extension is published to the browser stores."
+      ]
+    },
+    {
       "version": "4.0.0",
       "notes": [
-        "Added:  Light and dark mode.  The popup and the settings pages follow the system by default; Settings > Extension Options lets you pick Light or Dark.",
         "Changed:  Cookie AutoDelete is now a Manifest V3 extension (required by Chrome).  Minimum versions are Chrome 130 and Firefox 140.",
         "Changed:  Automatic cleaning keeps working when the browser suspends the extension in the background.",
         "Changed:  Updated all dependencies and the build tooling.  The interface now uses Bootstrap 5 and React 19.",
