@@ -64,7 +64,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Cookie-AutoDelete/Cookie-AutoDelete.git"
+    "url": "https://github.com/sinerova/Cookie-AutoDelete-MV3.git"
   },
   "author": "Kenny Do",
   "contributors": [
@@ -75,7 +75,7 @@
   ],
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/issues"
+    "url": "https://github.com/sinerova/Cookie-AutoDelete-MV3/issues"
   },
-  "homepage": "https://github.com/Cookie-AutoDelete/Cookie-AutoDelete#readme"
+  "homepage": "https://github.com/sinerova/Cookie-AutoDelete-MV3#readme"
 }
