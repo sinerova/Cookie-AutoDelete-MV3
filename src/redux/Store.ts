@@ -12,13 +12,10 @@
  */
 /* istanbul ignore file: Redux stuff.*/
 
-import {
-  applyMiddleware,
-  legacy_createStore as createStore,
-  type Store,
-} from 'redux';
+import { applyMiddleware, legacy_createStore as createStore } from 'redux';
 import { thunk } from 'redux-thunk';
-import { type ReduxAction, ReduxConstants } from '../typings/ReduxConstants';
+import type { AppStore } from '../services/StoreUser';
+import { ReduxConstants } from '../typings/ReduxConstants';
 import {
   addExpression,
   clearActivities,
@@ -52,8 +49,5 @@ export const actions: { [key in ReduxConstants]?: any } = {
   UPDATE_SETTING: updateSetting,
 };
 
-export default (state = {}): Store<State, ReduxAction> =>
-  createStore(reducer, state, applyMiddleware(thunk)) as unknown as Store<
-    State,
-    ReduxAction
-  >;
+export default (state = {}): AppStore =>
+  createStore(reducer, state, applyMiddleware(thunk)) as unknown as AppStore;

@@ -62,7 +62,7 @@ export default class CleanupScheduler extends StoreUser {
       await removeSession('pendingCleanupAt');
       await browser.alarms.clear(CLEANUP_ALARM);
       if (getSetting(StoreUser.store.getState(), SettingID.ACTIVE_MODE)) {
-        StoreUser.store.dispatch<any>(
+        StoreUser.store.dispatch(
           cookieCleanup({
             greyCleanup: false,
             ignoreOpenTabs: false,

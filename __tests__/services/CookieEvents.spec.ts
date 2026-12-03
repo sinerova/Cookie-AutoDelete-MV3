@@ -82,6 +82,23 @@ describe('CookieEvents', () => {
       );
     });
 
+    it('should look at the tabs once for a burst of cookie changes', async () => {
+      when(global.browser.tabs.query)
+        .calledWith({ active: true, windowType: 'normal' })
+        .mockResolvedValue([defaultTab] as never);
+      global.browser.tabs.query.mockClear();
+      const burst = ['a', 'b', 'c', 'd'].map((name) =>
+        CookieEvents.onCookieChanged({
+          removed: false,
+          cookie: { ...defaultCookie, name },
+          cause: 'explicit',
+        }),
+      );
+      await Promise.all(burst);
+      expect(global.browser.tabs.query).toHaveBeenCalledTimes(1);
+      expect(spyTabUpdate).toHaveBeenCalledTimes(1);
+    });
+
     it('should not force tab update if tab url is undefined', async () => {
       when(global.browser.tabs.query)
         .calledWith({ active: true, windowType: 'normal' })
