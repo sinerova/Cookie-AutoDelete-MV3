@@ -19,13 +19,16 @@ import { createUIStore } from '../../redux/StoreBridge';
 import { isChrome } from '../../services/Libs';
 import ErrorBoundary from '../common_components/ErrorBoundary';
 import fontAwesomeImports from '../font-awesome-imports';
+import { followStoreTheme, initTheme } from '../theme';
 import App from './App';
 
 fontAwesomeImports();
+initTheme();
 
 async function initApp() {
   // Resolves once the background has sent the state (and reconnects if it sleeps).
   const store = (await createUIStore()) as unknown as Store;
+  followStoreTheme(store);
   const mountNode = document.createElement('div');
   document.body.appendChild(mountNode);
 

@@ -124,6 +124,10 @@ export const initialState: State = {
       name: SettingID.STAT_LOGGING,
       value: true,
     },
+    [SettingID.THEME]: {
+      name: SettingID.THEME,
+      value: 'auto',
+    },
   },
   activityLog: [],
   cache: {},

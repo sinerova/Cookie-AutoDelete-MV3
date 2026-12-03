@@ -203,7 +203,7 @@ class App extends Component<PopupAppComponentProps, InitialState> {
           className="row pt-2"
           style={{
             alignItems: 'center',
-            backgroundColor: 'rgba(0, 0, 0, 0.05)',
+            backgroundColor: 'var(--cad-bar-bg)',
             justifyContent: 'center',
           }}
         >
@@ -217,8 +217,8 @@ class App extends Component<PopupAppComponentProps, InitialState> {
           className="row justify-content-center p-1"
           style={{
             alignItems: 'center',
-            backgroundColor: 'rgba(0, 0, 0, 0.05)',
-            borderBottom: '1px solid rgba(0, 0, 0, 0.1)',
+            backgroundColor: 'var(--cad-bar-bg)',
+            borderBottom: '1px solid var(--cad-bar-border)',
           }}
         >
           <IconButton

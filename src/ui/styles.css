@@ -60,3 +60,72 @@
   padding-left: calc(var(--bs-gutter-x) * 0.5);
   padding-right: calc(var(--bs-gutter-x) * 0.5);
 }
+
+/*
+ * Light and dark mode. Bootstrap 5.3 colors its own components from the data-bs-theme
+ * attribute on <html> (set by src/ui/theme.ts). Light mode keeps the exact colors of the
+ * version without themes; the rules below only cover what Bootstrap leaves unthemed.
+ */
+:root {
+  --cad-bar-bg: rgba(0, 0, 0, 0.05);
+  --cad-bar-border: rgba(0, 0, 0, 0.1);
+  --cad-label-hover: #d3d3d3;
+  --cad-muted: #777;
+}
+/* Without this a forced Light on a dark system gets dark scrollbars and dropdowns. */
+[data-bs-theme='light'] {
+  color-scheme: light;
+}
+[data-bs-theme='dark'] {
+  --cad-bar-bg: rgba(255, 255, 255, 0.05);
+  --cad-bar-border: rgba(255, 255, 255, 0.1);
+  --cad-label-hover: rgba(255, 255, 255, 0.1);
+  --cad-muted: #9aa0a6;
+}
+
+/* The light buttons stay bright in dark mode; keep them in the dark palette. */
+[data-bs-theme='dark'] .btn-light {
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-bg: var(--bs-tertiary-bg);
+  --bs-btn-border-color: var(--bs-border-color);
+  --bs-btn-hover-color: var(--bs-body-color);
+  --bs-btn-hover-bg: var(--bs-secondary-bg);
+  --bs-btn-hover-border-color: var(--bs-border-color);
+  --bs-btn-active-color: var(--bs-body-color);
+  --bs-btn-active-bg: var(--bs-secondary-bg);
+  --bs-btn-active-border-color: var(--bs-border-color);
+  --bs-btn-disabled-color: var(--bs-body-color);
+  --bs-btn-disabled-bg: var(--bs-tertiary-bg);
+  --bs-btn-disabled-border-color: var(--bs-border-color);
+}
+
+/* A near black button disappears on a dark page; lift it a little. */
+[data-bs-theme='dark'] .btn-dark {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: #495057;
+  --bs-btn-border-color: #5c636a;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #5c636a;
+  --bs-btn-hover-border-color: #6c757d;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #6c757d;
+  --bs-btn-active-border-color: #6c757d;
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: #495057;
+  --bs-btn-disabled-border-color: #5c636a;
+}
+[data-bs-theme='dark'] .btn-outline-dark {
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-border-color: var(--bs-border-color);
+  --bs-btn-hover-color: var(--bs-body-bg);
+  --bs-btn-hover-bg: var(--bs-body-color);
+  --bs-btn-hover-border-color: var(--bs-body-color);
+  --bs-btn-active-color: var(--bs-body-bg);
+  --bs-btn-active-bg: var(--bs-body-color);
+  --bs-btn-active-border-color: var(--bs-body-color);
+}
+
+/* Native look of the theme choice on the settings page. */
+.btn-check:focus-visible + .btn {
+  box-shadow: 0 0 0 0.25rem rgba(var(--bs-primary-rgb), 0.35);
+}
