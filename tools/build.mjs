@@ -193,7 +193,7 @@ const purgeCss = async () => {
       g.replaceAll('\\', '/'),
     ),
     css: [{ raw: fs.readFileSync(cssFile, 'utf8') }],
-    safelist: { standard: CSS_SAFELIST },
+    safelist: { standard: CSS_SAFELIST, variables: [/^--cad-/] },
     variables: true,
   });
   fs.writeFileSync(cssFile, result.css);

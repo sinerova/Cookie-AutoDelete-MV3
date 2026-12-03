@@ -3,6 +3,7 @@
     {
       "version": "4.0.0",
       "notes": [
+        "Added:  Light and dark mode.  The popup and the settings pages follow the system by default; Settings > Extension Options lets you pick Light or Dark.",
         "Changed:  Cookie AutoDelete is now a Manifest V3 extension (required by Chrome).  Minimum versions are Chrome 130 and Firefox 140.",
         "Changed:  Automatic cleaning keeps working when the browser suspends the extension in the background.",
         "Changed:  Updated all dependencies and the build tooling.  The interface now uses Bootstrap 5 and React 19.",

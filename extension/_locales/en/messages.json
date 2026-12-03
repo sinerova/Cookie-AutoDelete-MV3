@@ -1053,6 +1053,22 @@
     "message": "Size of Popup (in px)",
     "description": "Size of Popup (in px). This sets the font size in the Popup."
   },
+  "themeText": {
+    "message": "Theme",
+    "description": "Label of the light / dark mode choice on the settings page."
+  },
+  "themeAutoText": {
+    "message": "Automatic",
+    "description": "Theme choice that follows the light / dark mode of the system or browser."
+  },
+  "themeLightText": {
+    "message": "Light",
+    "description": "Theme choice that always uses the light mode."
+  },
+  "themeDarkText": {
+    "message": "Dark",
+    "description": "Theme choice that always uses the dark mode."
+  },
   "sizeSettingText": {
     "message": "Size of Setting Pages (in px)",
     "description": "Size of Setting Pages (in px). This sets the font size in the Setting Pages."

@@ -11,7 +11,7 @@
  * SOFTWARE.
  */
 body {
-  color: #777;
+  color: var(--cad-muted, #777);
 }
 
 .sidebar-version {
@@ -259,4 +259,13 @@ Hides the menu at `48em`, but modify this based on your app's needs
     margin-left: 150px;
     position: relative;
   }
+}
+
+/* Dark mode: body text uses the Bootstrap dark palette and the dark sidebar gets an edge. */
+[data-bs-theme='dark'] body {
+  color: var(--bs-body-color);
+}
+
+[data-bs-theme='dark'] .menu {
+  border-right: 1px solid var(--bs-border-color);
 }

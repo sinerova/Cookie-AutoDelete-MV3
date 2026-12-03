@@ -19,7 +19,7 @@
 }
 
 label:hover {
-  background-color: #d3d3d3;
+  background-color: var(--cad-label-hover, #d3d3d3);
   cursor: pointer;
 }
 
