@@ -38,6 +38,7 @@ export enum SettingID {
   SIZE_POPUP = 'sizePopup',
   SIZE_SETTING = 'sizeSetting',
   STAT_LOGGING = 'statLogging',
+  THEME = 'theme',
 }
 
 export enum ListType {

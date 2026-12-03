@@ -30,6 +30,7 @@ import { ReduxAction } from '../../../typings/ReduxConstants';
 import CheckboxSetting from '../../common_components/CheckboxSetting';
 import IconButton from '../../common_components/IconButton';
 import SelectInput from '../../common_components/SelectInput';
+import { normalizeTheme } from '../../theme';
 import { downloadObjectAsJSON } from '../../UILibs';
 import SettingsTooltip from './SettingsTooltip';
 
@@ -44,6 +45,12 @@ const styles = {
     margin: '0 5px',
   },
 };
+
+const THEME_OPTIONS = [
+  { messageKey: 'themeAutoText', value: 'auto' },
+  { messageKey: 'themeLightText', value: 'light' },
+  { messageKey: 'themeDarkText', value: 'dark' },
+] as const;
 
 interface OwnProps {
   style?: React.CSSProperties;
@@ -565,6 +572,38 @@ class Settings extends React.Component<SettingProps> {
             <SettingsTooltip
               hrefURL={'#enable-popup-when-new-version-is-released'}
             />
+          </div>
+          <div className="mb-2 d-flex align-items-center flex-wrap gap-2">
+            <span id="themeLabel">{browser.i18n.getMessage('themeText')}</span>
+            <div
+              className="btn-group"
+              role="radiogroup"
+              aria-labelledby="themeLabel"
+            >
+              {THEME_OPTIONS.map(({ value, messageKey }) => (
+                <React.Fragment key={value}>
+                  <input
+                    type="radio"
+                    className="btn-check"
+                    name={SettingID.THEME}
+                    id={`theme-${value}`}
+                    autoComplete="off"
+                    checked={
+                      normalizeTheme(settings[SettingID.THEME]?.value) === value
+                    }
+                    onChange={() =>
+                      onUpdateSetting({ name: SettingID.THEME, value })
+                    }
+                  />
+                  <label
+                    className="btn btn-outline-primary"
+                    htmlFor={`theme-${value}`}
+                  >
+                    {browser.i18n.getMessage(messageKey)}
+                  </label>
+                </React.Fragment>
+              ))}
+            </div>
           </div>
           <div className="mb-2">
             <SelectInput

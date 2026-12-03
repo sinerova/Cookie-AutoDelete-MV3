@@ -51,8 +51,8 @@ const CleanCollapseGroup: React.FunctionComponent<
       role="group"
       style={{
         alignItems: 'center',
-        backgroundColor: 'rgba(0, 0, 0, 0.05)',
-        borderBottom: '1px solid rgba(0, 0, 0, 0.1)',
+        backgroundColor: 'var(--cad-bar-bg)',
+        borderBottom: '1px solid var(--cad-bar-border)',
         padding: '4px 4px 8px 4px',
       }}
     >

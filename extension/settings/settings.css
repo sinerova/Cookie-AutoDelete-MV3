@@ -26,7 +26,7 @@ input {
 }
 
 label:hover {
-  background-color: #d3d3d3;
+  background-color: var(--cad-label-hover, #d3d3d3);
   cursor: pointer;
 }
 
@@ -89,7 +89,7 @@ td {
 }
 
 .tooltipCustom {
-  color: #777;
+  color: var(--cad-muted, #777);
   cursor: pointer;
   font-weight: 700;
   margin-left: 5px;
@@ -122,4 +122,19 @@ td {
   .container {
     padding-top: 1em;
   }
+}
+
+/* Dark mode: the sidebar's grey-on-grey selection is hard to read; use a tinted row. */
+[data-bs-theme='dark'] .pure-menu-item:hover {
+  background-color: #2f353d;
+}
+
+[data-bs-theme='dark'] .pure-menu-selected,
+[data-bs-theme='dark'] .pure-menu-selected:hover {
+  background: #1f3a5f !important;
+  background-color: #1f3a5f;
+}
+
+[data-bs-theme='dark'] .pure-menu-selected span {
+  color: #fff;
 }

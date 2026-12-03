@@ -68,6 +68,7 @@ const settingOrder = [
   SettingID.ENABLE_NEW_POPUP,
   SettingID.SIZE_POPUP,
   SettingID.SIZE_SETTING,
+  SettingID.THEME,
   SettingID.CONTEXT_MENUS,
   SettingID.DEBUG_MODE,
 ];
