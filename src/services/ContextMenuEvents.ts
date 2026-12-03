@@ -34,6 +34,20 @@ import {
 import StoreUser from './StoreUser';
 import { ListType, SettingID, SiteDataType } from '../typings/Enums';
 
+const EXPRESSION_SOURCES = [
+  { context: 'link', key: 'LINK', title: 'Link' },
+  { context: 'page', key: 'PAGE', title: 'Page' },
+  { context: 'selection', key: 'SELECT', title: 'Text' },
+] as const;
+const EXPRESSION_SCOPES = [
+  { key: 'DOMAIN', subs: false, title: 'Domain' },
+  { key: 'SUBS', subs: true, title: 'Subdomain' },
+] as const;
+const EXPRESSION_LISTS = [
+  { key: 'GREY', listType: ListType.GREY, title: 'toGreyListText' },
+  { key: 'WHITE', listType: ListType.WHITE, title: 'toWhiteListText' },
+] as const;
+
 export default class ContextMenuEvents extends StoreUser {
   public static MenuID = {
     ACTIVE_MODE: 'cad-active-mode',
@@ -66,6 +80,27 @@ export default class ContextMenuEvents extends StoreUser {
     SEPARATOR_EXPRESSION: 'cad-separator-expression',
     SETTINGS: 'cad-settings',
   };
+
+  /** The id of a menu item, by its MenuID key. */
+  protected static menuId(key: string): string {
+    return ContextMenuEvents.MenuID[
+      key as keyof typeof ContextMenuEvents.MenuID
+    ];
+  }
+
+  /** The "add expression" menu item with this id, if it is one. */
+  protected static expressionRule(menuItemId: string | number) {
+    for (const source of EXPRESSION_SOURCES) {
+      for (const scope of EXPRESSION_SCOPES) {
+        for (const list of EXPRESSION_LISTS) {
+          const name = `${source.key}_ADD_${list.key}_${scope.key}`;
+          if (ContextMenuEvents.menuId(name) === menuItemId)
+            return { list, name, scope, source };
+        }
+      }
+    }
+    return undefined;
+  }
 
   public static menuInit(): void {
     if (!browser.contextMenus) return;
@@ -120,125 +155,38 @@ export default class ContextMenuEvents extends StoreUser {
       id: ContextMenuEvents.MenuID.SEPARATOR_EXPRESSION,
       type: 'separator',
     });
-    // Add Expression Option Group - page
+    // Add Expression Option Group: link / page / selection, each for the domain and its subdomains.
     ContextMenuEvents.menuCreate({
       contexts: ['link', 'page', 'selection'],
       id: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
       title: browser.i18n.getMessage('contextMenusParentExpression'),
     });
-    // Link Group
-    ContextMenuEvents.menuCreate({
-      contexts: ['link'],
-      id: ContextMenuEvents.MenuID.PARENT_LINK_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
-      title: browser.i18n.getMessage('contextMenusSelectedDomainLink'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['link'],
-      id: ContextMenuEvents.MenuID.LINK_ADD_GREY_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_LINK_DOMAIN,
-      title: browser.i18n.getMessage('toGreyListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['link'],
-      id: ContextMenuEvents.MenuID.LINK_ADD_WHITE_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_LINK_DOMAIN,
-      title: browser.i18n.getMessage('toWhiteListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['link'],
-      id: ContextMenuEvents.MenuID.PARENT_LINK_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
-      title: browser.i18n.getMessage('contextMenusSelectedSubdomainLink'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['link'],
-      id: ContextMenuEvents.MenuID.LINK_ADD_GREY_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_LINK_SUBS,
-      title: browser.i18n.getMessage('toGreyListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['link'],
-      id: ContextMenuEvents.MenuID.LINK_ADD_WHITE_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_LINK_SUBS,
-      title: browser.i18n.getMessage('toWhiteListText'),
-    });
-    // Page Group
-    ContextMenuEvents.menuCreate({
-      contexts: ['page'],
-      id: ContextMenuEvents.MenuID.PARENT_PAGE_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
-      title: browser.i18n.getMessage('contextMenusSelectedDomainPage'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['page'],
-      id: ContextMenuEvents.MenuID.PAGE_ADD_GREY_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_PAGE_DOMAIN,
-      title: browser.i18n.getMessage('toGreyListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['page'],
-      id: ContextMenuEvents.MenuID.PAGE_ADD_WHITE_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_PAGE_DOMAIN,
-      title: browser.i18n.getMessage('toWhiteListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['page'],
-      id: ContextMenuEvents.MenuID.PARENT_PAGE_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
-      title: browser.i18n.getMessage('contextMenusSelectedSubdomainPage'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['page'],
-      id: ContextMenuEvents.MenuID.PAGE_ADD_GREY_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_PAGE_SUBS,
-      title: browser.i18n.getMessage('toGreyListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['page'],
-      id: ContextMenuEvents.MenuID.PAGE_ADD_WHITE_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_PAGE_SUBS,
-      title: browser.i18n.getMessage('toWhiteListText'),
-    });
-    // Selection Group
-    ContextMenuEvents.menuCreate({
-      contexts: ['selection'],
-      id: ContextMenuEvents.MenuID.PARENT_SELECT_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
-      title: browser.i18n.getMessage('contextMenusSelectedDomainText', ['%s']),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['selection'],
-      id: ContextMenuEvents.MenuID.SELECT_ADD_GREY_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_SELECT_DOMAIN,
-      title: browser.i18n.getMessage('toGreyListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['selection'],
-      id: ContextMenuEvents.MenuID.SELECT_ADD_WHITE_DOMAIN,
-      parentId: ContextMenuEvents.MenuID.PARENT_SELECT_DOMAIN,
-      title: browser.i18n.getMessage('toWhiteListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['selection'],
-      id: ContextMenuEvents.MenuID.PARENT_SELECT_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
-      title: browser.i18n.getMessage('contextMenusSelectedSubdomainText', [
-        '%s',
-      ]),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['selection'],
-      id: ContextMenuEvents.MenuID.SELECT_ADD_GREY_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_SELECT_SUBS,
-      title: browser.i18n.getMessage('toGreyListText'),
-    });
-    ContextMenuEvents.menuCreate({
-      contexts: ['selection'],
-      id: ContextMenuEvents.MenuID.SELECT_ADD_WHITE_SUBS,
-      parentId: ContextMenuEvents.MenuID.PARENT_SELECT_SUBS,
-      title: browser.i18n.getMessage('toWhiteListText'),
-    });
+    for (const source of EXPRESSION_SOURCES) {
+      for (const scope of EXPRESSION_SCOPES) {
+        const parentId = ContextMenuEvents.menuId(
+          `PARENT_${source.key}_${scope.key}`,
+        );
+        ContextMenuEvents.menuCreate({
+          contexts: [source.context],
+          id: parentId,
+          parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
+          title: browser.i18n.getMessage(
+            `contextMenusSelected${scope.title}${source.title}`,
+            source.key === 'SELECT' ? ['%s'] : undefined,
+          ),
+        });
+        for (const list of EXPRESSION_LISTS) {
+          ContextMenuEvents.menuCreate({
+            contexts: [source.context],
+            id: ContextMenuEvents.menuId(
+              `${source.key}_ADD_${list.key}_${scope.key}`,
+            ),
+            parentId,
+            title: browser.i18n.getMessage(list.title),
+          });
+        }
+      }
+    }
     // Separator
     ContextMenuEvents.menuCreate({
       id: ContextMenuEvents.MenuID.SEPARATOR_ACTIVE_MODE,
@@ -440,6 +388,49 @@ export default class ContextMenuEvents extends StoreUser {
       return;
     }
 
+    const rule = ContextMenuEvents.expressionRule(info.menuItemId);
+    if (rule) {
+      const url = rule.source.key === 'LINK' ? info.linkUrl : info.pageUrl;
+      cadLog(
+        {
+          msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was ${rule.name}.`,
+          x: {
+            selectionText: info.selectionText,
+            url,
+            hostname:
+              rule.source.key === 'SELECT' ? undefined : getHostname(url),
+            cookieStoreId,
+            parsedCookieStoreId: parseCookieStoreId(
+              contextualIdentities,
+              cookieStoreId,
+            ),
+          },
+        },
+        debug,
+      );
+      const prefix = rule.scope.subs ? '*.' : '';
+      if (rule.source.key === 'SELECT') {
+        // A selection may hold several comma separated domains.
+        selectionText
+          .trim()
+          .split(',')
+          .forEach((text) => {
+            ContextMenuEvents.addNewExpression(
+              `${prefix}${encodeURI(text.trim())}`,
+              rule.list.listType,
+              cookieStoreId,
+            );
+          });
+      } else {
+        ContextMenuEvents.addNewExpression(
+          `${prefix}${getHostname(url)}`,
+          rule.list.listType,
+          cookieStoreId,
+        );
+      }
+      return;
+    }
+
     switch (info.menuItemId) {
       case ContextMenuEvents.MenuID.CLEAN:
         cadLog(
@@ -448,7 +439,7 @@ export default class ContextMenuEvents extends StoreUser {
           },
           debug,
         );
-        StoreUser.store.dispatch<any>(
+        StoreUser.store.dispatch(
           cookieCleanup({
             greyCleanup: false,
             ignoreOpenTabs: false,
@@ -462,320 +453,12 @@ export default class ContextMenuEvents extends StoreUser {
           },
           debug,
         );
-        StoreUser.store.dispatch<any>(
+        StoreUser.store.dispatch(
           cookieCleanup({
             greyCleanup: false,
             ignoreOpenTabs: true,
           }),
         );
-        break;
-      case ContextMenuEvents.MenuID.LINK_ADD_GREY_DOMAIN:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was LINK_ADD_GREY_DOMAIN.`,
-            x: {
-              linkUrl: info.linkUrl,
-              hostname: getHostname(info.linkUrl),
-              cookieStoreId,
-            },
-          },
-          debug,
-        );
-        ContextMenuEvents.addNewExpression(
-          getHostname(info.linkUrl),
-          ListType.GREY,
-          cookieStoreId,
-        );
-        break;
-      case ContextMenuEvents.MenuID.LINK_ADD_WHITE_DOMAIN:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was LINK_ADD_WHITE_DOMAIN.`,
-            x: {
-              linkUrl: info.linkUrl,
-              hostname: getHostname(info.linkUrl),
-              cookieStoreId,
-            },
-          },
-          debug,
-        );
-        ContextMenuEvents.addNewExpression(
-          getHostname(info.linkUrl),
-          ListType.WHITE,
-          cookieStoreId,
-        );
-        break;
-      case ContextMenuEvents.MenuID.LINK_ADD_GREY_SUBS:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was LINK_ADD_GREY_SUBS.`,
-            x: {
-              linkUrl: info.linkUrl,
-              hostname: getHostname(info.linkUrl),
-              cookieStoreId,
-            },
-          },
-          debug,
-        );
-        ContextMenuEvents.addNewExpression(
-          `*.${getHostname(info.linkUrl)}`,
-          ListType.GREY,
-          cookieStoreId,
-        );
-        break;
-      case ContextMenuEvents.MenuID.LINK_ADD_WHITE_SUBS:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was LINK_ADD_WHITE_SUBS.`,
-            x: {
-              linkUrl: info.linkUrl,
-              hostname: getHostname(info.linkUrl),
-              cookieStoreId,
-            },
-          },
-          debug,
-        );
-        ContextMenuEvents.addNewExpression(
-          `*.${getHostname(info.linkUrl)}`,
-          ListType.WHITE,
-          cookieStoreId,
-        );
-        break;
-      case ContextMenuEvents.MenuID.PAGE_ADD_GREY_DOMAIN:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was PAGE_ADD_GREY_DOMAIN.`,
-            x: {
-              pageURL: info.pageUrl,
-              hostname: getHostname(info.pageUrl),
-              cookieStoreId,
-              parsedCookieStoreId: parseCookieStoreId(
-                contextualIdentities,
-                cookieStoreId,
-              ),
-            },
-          },
-          debug,
-        );
-        ContextMenuEvents.addNewExpression(
-          getHostname(info.pageUrl),
-          ListType.GREY,
-          cookieStoreId,
-        );
-        break;
-      case ContextMenuEvents.MenuID.PAGE_ADD_WHITE_DOMAIN:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was PAGE_ADD_WHITE_DOMAIN.`,
-            x: {
-              pageURL: info.pageUrl,
-              hostname: getHostname(info.pageUrl),
-              cookieStoreId,
-              parsedCookieStoreId: parseCookieStoreId(
-                contextualIdentities,
-                cookieStoreId,
-              ),
-            },
-          },
-          debug,
-        );
-        ContextMenuEvents.addNewExpression(
-          getHostname(info.pageUrl),
-          ListType.WHITE,
-          cookieStoreId,
-        );
-        break;
-      case ContextMenuEvents.MenuID.PAGE_ADD_GREY_SUBS:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was PAGE_ADD_GREY_SUBS.`,
-            x: {
-              pageURL: info.pageUrl,
-              hostname: getHostname(info.pageUrl),
-              cookieStoreId,
-              parsedCookieStoreId: parseCookieStoreId(
-                contextualIdentities,
-                cookieStoreId,
-              ),
-            },
-          },
-          debug,
-        );
-        ContextMenuEvents.addNewExpression(
-          `*.${getHostname(info.pageUrl)}`,
-          ListType.GREY,
-          cookieStoreId,
-        );
-        break;
-      case ContextMenuEvents.MenuID.PAGE_ADD_WHITE_SUBS:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was PAGE_ADD_WHITE_SUBS.`,
-            x: {
-              pageURL: info.pageUrl,
-              hostname: getHostname(info.pageUrl),
-              cookieStoreId,
-              parsedCookieStoreId: parseCookieStoreId(
-                contextualIdentities,
-                cookieStoreId,
-              ),
-            },
-          },
-          debug,
-        );
-        ContextMenuEvents.addNewExpression(
-          `*.${getHostname(info.pageUrl)}`,
-          ListType.WHITE,
-          cookieStoreId,
-        );
-        break;
-      case ContextMenuEvents.MenuID.SELECT_ADD_GREY_DOMAIN:
-        {
-          const texts = selectionText.trim().split(',');
-          cadLog(
-            {
-              msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was SELECT_ADD_GREY_DOMAIN.`,
-              x: {
-                selectionText: info.selectionText,
-                texts,
-                cookieStoreId,
-                parsedCookieStoreId: parseCookieStoreId(
-                  contextualIdentities,
-                  cookieStoreId,
-                ),
-              },
-            },
-            debug,
-          );
-          texts.forEach((text) => {
-            cadLog(
-              {
-                msg: `ContextMenuEvents.onContextMenuClicked:  encodeURI on selected text`,
-                x: {
-                  rawInput: text.trim(),
-                  encodedInput: encodeURI(text.trim()),
-                },
-              },
-              debug,
-            );
-            ContextMenuEvents.addNewExpression(
-              encodeURI(text.trim()),
-              ListType.GREY,
-              cookieStoreId,
-            );
-          });
-        }
-        break;
-      case ContextMenuEvents.MenuID.SELECT_ADD_WHITE_DOMAIN:
-        {
-          const texts = selectionText.trim().split(',');
-          cadLog(
-            {
-              msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was SELECT_ADD_WHITE_DOMAIN.`,
-              x: {
-                selectionText: info.selectionText,
-                texts,
-                cookieStoreId,
-                parsedCookieStoreId: parseCookieStoreId(
-                  contextualIdentities,
-                  cookieStoreId,
-                ),
-              },
-            },
-            debug,
-          );
-          texts.forEach((text) => {
-            cadLog(
-              {
-                msg: `ContextMenuEvents.onContextMenuClicked:  encodeURI on selected text`,
-                x: {
-                  rawInput: text.trim(),
-                  encodedInput: encodeURI(text.trim()),
-                },
-              },
-              debug,
-            );
-            ContextMenuEvents.addNewExpression(
-              encodeURI(text.trim()),
-              ListType.WHITE,
-              cookieStoreId,
-            );
-          });
-        }
-        break;
-      case ContextMenuEvents.MenuID.SELECT_ADD_GREY_SUBS:
-        {
-          const texts = selectionText.trim().split(',');
-          cadLog(
-            {
-              msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was SELECT_ADD_GREY_SUBS.`,
-              x: {
-                selectionText: info.selectionText,
-                texts,
-                cookieStoreId,
-                parsedCookieStoreId: parseCookieStoreId(
-                  contextualIdentities,
-                  cookieStoreId,
-                ),
-              },
-            },
-            debug,
-          );
-          texts.forEach((text) => {
-            cadLog(
-              {
-                msg: `ContextMenuEvents.onContextMenuClicked:  encodeURI on selected text`,
-                x: {
-                  rawInput: text.trim(),
-                  encodedInput: encodeURI(text.trim()),
-                },
-              },
-              debug,
-            );
-            ContextMenuEvents.addNewExpression(
-              `*.${encodeURI(text.trim())}`,
-              ListType.GREY,
-              cookieStoreId,
-            );
-          });
-        }
-        break;
-      case ContextMenuEvents.MenuID.SELECT_ADD_WHITE_SUBS:
-        {
-          const texts = selectionText.trim().split(',');
-          cadLog(
-            {
-              msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was SELECT_ADD_WHITE_SUBS.`,
-              x: {
-                selectionText: info.selectionText,
-                texts,
-                cookieStoreId,
-                parsedCookieStoreId: parseCookieStoreId(
-                  contextualIdentities,
-                  cookieStoreId,
-                ),
-              },
-            },
-            debug,
-          );
-          texts.forEach((text) => {
-            cadLog(
-              {
-                msg: `ContextMenuEvents.onContextMenuClicked:  encodeURI on selected text`,
-                x: {
-                  rawInput: text.trim(),
-                  encodedInput: encodeURI(text.trim()),
-                },
-              },
-              debug,
-            );
-            ContextMenuEvents.addNewExpression(
-              `*.${encodeURI(text.trim())}`,
-              ListType.WHITE,
-              cookieStoreId,
-            );
-          });
-        }
         break;
       case ContextMenuEvents.MenuID.ACTIVE_MODE:
         if (
@@ -790,7 +473,7 @@ export default class ContextMenuEvents extends StoreUser {
             debug,
           );
           // Setting Updated.
-          StoreUser.store.dispatch<any>(
+          StoreUser.store.dispatch(
             updateSetting({
               name: SettingID.ACTIVE_MODE,
               // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -878,6 +561,6 @@ export default class ContextMenuEvents extends StoreUser {
         }`,
       ])}\n${browser.i18n.getMessage('addNewExpressionNotificationIgnore')}`,
     });
-    StoreUser.store.dispatch<any>(addExpressionUI(payload));
+    StoreUser.store.dispatch(addExpressionUI(payload));
   }
 }

@@ -13,11 +13,17 @@
  * SOFTWARE.
  */
 import { Store } from 'redux';
+import { ThunkDispatch } from 'redux-thunk';
 import { ReduxAction } from '../typings/ReduxConstants';
+
+/** The background store: Redux with thunk middleware, so thunks can be dispatched. */
+export type AppStore = Store<State, ReduxAction> & {
+  dispatch: ThunkDispatch<State, null, ReduxAction>;
+};
 
 export default class StoreUser {
   public static init(store: Store<State, ReduxAction>): void {
-    StoreUser.store = store;
+    StoreUser.store = store as AppStore;
   }
-  protected static store: Store<State, ReduxAction>;
+  protected static store: AppStore;
 }

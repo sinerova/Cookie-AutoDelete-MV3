@@ -79,6 +79,11 @@ const setBadgeColor = (tab: browser.tabs.Tab, color = 'default') => {
   }
 };
 
+// Chrome resolves a relative icon path against the service worker script (bundles/),
+// not the extension root, so always hand it the full extension URL.
+export const iconPath = (suffix = ''): string =>
+  browser.runtime.getURL(`icons/icon_48${suffix}.png`);
+
 // Set Background icon color and badgeBackgroundColor accordingly.
 const setIconColor = (
   tab: browser.tabs.Tab,
@@ -88,9 +93,7 @@ const setIconColor = (
   if (browser.action.setIcon) {
     browser.action.setIcon({
       path: {
-        48: `icons/icon_48${
-          keepDefault || color === 'default' ? '' : `_${color}`
-        }.png`,
+        48: iconPath(keepDefault || color === 'default' ? '' : `_${color}`),
       },
       tabId: tab.id,
     });
@@ -105,9 +108,7 @@ export const setGlobalIcon = async (enabled: boolean): Promise<void> => {
   if (browser.action.setIcon) {
     // Set Global Icon
     await browser.action.setIcon({
-      path: {
-        48: `icons/icon_48${enabled ? '' : '_greyscale'}.png`,
-      },
+      path: { 48: iconPath(enabled ? '' : '_greyscale') },
     });
 
     const tabAwait = await browser.tabs.query({
@@ -116,9 +117,7 @@ export const setGlobalIcon = async (enabled: boolean): Promise<void> => {
     for (const tab of tabAwait) {
       if (tab.id !== browser.tabs.TAB_ID_NONE) {
         await browser.action.setIcon({
-          path: {
-            48: `icons/icon_48${enabled ? '' : '_greyscale'}.png`,
-          },
+          path: { 48: iconPath(enabled ? '' : '_greyscale') },
           tabId: tab.id,
         });
       }
