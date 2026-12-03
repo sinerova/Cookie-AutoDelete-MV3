@@ -43,10 +43,10 @@ Websites leave cookies, local storage and other data behind long after you close
 This fork is not on the Chrome Web Store or Firefox Add-ons. The store listings belong to the original extension.
 
 1. Download the build for your browser from the [latest release](https://github.com/sinerova/Cookie-AutoDelete-MV3/releases/latest):
-   - `Cookie-AutoDelete_<version>_Chrome.zip` for Chrome, Edge and other Chromium browsers
-   - `Cookie-AutoDelete_<version>_Firefox.zip` or `.xpi` for Firefox
+   - `Cookie-AutoDelete_v<version>_<commit>_Chrome.zip` for Chrome, Edge and other Chromium browsers
+   - `Cookie-AutoDelete_v<version>_<commit>_Firefox.xpi` for Firefox
 2. **Chrome:** unzip it, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder.
-3. **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the `.xpi` or `.zip`.
+3. **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the `.xpi`.
 
 Firefox release builds only keep a temporary add-on until the browser closes, because this build is not signed by Mozilla. Firefox Developer Edition, Nightly and ESR can install it permanently with `xpinstall.signatures.required` set to `false`.
 
