@@ -47,8 +47,17 @@ const BANNER = `/*!
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */`;
 
-// Classes that are only ever added at runtime or built from template strings.
-const CSS_SAFELIST = ['show', 'collapse', 'collapsing', 'active', 'disabled'];
+// Classes that are only ever added at runtime or built from template strings,
+// such as `btn-${enabled ? 'success' : 'danger'}` and `alert-${...}`.
+const CSS_SAFELIST = [
+  'show',
+  'collapse',
+  'collapsing',
+  'active',
+  'disabled',
+  /^btn-(primary|secondary|success|danger|warning|info)$/,
+  /^alert-(primary|secondary|success|danger|warning|info)$/,
+];
 
 const log = (msg) => console.log(`[build] ${msg}`);
 const fail = (msg) => {
@@ -188,6 +197,16 @@ const purgeCss = async () => {
     variables: true,
   });
   fs.writeFileSync(cssFile, result.css);
+  // Classes built at runtime (btn-${...}, alert-${...}) cannot be seen by PurgeCSS; fail loudly if one is lost.
+  for (const cls of [
+    '.btn-success',
+    '.btn-danger',
+    '.alert-warning',
+    '.alert-danger',
+  ]) {
+    if (!result.css.includes(cls))
+      fail(`PurgeCSS removed ${cls}; add it to CSS_SAFELIST`);
+  }
   log(
     `ui.css purged: ${(before / 1024).toFixed(1)} KiB -> ${(result.css.length / 1024).toFixed(1)} KiB`,
   );
