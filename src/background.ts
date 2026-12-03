@@ -10,7 +10,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import type { Store } from 'redux';
 import { cookieCleanup, validateSettings } from './redux/Actions';
 import createStore, { actions } from './redux/Store';
 import { sanitizeState } from './redux/Migrate';
@@ -31,10 +30,10 @@ import {
 } from './services/PopupPortService';
 import { getSession, setSession } from './services/SessionState';
 import SettingService from './services/SettingService';
-import StoreUser from './services/StoreUser';
+import StoreUser, { type AppStore } from './services/StoreUser';
 import TabEvents from './services/TabEvents';
 import { browserName, SettingID } from './typings/Enums';
-import { ReduxAction, ReduxConstants } from './typings/ReduxConstants';
+import { ReduxConstants } from './typings/ReduxConstants';
 
 /**
  * Manifest V3 lifecycle: the background (service worker / event page) can be
@@ -45,7 +44,6 @@ import { ReduxAction, ReduxConstants } from './typings/ReduxConstants';
  *    SessionState.ts), and the once-per-browser-session work runs only when
  *    the `cadSessionStarted` flag in storage.session is missing.
  */
-type AppStore = Store<State, ReduxAction>;
 
 // Set once the store has been restored; only used by code that runs after `ready`.
 let appStore: AppStore;
@@ -101,7 +99,7 @@ const startSessionCache = async (store: AppStore) => {
 
 const startSessionUI = async (store: AppStore) => {
   const mf = browser.runtime.getManifest();
-  store.dispatch<any>(validateSettings());
+  store.dispatch(validateSettings());
   await setGlobalIcon(
     getSetting(store.getState(), SettingID.ACTIVE_MODE) as boolean,
   );
@@ -175,7 +173,7 @@ const greyCleanup = () => {
       },
       getSetting(appStore.getState(), SettingID.DEBUG_MODE) as boolean,
     );
-    appStore.dispatch<any>(
+    appStore.dispatch(
       cookieCleanup({
         greyCleanup: true,
         ignoreOpenTabs: getSetting(
@@ -229,7 +227,7 @@ const onInstalled = async (details: browser.runtime._OnInstalledDetails) => {
       break;
     case 'update':
       // Validate Settings to get new settings (if any).
-      appStore.dispatch<any>(validateSettings());
+      appStore.dispatch(validateSettings());
       if (getSetting(appStore.getState(), SettingID.ENABLE_NEW_POPUP)) {
         await browser.runtime.openOptionsPage();
       }
@@ -252,9 +250,23 @@ browser.runtime.onConnect.addListener((port) => {
 browser.runtime.onStartup.addListener(gated(onBrowserStartup));
 browser.runtime.onInstalled.addListener(gated(onInstalled));
 
-browser.tabs.onUpdated.addListener(gated(TabEvents.onDomainChange));
-browser.tabs.onUpdated.addListener(gated(TabEvents.onTabDiscarded));
-browser.tabs.onUpdated.addListener(gated(TabEvents.onTabUpdate));
+// Only these properties matter here. Firefox can filter on them, so a title or favicon
+// change does not wake a suspended event page. Chrome has no filter and throws on one.
+const onTabUpdated = (
+  listener: (
+    tabId: number,
+    changeInfo: browser.tabs.TabChangeInfo,
+    tab: browser.tabs.Tab,
+  ) => void,
+) =>
+  detectBrowser() === browserName.Firefox
+    ? browser.tabs.onUpdated.addListener(gated(listener), {
+        properties: ['discarded', 'status', 'url'],
+      })
+    : browser.tabs.onUpdated.addListener(gated(listener));
+onTabUpdated(TabEvents.onDomainChange);
+onTabUpdated(TabEvents.onTabDiscarded);
+onTabUpdated(TabEvents.onTabUpdate);
 browser.tabs.onRemoved.addListener(gated(TabEvents.onDomainChangeRemove));
 browser.tabs.onRemoved.addListener(gated(TabEvents.cleanFromTabEvents));
 

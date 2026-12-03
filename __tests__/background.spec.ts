@@ -87,6 +87,37 @@ describe('background (MV3 lifecycle)', () => {
     ).toHaveBeenCalled();
   });
 
+  it.each([
+    ['moz-extension://abc/', true],
+    ['chrome-extension://abc/', false],
+  ])(
+    'should filter tabs.onUpdated only where the browser supports it (%s)',
+    (url, filtered) => {
+      global.browser.storage.local.get.mockReturnValue(
+        new Promise(() => undefined),
+      );
+      global.browser.storage.session.get.mockReturnValue(
+        new Promise(() => undefined),
+      );
+      global.browser.runtime.getURL.mockReturnValue(url);
+      global.browser.tabs.onUpdated.addListener.mockClear();
+      jest.isolateModules(() => {
+        require('../src/background');
+      });
+      const calls = global.browser.tabs.onUpdated.addListener.mock.calls;
+      expect(calls).toHaveLength(3);
+      calls.forEach((args: unknown[]) => {
+        if (filtered) {
+          expect(args[1]).toEqual({
+            properties: ['discarded', 'status', 'url'],
+          });
+        } else {
+          expect(args).toHaveLength(1);
+        }
+      });
+    },
+  );
+
   it('should hold listener work until the store was restored', async () => {
     let release: (v: unknown) => void = () => undefined;
     global.browser.storage.local.get.mockReturnValue(

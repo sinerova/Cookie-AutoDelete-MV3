@@ -54,6 +54,8 @@ Formatting is Prettier: single quotes, trailing commas, 2 spaces (`.prettierrc`)
 - `src/services/SessionState.ts` is the typed wrapper around `storage.session` (`cadSessionStarted`, `pendingCleanupAt`, `tabToDomain`).
 - Context menus survive suspension. `ContextMenuEvents.menuRebuild()` runs once per session and when the setting is turned on; every item, including separators, needs an `id`.
 - Container (`contextualIdentities`) listeners are registered at start-up like the others and ignore events while the containers setting is off.
+- `browser.tabs.onUpdated` is registered with a `{properties}` filter on Firefox only (Chrome throws on a filter), so title and favicon changes do not wake the event page.
+- `browser.action.setIcon` gets full `runtime.getURL(...)` paths (`iconPath()`): Chrome resolves a relative path against the service worker script in `bundles/`, not the extension root, and fails.
 - There is no `window`, `document`, `localStorage` or `Image` in the background. Page-side work (clearing localStorage of a tab) goes through `browser.scripting.executeScript`.
 - Browser detection is `Libs.detectBrowser()` (extension URL scheme `moz-extension:` / `chrome-extension:`), stored in `state.cache.browserDetect`. Read it through `isChrome`, `isFirefox`, `isFirefoxAndroid`, `isFirefoxNotAndroid` in `Libs.ts`.
 
@@ -79,6 +81,8 @@ Formatting is Prettier: single quotes, trailing commas, 2 spaces (`.prettierrc`)
 - Event handlers are classes with only static members that extend `StoreUser`, and they read `StoreUser.store`. Examples: `TabEvents`, `CookieEvents`, `ContextMenuEvents`, `ContextualIdentitiesEvents`, `SettingService`, `CleanupScheduler`. `background.ts` calls `StoreUser.init(store)` before any of them run. Static class methods are not enumerable, so `global.generateSpies(Class)` does not spy on them; use `jest.spyOn(Class, 'method')`.
 - `Libs.ts` holds pure helpers, most of them unit-tested.
 - `BrowserActionService.ts` manages the icon, badge and title (`browser.action`).
+- `CookieEvents.onCookieChanged` coalesces a burst of cookie changes (250 ms) into one active-tab lookup. Its promise resolves when the burst has been handled.
+- `StoreUser.store` is typed `AppStore` (Redux store + `ThunkDispatch<State, null, ReduxAction>`), so thunks dispatch without casts.
 
 ### Cleanup flow
 
