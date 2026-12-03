@@ -15,14 +15,34 @@ import { extractMainDomain, getHostname } from './Libs';
 import StoreUser from './StoreUser';
 import TabEvents from './TabEvents';
 
+type CookieChange = {
+  removed: boolean;
+  cookie: browser.cookies.Cookie;
+  cause: browser.cookies.OnChangedCause;
+};
+
+// A page often sets many cookies at once. Wait for the burst to end and look up the active tabs once.
+const COALESCE_MS = 250;
+
 export default class CookieEvents extends StoreUser {
-  public static async onCookieChanged(changeInfo: {
-    removed: boolean;
-    cookie: browser.cookies.Cookie;
-    cause: browser.cookies.OnChangedCause;
-  }): Promise<void> {
+  /** Resolves once the changes collected in this burst have been handled. */
+  public static onCookieChanged(changeInfo: CookieChange): Promise<void> {
     // Truncate cookie value (purely for debug)
     changeInfo.cookie.value = '***';
+    CookieEvents.pending.set(
+      extractMainDomain(changeInfo.cookie.domain),
+      changeInfo,
+    );
+    CookieEvents.burst ??= new Promise<void>((resolve) =>
+      setTimeout(resolve, COALESCE_MS),
+    ).then(CookieEvents.processPending);
+    return CookieEvents.burst;
+  }
+
+  private static async processPending(): Promise<void> {
+    const changes = new Map(CookieEvents.pending);
+    CookieEvents.pending.clear();
+    CookieEvents.burst = undefined;
     // Get the current active tab(s)
     const tabQuery = await browser.tabs.query({
       active: true,
@@ -32,13 +52,13 @@ export default class CookieEvents extends StoreUser {
       // Tabs.id with tabs.TAB_ID_NONE do not host content tabs
       // Tabs.url is always present as we already have the 'tabs' permission.
       if (!tab.id || !tab.url) return;
-      if (
-        extractMainDomain(getHostname(tab.url)) ===
-        extractMainDomain(changeInfo.cookie.domain)
-      ) {
-        // Force Tab Update function
+      const changeInfo = changes.get(extractMainDomain(getHostname(tab.url)));
+      // Force Tab Update function
+      if (changeInfo)
         TabEvents.onTabUpdate(tab.id, { cookieChanged: changeInfo }, tab);
-      }
     });
   }
+
+  private static pending = new Map<string, CookieChange>();
+  private static burst: Promise<void> | undefined;
 }

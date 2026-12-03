@@ -13,7 +13,9 @@
 
 import StoreUser from './StoreUser';
 import { removeListUI } from '../redux/Actions';
-import contextualIdentitiesChangeInfo = browser.contextualIdentities.contextualIdentitiesChangeInfo;
+type contextualIdentitiesChangeInfo = {
+  contextualIdentity: browser.contextualIdentities.ContextualIdentity;
+};
 import { cadLog, getSetting } from './Libs';
 import { ReduxConstants } from '../typings/ReduxConstants';
 import { SettingID } from '../typings/Enums';

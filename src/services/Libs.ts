@@ -798,6 +798,23 @@ export const returnOptionalCookieAPIAttributes = (
 };
 
 /**
+ * Shows a notification and clears it after `duration` seconds.
+ * The timer only lives as long as the (suspendable) background does; a
+ * notification that outlives it simply stays until the user dismisses it.
+ */
+const notify = (
+  idPrefix: string,
+  options: browser.notifications.CreateNotificationOptions,
+  duration: number,
+): void => {
+  const id = `${idPrefix}-${crypto.randomUUID()}`;
+  browser.notifications.create(id, options);
+  setTimeout(() => {
+    browser.notifications.clear(id);
+  }, duration * 1000);
+};
+
+/**
  * Show a notification
  * @param x Contains object consisting of:
  *          - duration: number in seconds
@@ -814,18 +831,18 @@ export const showNotification = (
   display = true,
 ): void => {
   if (!display) return;
-  const sid = `CAD-notification-${crypto.randomUUID()}`;
-  browser.notifications.create(sid, {
-    iconUrl: browser.runtime.getURL('icons/icon_48.png'),
-    message: x.msg,
-    title: `CAD ${browser.runtime.getManifest().version} - ${
-      x.title ? x.title : browser.i18n.getMessage('manualActionNotification')
-    }`,
-    type: 'basic',
-  });
-  setTimeout(() => {
-    browser.notifications.clear(sid);
-  }, x.duration * 1000);
+  notify(
+    'CAD-notification',
+    {
+      iconUrl: browser.runtime.getURL('icons/icon_48.png'),
+      message: x.msg,
+      title: `CAD ${browser.runtime.getManifest().version} - ${
+        x.title ? x.title : browser.i18n.getMessage('manualActionNotification')
+      }`,
+      type: 'basic',
+    },
+    x.duration,
+  );
 };
 
 /**
@@ -853,16 +870,16 @@ export const sleep = (ms: number): Promise<any> => {
  * @param duration number in seconds
  */
 export const throwErrorNotification = (e: Error, duration: number): void => {
-  const nid = `CAD-notification-failed-${crypto.randomUUID()}`;
-  browser.notifications.create(nid, {
-    iconUrl: browser.runtime.getURL('icons/icon_48_red.png'),
-    message: e.message,
-    title: browser.i18n.getMessage('errorText'),
-    type: 'basic',
-  });
-  setTimeout(() => {
-    browser.notifications.clear(nid);
-  }, duration * 1000);
+  notify(
+    'CAD-notification-failed',
+    {
+      iconUrl: browser.runtime.getURL('icons/icon_48_red.png'),
+      message: e.message,
+      title: browser.i18n.getMessage('errorText'),
+      type: 'basic',
+    },
+    duration,
+  );
 };
 
 /**
