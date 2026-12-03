@@ -1,107 +1,116 @@
-[link-amo]: https://addons.mozilla.org/firefox/addon/cookie-autodelete/
-[link-cws]: https://chrome.google.com/webstore/detail/cookie-autodelete/fhcgjolkccmbidfldomjliifgaodjagh
-[link-edge]: https://microsoftedge.microsoft.com/addons/detail/djkjpnciiommncecmdefpdllknjdmmmo
-
-| Latest Release Tests ![Latest Release](https://img.shields.io/github/v/release/Cookie-AutoDelete/Cookie-AutoDelete) | Development Tests | Localization | Coverage |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ![Tagged Release Distribution](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/workflows/Tagged%20Release%20Distribution/badge.svg) | ![Node.js CI Tests](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/workflows/CI/badge.svg?branch=3.X.X-Branch) | [![Crowdin](https://d322cqt584bo4o.cloudfront.net/cookie-autodelete/localized.svg)](https://crowdin.com/project/cookie-autodelete) |
+<div align="center">
 
 # Cookie AutoDelete
 
-Control your cookies! This extension is inspired by [Self-Destructing Cookies](https://addons.mozilla.org/firefox/addon/self-destructing-cookies/). When a tab closes, any cookies not being used are automatically deleted. Prevent tracking by other cookies and add only the ones you trust. Easily import and export your cookie whitelist.
+**Delete cookies and site data the moment you close a tab, and keep only the sites you trust.**
 
-## Main features
+A Manifest V3 version of [Cookie AutoDelete](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete) for Chrome and Firefox, with automatic light and dark mode.
 
-- Automatically deletes cookies from closed tabs
-- Whitelist/Greylist support for cookies
-- Easily export/import your configurations
-- Clear all cookies for a domain
-- Supports manual mode cleaning from the popup
-- Easily see the number of cookies for a site
-- Support for Container Tabs (Firefox only)
+[![Release](https://img.shields.io/github/v/release/sinerova/Cookie-AutoDelete-MV3?label=release)](https://github.com/sinerova/Cookie-AutoDelete-MV3/releases/latest)
+[![CI](https://github.com/sinerova/Cookie-AutoDelete-MV3/actions/workflows/continuous-integration-workflow.yml/badge.svg)](https://github.com/sinerova/Cookie-AutoDelete-MV3/actions/workflows/continuous-integration-workflow.yml)
+![Manifest V3](https://img.shields.io/badge/manifest-V3-4285F4?logo=googlechrome&logoColor=white)
+![Chrome 130+](https://img.shields.io/badge/Chrome-130%2B-4285F4?logo=googlechrome&logoColor=white)
+![Firefox 140+](https://img.shields.io/badge/Firefox-140%2B-FF7139?logo=firefoxbrowser&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-### Usage
+[Install](#install) · [Usage](#usage) · [Expressions](#expressions) · [Settings](#settings) · [Development](#development) · [License](#license)
 
-1. Add the sites you want to keep cookies for to the whitelist (permanently) or greylist (until browser restart)
-2. Enable "Automatic Cleaning" in settings or "Auto-Clean" in popup
-3. Watch those unused cookies disappear :)
+<img src="docs/popup-light.png" alt="The popup in light mode, with the cleaning options open" width="300">
+<img src="docs/popup-dark.png" alt="The popup in dark mode, with the cleaning options open" width="300">
 
-## Installation
+</div>
 
-### via Official Channels
+---
 
-- [Google Chrome][link-cws]
+Websites leave cookies, local storage and other data behind long after you close them. Cookie AutoDelete removes that data when the tab closes, unless the site is on your whitelist or greylist. This fork moves the extension to Manifest V3, the extension format that Chrome now requires, and keeps it working when the browser suspends the background.
 
-  - [![Chrome Lastest](https://img.shields.io/chrome-web-store/v/fhcgjolkccmbidfldomjliifgaodjagh)][link-cws] [![Chrome Users](https://img.shields.io/chrome-web-store/users/fhcgjolkccmbidfldomjliifgaodjagh)][link-cws]
+## Features
 
-- [Mozilla Firefox][link-amo]
-  - [![Firefox Latest](https://img.shields.io/amo/v/cookie-autodelete)][link-amo] [![Firefox Users](https://img.shields.io/amo/users/cookie-autodelete)][link-amo]
-- [Microsoft Edge Chromium][link-edge]
-  - Should have the exact same features as Google Chrome
-  - [![](https://img.shields.io/badge/dynamic/json?label=edge%20chromium%20add-on&prefix=v&query=%24.version&url=https%3A%2F%2Fmicrosoftedge.microsoft.com%2Faddons%2Fgetproductdetailsbycrxid%2Fdjkjpnciiommncecmdefpdllknjdmmmo)][link-edge]
+- **Automatic cleaning** of cookies from closed tabs, after a delay you choose. It also runs when a tab changes domain, when a tab is discarded, and at browser startup.
+- **Whitelist and greylist**: keep a site's data for good (whitelist), or only until the browser restarts (greylist).
+- **Flexible expressions**: wildcards (`*.example.com`), raw regular expressions, and IP addresses or CIDR ranges.
+- **More than cookies**: also cleans localStorage, IndexedDB, cache, plugin data and service workers, per expression.
+- **Manual cleaning** from the popup, for the whole browser or for one domain.
+- **Firefox container tabs**: separate lists for each container.
+- **Cleanup log** that shows what each cleanup removed or kept, and why.
+- **Cookie count** for the current site in the popup and over the toolbar icon.
+- **Import and export** of settings and expressions as JSON.
+- **Light and dark mode**: follows your system by default, with a manual switch in Settings.
+- **Survives suspension**: the cleanup timer and your settings persist when Chrome or Firefox stops the background and wakes it again.
 
-### via Self Installation
+## Install
 
-- [Github Releases](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/releases)
+This fork is not on the Chrome Web Store or Firefox Add-ons. The store listings belong to the original extension.
 
-> Please keep in mind that at this time only Mozilla Firefox and Google Chrome (as well as its development branches e.g. Developer Edition, Canary) will be supported.  
-> Microsoft Edge Chromium will be considered partially official as it is using the same code as Google Chrome for now.
-> While you may be able to install this extension on other browsers (i.e. Varations of Edge, Chrome, Firefox, Android), there will be no official support from the authors and maintainers through Github Discussions and/or Issues.
+1. Download the build for your browser from the [latest release](https://github.com/sinerova/Cookie-AutoDelete-MV3/releases/latest):
+   - `Cookie-AutoDelete_<version>_Chrome.zip` for Chrome, Edge and other Chromium browsers
+   - `Cookie-AutoDelete_<version>_Firefox.zip` or `.xpi` for Firefox
+2. **Chrome:** unzip it, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder.
+3. **Firefox:** open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select the `.xpi` or `.zip`.
 
-## Contributing
+Firefox release builds only keep a temporary add-on until the browser closes, because this build is not signed by Mozilla. Firefox Developer Edition, Nightly and ESR can install it permanently with `xpinstall.signatures.required` set to `false`.
 
-### Donations
+Requires Chrome 130 or newer, or Firefox 140 or newer. Chromium browsers other than Chrome are not tested.
 
-[Donations are done through Liberapay/PayPal](https://liberapay.com/CAD_Developers/). If this webextension has helped you in any way, we would appreciate a small donation to assist in our efforts to make this even better. Note that although Liberapay has recurring donation model, you can opt to 'manually' donate a one time amount as well.
+## Usage
 
-### Internationalization (i18n)
+1. Open the popup on a site you want to keep and add it to the **Whitelist** (kept permanently) or the **Greylist** (kept until the browser restarts).
+2. Turn on **Auto-clean** in the popup, or **Enable Automatic Cleaning** in Settings.
+3. Close tabs. Cookies and site data of sites that are not open and not on a list are removed after the delay.
 
-[Translate Cookie AutoDelete in your language or help fix a translation on Crowdin!](https://crowdin.com/project/cookie-autodelete)
-Some translations were taken from Machine Translations - if you believe there is a better translation for them, please submit an updated translation and raise an issue through CrowdIn.
+The **Clean** button in the popup runs a cleanup now, and its dropdown can also clean while ignoring open tabs, or clear one kind of data for the current domain.
 
-### Contributing code
+## Expressions
 
-If there are any bugs that only a certain browser has, and you have the fix for it, feel free to submit a PR for it, as long as it does not affect the functionality to other browsers. The easiest is to wrap your bugfix with check for that browser.
+Each list entry is an expression. A cookie is kept if its domain has an open tab, or if it matches a whitelist expression, or a greylist one outside of startup.
 
-#### Requirements
+| Expression | Matches |
+| --- | --- |
+| `example.com` | Only `example.com` |
+| `*.example.com` | `example.com` and every subdomain |
+| `/(^\|\.)example\.com$/` | A regular expression between slashes |
+| `192.168.0.0/16` | An IP address range |
 
-- Node.js 22.12 or newer (see `.nvmrc`)
-- Chrome 130+ or Firefox 140+ to run the extension (it is a Manifest V3 extension)
+Every expression has its own options: which site data to keep, whether to keep all cookies, and optional cookie names. When two expressions match, the whitelist wins over the greylist, then the first alphabetically. The original project's [wiki](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/wiki/Documentation) explains expressions and settings in more depth.
 
-#### Development
+## Settings
 
-- `npm install` - Installs all dependencies
-- `npm run dev` - Builds both browsers into `/dist` (unminified, with source maps) and rebuilds when a file in `/src` changes
-- `npm run compile` - One-off production build into `/dist/chrome` and `/dist/firefox`
-- `npm run typecheck` - TypeScript type check of `/src` and `/__tests__`
-- `npm run lint` - Runs ESLint
-- `npm test` - Runs the Jest test suite in `/__tests__`
-- `npm run test-all` - Type check, tests and lint (what CI runs)
-- `npm run build` - Type check, then production build, and the Firefox (.xpi/.zip) and Chrome (.zip) packages in `/builds`
-- `npm run analyze` - Prints what is in each bundle
+Open **Settings** from the popup. Settings are saved in the browser, and can be exported and imported as JSON.
 
-The source in `/extension` (manifest, HTML, icons, translations) is copied into `/dist/chrome` and `/dist/firefox`, and the build writes each browser's `manifest.json`.
+| Setting | What it does |
+| --- | --- |
+| Automatic cleaning, delay | Turns cleaning on and sets how many seconds to wait after a tab closes. |
+| Discarded tabs, domain change, startup | Extra events that trigger a cleanup. |
+| Other browsing data | Cleans localStorage, IndexedDB, cache, plugin data and service workers too. |
+| Container tabs | Separate lists per Firefox container. Firefox only. |
+| Cleanup log | Records what each cleanup removed. Not recorded in private windows. |
+| Theme | **Automatic**, **Light** or **Dark**. Automatic follows your system and changes live. |
+| Size of popup and settings | Font size of the interface. |
 
-#### Testing
+## Development
 
-1. Run `npm install` (if you haven't already)
-2. Run `npm run dev` (or `npm run compile`)
-3. Load the extension in the browser
+Needs Node.js 22.12 or newer (see `.nvmrc`).
 
-- Firefox
+```sh
+npm install
+npm run dev        # build both browsers into dist/ and rebuild on change
+npm run compile    # one-off production build
+npm run test-all   # typecheck, tests and lint (what CI runs)
+npm run build      # typecheck, production build, and the zips and .xpi in builds/
+```
 
-  - Easiest way would be to run the tool [web-ext](https://extensionworkshop.com/documentation/develop/getting-started-with-web-ext/#Testing_out_an_extension) with `--source-dir dist/firefox`
-  - Another way is go into `about:debugging` and load `/dist/firefox/manifest.json`
+To try a build, load `dist/chrome` as an unpacked extension in Chrome, or `dist/firefox/manifest.json` at `about:debugging` in Firefox.
 
-- Chrome
-  - In the extension tab, enable Developer Mode, then `load unpacked extension` and load the `/dist/chrome` folder
+The source is TypeScript, React 19 and Redux 5, bundled with esbuild (`tools/build.mjs`). The background keeps its Redux store in `storage.local` and shares it with the popup and settings pages over a port. Details for contributors, including the background lifecycle and how to add a setting, are in [`CLAUDE.md`](CLAUDE.md).
 
-#### Building
+Edit only `extension/_locales/en/messages.json` for text. The other languages are synced from [Crowdin](https://crowdin.com/project/cookie-autodelete).
 
-1. Run `npm install` (if you haven't already)
-2. Run `npm run build`
-3. The build files should be in a new folder called `/builds`
+## License
 
-## Documentation
+[MIT](LICENSE). Copyright (c) 2017-2022 Kenny Do and the CAD Team.
 
-Full documentation can be found in the [wiki](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/wiki/Documentation).
+## Credits
+
+- [Cookie AutoDelete](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete) by Kenny Do and the CAD Team, the extension this fork is based on. This fork is not affiliated with them. Support the original project through [Liberapay](https://liberapay.com/CAD_Developers/).
+- Inspired by [Self-Destructing Cookies](https://addons.mozilla.org/firefox/addon/self-destructing-cookies/).
+- Translations by the community on [Crowdin](https://crowdin.com/project/cookie-autodelete).
