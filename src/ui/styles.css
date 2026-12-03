@@ -3,7 +3,8 @@
 /*
  * Bootstrap 5 stretches every direct child of a .row to the full width. The rows
  * in this UI hold plain flex items (as they did with Bootstrap 4), so only real
- * grid columns (class col, col-3, col-md-auto, ...) keep that behavior.
+ * grid columns (class col, col-3, col-md-auto, ...) keep that behavior. Buttons keep their
+ * own padding.
  */
 :root {
   --bs-gutter-x: 30px;
@@ -15,4 +16,47 @@
   padding-left: 0;
   padding-right: 0;
   width: auto;
+}
+.row > .btn {
+  padding-left: var(--bs-btn-padding-x);
+  padding-right: var(--bs-btn-padding-x);
+}
+
+/*
+ * Activity log: one bordered list of entries with a centered, small restore and
+ * delete button on each row (Bootstrap 5 would stretch the buttons to the row height
+ * and tint every header gray).
+ */
+#accordion > .card {
+  border-radius: 0;
+}
+#accordion > .card:first-child {
+  border-top-left-radius: var(--bs-border-radius);
+  border-top-right-radius: var(--bs-border-radius);
+}
+#accordion > .card:last-child {
+  border-bottom-left-radius: var(--bs-border-radius);
+  border-bottom-right-radius: var(--bs-border-radius);
+}
+#accordion > .card + .card {
+  border-top: 0;
+}
+#accordion .card-header {
+  align-items: center;
+  background-color: transparent;
+  border-bottom: 0;
+}
+#accordion .collapse.show > .card-body {
+  border-top: var(--bs-card-border-width) solid var(--bs-card-border-color);
+}
+
+/*
+ * Bootstrap 4 padded every .col; Bootstrap 5 only does so inside a .row. A .col used as a
+ * page wrapper (settings > List of Expressions) needs the padding that its inner .rows'
+ * negative margins expect.
+ */
+:not(.row) > .col,
+:not(.row) > [class*='col-'] {
+  padding-left: calc(var(--bs-gutter-x) * 0.5);
+  padding-right: calc(var(--bs-gutter-x) * 0.5);
 }
