@@ -409,6 +409,7 @@ export const clearLocalStorageForThisDomain = async (
     const result = await browser.scripting.executeScript({
       // Runs inside the page, so it must be self-contained.
       func: () => {
+        /* eslint-disable no-restricted-globals -- `window` is the page's here */
         const counts = {
           local: window.localStorage.length,
           session: window.sessionStorage.length,
@@ -416,6 +417,7 @@ export const clearLocalStorageForThisDomain = async (
         window.localStorage.clear();
         window.sessionStorage.clear();
         return counts;
+        /* eslint-enable no-restricted-globals */
       },
       target: { tabId: tab.id },
     });

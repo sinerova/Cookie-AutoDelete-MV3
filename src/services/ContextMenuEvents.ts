@@ -230,7 +230,10 @@ export default class ContextMenuEvents extends StoreUser {
   }
 
   protected static menuCreate(
-    createProperties: Parameters<typeof browser.contextMenus.create>[0],
+    // Every item, separators included, needs an id: menus outlive a suspended background.
+    createProperties: Parameters<typeof browser.contextMenus.create>[0] & {
+      id: string;
+    },
   ): number | string {
     return browser.contextMenus.create(
       {
