@@ -48,5 +48,8 @@ builds/
 
 .idea/
 
+# macOS
+.DS_Store
+
 # Build output
 dist/
