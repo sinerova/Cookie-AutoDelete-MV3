@@ -20,6 +20,7 @@ export enum ReduxConstants {
   COOKIE_CLEANUP = 'COOKIE_CLEANUP',
   ON_STARTUP = 'ON_STARTUP',
   ADD_CACHE = 'ADD_CACHE',
+  MERGE_CACHE = 'MERGE_CACHE',
   INCREMENT_COOKIE_DELETED_COUNTER = 'INCREMENT_COOKIE_DELETED_COUNTER',
   RESET_COOKIE_DELETED_COUNTER = 'RESET_COOKIE_DELETED_COUNTER',
   UPDATE_SETTING = 'UPDATE_SETTING',
@@ -39,6 +40,7 @@ export type ReduxAction =
   | COOKIE_CLEANUP
   | ON_STARTUP
   | ADD_CACHE
+  | MERGE_CACHE
   | INCREMENT_COOKIE_DELETED_COUNTER
   | RESET_COOKIE_DELETED_COUNTER
   | UPDATE_SETTING
@@ -78,6 +80,10 @@ export type ON_STARTUP = Readonly<{
 export type ADD_CACHE = Readonly<{
   type: ReduxConstants.ADD_CACHE;
   payload: { [k: string]: any };
+}>;
+export type MERGE_CACHE = Readonly<{
+  type: ReduxConstants.MERGE_CACHE;
+  payload: Record<string, any>;
 }>;
 export type INCREMENT_COOKIE_DELETED_COUNTER = Readonly<{
   type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER;

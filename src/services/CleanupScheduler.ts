@@ -32,11 +32,12 @@ export default class CleanupScheduler extends StoreUser {
   public static async schedule(): Promise<void> {
     if (CleanupScheduler.scheduling) return;
     CleanupScheduler.scheduling = true;
+    const gen = CleanupScheduler.generation;
     try {
       if (await CleanupScheduler.isPending()) return;
-      const seconds = parseInt(
-        getSetting(StoreUser.store.getState(), SettingID.CLEAN_DELAY) as string,
-        10,
+      if (gen !== CleanupScheduler.generation) return;
+      const seconds = Number(
+        getSetting(StoreUser.store.getState(), SettingID.CLEAN_DELAY),
       );
       const delayMs = Math.max(
         (seconds > 0 ? seconds : 0.5) * 1000,
@@ -44,7 +45,16 @@ export default class CleanupScheduler extends StoreUser {
       );
       const when = Date.now() + delayMs;
       await setSession({ pendingCleanupAt: when });
+      if (gen !== CleanupScheduler.generation) {
+        await removeSession('pendingCleanupAt');
+        return;
+      }
       await browser.alarms.create(CLEANUP_ALARM, { when });
+      if (gen !== CleanupScheduler.generation) {
+        await removeSession('pendingCleanupAt');
+        await browser.alarms.clear(CLEANUP_ALARM);
+        return;
+      }
       CleanupScheduler.arm(delayMs);
     } finally {
       CleanupScheduler.scheduling = false;
@@ -62,7 +72,7 @@ export default class CleanupScheduler extends StoreUser {
       await removeSession('pendingCleanupAt');
       await browser.alarms.clear(CLEANUP_ALARM);
       if (getSetting(StoreUser.store.getState(), SettingID.ACTIVE_MODE)) {
-        StoreUser.store.dispatch(
+        await StoreUser.store.dispatch(
           cookieCleanup({
             greyCleanup: false,
             ignoreOpenTabs: false,
@@ -76,6 +86,7 @@ export default class CleanupScheduler extends StoreUser {
 
   /** Drops a pending cleanup, e.g. when automatic cleaning is turned off. */
   public static async cancel(): Promise<void> {
+    CleanupScheduler.generation += 1;
     CleanupScheduler.disarm();
     await removeSession('pendingCleanupAt');
     await browser.alarms.clear(CLEANUP_ALARM);
@@ -112,6 +123,7 @@ export default class CleanupScheduler extends StoreUser {
     }
   }
 
+  private static generation = 0;
   private static running = false;
   private static scheduling = false;
   private static timer: ReturnType<typeof setTimeout> | undefined;

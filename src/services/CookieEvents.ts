@@ -27,11 +27,17 @@ const COALESCE_MS = 250;
 export default class CookieEvents extends StoreUser {
   /** Resolves once the changes collected in this burst have been handled. */
   public static onCookieChanged(changeInfo: CookieChange): Promise<void> {
-    // Truncate cookie value (purely for debug)
-    changeInfo.cookie.value = '***';
+    // Truncate cookie value (purely for debug) without mutating the incoming event object.
+    const sanitized: CookieChange = {
+      ...changeInfo,
+      cookie: {
+        ...changeInfo.cookie,
+        value: '***',
+      },
+    };
     CookieEvents.pending.set(
-      extractMainDomain(changeInfo.cookie.domain),
-      changeInfo,
+      extractMainDomain(sanitized.cookie.domain),
+      sanitized,
     );
     CookieEvents.burst ??= new Promise<void>((resolve) =>
       setTimeout(resolve, COALESCE_MS),
@@ -51,7 +57,12 @@ export default class CookieEvents extends StoreUser {
     tabQuery.forEach((tab) => {
       // Tabs.id with tabs.TAB_ID_NONE do not host content tabs
       // Tabs.url is always present as we already have the 'tabs' permission.
-      if (!tab.id || !tab.url) return;
+      if (
+        tab.id === undefined ||
+        tab.id === browser.tabs.TAB_ID_NONE ||
+        !tab.url
+      )
+        return;
       const changeInfo = changes.get(extractMainDomain(getHostname(tab.url)));
       // Force Tab Update function
       if (changeInfo)

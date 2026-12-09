@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 // This file is only a stub to make typescript happy.
 // Tests uses global.browser.*, actual usage is browser.*
 /**
@@ -15,8 +14,13 @@
  */
 
 declare namespace browser.cookies {
+  interface CookiePartitionKey {
+    topLevelSite?: string;
+    hasCrossSiteAncestor?: boolean;
+  }
   interface CookieProperties extends browser.cookies.Cookie {
     firstPartyDomain?: string;
+    partitionKey?: CookiePartitionKey;
   }
   type OptionalCookieProperties = Partial<CookieProperties>;
 }

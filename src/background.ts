@@ -48,18 +48,29 @@ import { ReduxConstants } from './typings/ReduxConstants';
 // Set once the store has been restored; only used by code that runs after `ready`.
 let appStore: AppStore;
 
-// Delay saving to disk to queue up actions
-let delaySave = false;
-const saveToStorage = () => {
-  if (!delaySave) {
-    delaySave = true;
-    setTimeout(() => {
-      delaySave = false;
-      return browser.storage.local.set({
-        state: JSON.stringify(appStore.getState()),
-      });
-    }, 1000);
+// Delay saving to disk briefly to coalesce bursts of actions without losing writes on MV3 suspension.
+const SAVE_DEBOUNCE_MS = 250;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+const persistStateNow = async (store: AppStore = appStore): Promise<void> => {
+  if (saveTimer !== undefined) {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
   }
+  try {
+    await browser.storage.local.set({
+      state: JSON.stringify(store.getState()),
+    });
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.error('Cookie AutoDelete failed to save state', e);
+  }
+};
+const saveToStorage = () => {
+  if (saveTimer !== undefined) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = undefined;
+    void persistStateNow();
+  }, SAVE_DEBOUNCE_MS);
 };
 
 const parseState = (raw: unknown): Partial<State> => {
@@ -70,12 +81,6 @@ const parseState = (raw: unknown): Partial<State> => {
   }
 };
 
-const addCache = (store: AppStore, key: string, value: unknown) =>
-  store.dispatch({
-    payload: { key, value },
-    type: ReduxConstants.ADD_CACHE,
-  });
-
 /** The part of start-up that must finish before the store is subscribed. */
 const startSessionCache = async (store: AppStore) => {
   const mf = browser.runtime.getManifest();
@@ -83,18 +88,23 @@ const startSessionCache = async (store: AppStore) => {
     title: `${mf.name} ${mf.version} [STARTING UP...] (0)`,
   });
   store.dispatch({ type: ReduxConstants.ON_STARTUP });
+  const cacheEntries: Record<string, unknown> = {
+    browserDetect: detectBrowser(),
+  };
   // Store the FF version in cache
   if (detectBrowser() === browserName.Firefox) {
     const browserInfo = await browser.runtime.getBrowserInfo();
-    addCache(store, 'browserVersion', Number.parseInt(browserInfo.version));
-    addCache(store, 'browserInfo', browserInfo);
+    cacheEntries.browserVersion = Number.parseInt(browserInfo.version, 10);
+    cacheEntries.browserInfo = browserInfo;
   }
-  // Store which browser environment in cache
-  addCache(store, 'browserDetect', detectBrowser());
   // Store platform in cache
   const platformInfo = await browser.runtime.getPlatformInfo();
-  addCache(store, 'platformInfo', platformInfo);
-  addCache(store, 'platformOs', platformInfo.os);
+  cacheEntries.platformInfo = platformInfo;
+  cacheEntries.platformOs = platformInfo.os;
+  store.dispatch({
+    payload: cacheEntries,
+    type: ReduxConstants.MERGE_CACHE,
+  });
 };
 
 const startSessionUI = async (store: AppStore) => {
@@ -103,13 +113,13 @@ const startSessionUI = async (store: AppStore) => {
   await setGlobalIcon(
     getSetting(store.getState(), SettingID.ACTIVE_MODE) as boolean,
   );
-  await checkIfProtected(store.getState());
   // Menus and container names are rebuilt once per session, never per wake-up.
   await ContextMenuEvents.menuRebuild();
   await ContextualIdentitiesEvents.init();
   browser.action.setTitle({
     title: `${mf.name} ${mf.version} [READY] (0)`,
   });
+  await checkIfProtected(store.getState());
 };
 
 const initialize = async (): Promise<AppStore> => {
@@ -132,6 +142,9 @@ const initialize = async (): Promise<AppStore> => {
   await TabEvents.restore();
   if (isNewSession) {
     await startSessionUI(store);
+    // Persist the start-up state (ON_STARTUP counter reset + cache) before marking
+    // the session started, so a wake-up after suspension never reloads empty/stale state.
+    await persistStateNow(store);
     await setSession({ cadSessionStarted: true });
   }
   // A cleanup may have come due while the background was suspended.
@@ -165,7 +178,7 @@ const gated =
       });
   };
 
-const greyCleanup = () => {
+const greyCleanup = async (): Promise<void> => {
   if (getSetting(appStore.getState(), SettingID.ACTIVE_MODE)) {
     cadLog(
       {
@@ -173,7 +186,7 @@ const greyCleanup = () => {
       },
       getSetting(appStore.getState(), SettingID.DEBUG_MODE) as boolean,
     );
-    appStore.dispatch(
+    await appStore.dispatch(
       cookieCleanup({
         greyCleanup: true,
         ignoreOpenTabs: getSetting(
@@ -196,7 +209,7 @@ const onBrowserStartup = async () => {
         if (tab.url === 'about:sessionrestore') isFFSessionRestore = true;
       });
       if (!isFFSessionRestore) {
-        greyCleanup();
+        await greyCleanup();
       } else {
         cadLog(
           {
@@ -251,27 +264,48 @@ browser.runtime.onStartup.addListener(gated(onBrowserStartup));
 browser.runtime.onInstalled.addListener(gated(onInstalled));
 
 // Only these properties matter here. Firefox can filter on them, so a title or favicon
-// change does not wake a suspended event page. Chrome has no filter and throws on one.
-const onTabUpdated = (
-  listener: (
-    tabId: number,
-    changeInfo: browser.tabs.TabChangeInfo,
-    tab: browser.tabs.Tab,
-  ) => void,
-) =>
-  detectBrowser() === browserName.Firefox
-    ? browser.tabs.onUpdated.addListener(gated(listener), {
-        properties: ['discarded', 'status', 'url'],
-      })
-    : browser.tabs.onUpdated.addListener(gated(listener));
-onTabUpdated(TabEvents.onDomainChange);
-onTabUpdated(TabEvents.onTabDiscarded);
-onTabUpdated(TabEvents.onTabUpdate);
-browser.tabs.onRemoved.addListener(gated(TabEvents.onDomainChangeRemove));
-browser.tabs.onRemoved.addListener(gated(TabEvents.cleanFromTabEvents));
+// change does not wake a suspended event page. Chrome has no filter and throws on one,
+// so we also ignore unrelated updates inside the combined listener.
+const handleTabUpdated = (
+  tabId: number,
+  changeInfo: browser.tabs.TabChangeInfo,
+  tab: browser.tabs.Tab,
+) => {
+  if (
+    changeInfo.discarded === undefined &&
+    changeInfo.status === undefined &&
+    changeInfo.url === undefined &&
+    changeInfo.cookieChanged === undefined
+  ) {
+    return;
+  }
+  TabEvents.onDomainChange(tabId, changeInfo, tab);
+  TabEvents.onTabDiscarded(tabId, changeInfo, tab);
+  TabEvents.onTabUpdate(tabId, changeInfo, tab);
+};
+if (detectBrowser() === browserName.Firefox) {
+  browser.tabs.onUpdated.addListener(gated(handleTabUpdated), {
+    properties: ['discarded', 'status', 'url'],
+  });
+} else {
+  browser.tabs.onUpdated.addListener(gated(handleTabUpdated));
+}
+browser.tabs.onRemoved.addListener(
+  gated(
+    (
+      tabId: number,
+      removeInfo: { windowId: number; isWindowClosing: boolean },
+    ) => {
+      TabEvents.onDomainChangeRemove(tabId, removeInfo);
+      return TabEvents.cleanFromTabEvents();
+    },
+  ),
+);
 
 // This should update the cookie badge count (and open popups) when cookies change.
-browser.cookies.onChanged.addListener(
+// Safari does not support cookies.onChanged; without it the badge and open
+// popups refresh on tab events instead.
+browser.cookies.onChanged?.addListener(
   gated((changeInfo: Parameters<typeof CookieEvents.onCookieChanged>[0]) => {
     notifyPopups(changeInfo);
     return CookieEvents.onCookieChanged(changeInfo);

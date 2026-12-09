@@ -105,7 +105,7 @@ describe('background (MV3 lifecycle)', () => {
         require('../src/background');
       });
       const calls = global.browser.tabs.onUpdated.addListener.mock.calls;
-      expect(calls).toHaveLength(3);
+      expect(calls).toHaveLength(1);
       calls.forEach((args: unknown[]) => {
         if (filtered) {
           expect(args[1]).toEqual({
@@ -149,7 +149,7 @@ describe('background (MV3 lifecycle)', () => {
   });
 
   describe('new browser session (no cadSessionStarted flag)', () => {
-    it('should run the start-up work once and remember the session', async () => {
+    it('should run the start-up work once, persist initial cache/state, and remember the session', async () => {
       await loadBackground({ sessionStarted: false });
       expect(titles().some((t: string) => t.includes('STARTING UP'))).toBe(
         true,
@@ -157,6 +157,9 @@ describe('background (MV3 lifecycle)', () => {
       expect(titles().some((t: string) => t.includes('READY'))).toBe(true);
       expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
       expect(global.browser.runtime.getPlatformInfo).toHaveBeenCalledTimes(1);
+      expect(global.browser.storage.local.set).toHaveBeenCalledWith({
+        state: expect.stringContaining('"browserDetect":"Chrome"'),
+      });
       expect(global.browser.storage.session.set).toHaveBeenCalledWith({
         cadSessionStarted: true,
       });

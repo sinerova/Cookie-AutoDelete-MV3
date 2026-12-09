@@ -47,9 +47,14 @@ export const downloadObjectAsJSON = (
   exportObj: Record<string, unknown>,
   exportName = 'ExportedData',
 ): Record<string, boolean | null | string> => {
-  const dataHref = `data:text/json;charset=urf-8,${encodeURIComponent(
-    JSON.stringify(exportObj, null, 2),
-  )}`;
+  const json = JSON.stringify(exportObj, null, 2);
+  const useBlob =
+    typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function';
+  const dataHref = useBlob
+    ? URL.createObjectURL(
+        new Blob([json], { type: 'application/json;charset=utf-8' }),
+      )
+    : `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
   const downloadNode = document.createElement('a');
   downloadNode.setAttribute('href', dataHref);
   downloadNode.setAttribute(
@@ -60,6 +65,9 @@ export const downloadObjectAsJSON = (
   document.body.appendChild(downloadNode);
   downloadNode.click();
   downloadNode.remove();
+  if (useBlob) {
+    setTimeout(() => URL.revokeObjectURL(dataHref), 1000);
+  }
   return {
     status: true,
     downloadHref: downloadNode.getAttribute('href'),

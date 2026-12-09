@@ -23,6 +23,14 @@ import Settings from './components/Settings';
 import SideBar from './components/SideBar';
 import Welcome from './components/Welcome';
 
+const VALID_TABS = new Set([
+  'tabWelcome',
+  'tabSettings',
+  'tabExpressionList',
+  'tabCleanupLog',
+  'tabAbout',
+]);
+
 interface OwnProps {
   sizeSetting: number;
 }
@@ -34,32 +42,56 @@ class App extends Component<OwnProps> {
     tabId: 0,
   };
 
+  private applyFontSize() {
+    document.documentElement.style.fontSize = `${
+      Number(this.props.sizeSetting) || 16
+    }px`;
+  }
+
   // Gets the url hash and switches to that sidebar tab
   public async componentDidMount() {
-    document.documentElement.style.fontSize = `${
-      (this.props.sizeSetting as number) || 16
-    }px`;
+    this.applyFontSize();
     const tab = await browser.tabs.getCurrent();
     if (!tab) return;
-    const tabURL = new URL(tab.url || '');
+    let nextTab = 'tabWelcome';
+    try {
+      const hash = new URL(tab.url || '').hash.slice(1);
+      if (VALID_TABS.has(hash)) nextTab = hash;
+    } catch {
+      // Ignore malformed URL and fall back to welcome tab.
+    }
     this.setState({
-      activeTab:
-        tabURL.hash !== '' || undefined ? tabURL.hash.slice(1) : 'tabWelcome',
-      settingsURL: tab.url,
-      tabId: tab.id,
+      activeTab: nextTab,
+      settingsURL: tab.url || '',
+      tabId: tab.id ?? 0,
     });
+  }
+
+  public componentDidUpdate(prevProps: OwnProps) {
+    if (prevProps.sizeSetting !== this.props.sizeSetting) {
+      this.applyFontSize();
+    }
   }
 
   // Switch tabs and appends the hash of the tab name in the url
   public switchTabs(newActiveTab: string) {
+    if (!VALID_TABS.has(newActiveTab)) return;
     this.setState({
       activeTab: newActiveTab,
     });
-    const newUrl = new URL(this.state.settingsURL);
-    newUrl.hash = newActiveTab;
-    browser.tabs.update(this.state.tabId, {
-      url: newUrl.href,
-    });
+    if (this.state.settingsURL && this.state.tabId) {
+      try {
+        const newUrl = new URL(this.state.settingsURL);
+        newUrl.hash = newActiveTab;
+        void browser.tabs.update(this.state.tabId, {
+          url: newUrl.href,
+        });
+        return;
+      } catch {
+        // Fall through to history update.
+      }
+    }
+    window.history.replaceState(null, '', `#${newActiveTab}`);
   }
 
   public render() {

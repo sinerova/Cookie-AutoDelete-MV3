@@ -120,12 +120,16 @@ const prepareStatic = () => {
   }
 };
 
+let mirrorQueue = Promise.resolve();
 const mirrorBundles = () => {
-  fs.rmSync(path.join(OUT.firefox, 'bundles'), {
-    recursive: true,
-    force: true,
+  mirrorQueue = mirrorQueue.then(() => {
+    fs.rmSync(path.join(OUT.firefox, 'bundles'), {
+      recursive: true,
+      force: true,
+    });
+    fs.cpSync(BUNDLES, path.join(OUT.firefox, 'bundles'), { recursive: true });
   });
-  fs.cpSync(BUNDLES, path.join(OUT.firefox, 'bundles'), { recursive: true });
+  return mirrorQueue;
 };
 
 // ------------------------------------------------------------------- esbuild
@@ -212,19 +216,12 @@ const purgeCss = async () => {
   );
 };
 
-const sync = {
+const watchSync = {
   name: 'cad-sync',
   setup(b) {
     b.onEnd(async (result) => {
       if (result.errors.length) return;
-      if (
-        PROD &&
-        result.metafile?.outputs &&
-        Object.keys(result.metafile.outputs).some((o) => o.endsWith('ui.css'))
-      ) {
-        await purgeCss();
-      }
-      mirrorBundles();
+      await mirrorBundles();
     });
   },
 };
@@ -264,7 +261,7 @@ const main = async () => {
   prepareStatic();
 
   if (WATCH) {
-    const plugins = [sync];
+    const plugins = [watchSync];
     const bg = await context({ ...backgroundOptions, plugins });
     const ui = await context({ ...uiOptions, plugins });
     await Promise.all([bg.watch(), ui.watch()]);
@@ -274,9 +271,11 @@ const main = async () => {
     return;
   }
 
-  const bg = await build({ ...backgroundOptions, plugins: [sync] });
+  const bg = await build(backgroundOptions);
   assertBackgroundIsLean(bg.metafile);
-  const ui = await build({ ...uiOptions, plugins: [sync] });
+  const ui = await build(uiOptions);
+  await purgeCss();
+  await mirrorBundles();
   await report('background', bg.metafile);
   await report('popup + settings', ui.metafile);
 

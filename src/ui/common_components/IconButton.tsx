@@ -39,22 +39,27 @@ interface IconButtonProps {
 export default class IconButton extends React.Component<IconButtonProps> {
   public render(): React.ReactNode {
     const {
+      accept,
       className,
       iconName,
       iconSize,
+      onChange,
       styleReact,
       tag,
       text,
-      ...nativeProps
+      type,
+      ...restProps
     } = this.props;
 
     // Has to be PascalCase, else JSX will think it's a tag named 'tagName'.
     const TagName = (
       tag === 'input' ? 'label' : tag || 'button'
     ) as React.ElementType;
+    const outerProps =
+      tag === 'input' ? restProps : { ...restProps, accept, onChange, type };
     return (
       <TagName
-        {...nativeProps}
+        {...outerProps}
         className={`btn ${className || ''}`}
         style={{
           cursor: tag === 'input' ? 'pointer' : undefined,
@@ -76,7 +81,9 @@ export default class IconButton extends React.Component<IconButtonProps> {
         {text}
         {tag === 'input' ? (
           <input
-            {...nativeProps}
+            accept={accept}
+            onChange={onChange}
+            type={type}
             style={{
               display: 'none',
             }}

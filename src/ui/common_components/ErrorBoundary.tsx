@@ -29,7 +29,8 @@ interface DispatchProps {
 }
 
 interface StateProps {
-  state: State;
+  lists: StoreIdToExpressionList;
+  settings: MapToSettingObject;
 }
 
 type ErrorBoundaryProps = ChildrenProps & DispatchProps & StateProps;
@@ -88,7 +89,10 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps> {
               iconName="download"
               role="button"
               onClick={() =>
-                downloadObjectAsJSON(this.props.state.settings, 'CoreSettings')
+                downloadObjectAsJSON(
+                  { settings: Object.values(this.props.settings) },
+                  'CoreSettings',
+                )
               }
               title={browser.i18n.getMessage('exportTitleTimestamp')}
               text={browser.i18n.getMessage('exportSettingsText')}
@@ -99,7 +103,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps> {
               iconName="download"
               role="button"
               onClick={() =>
-                downloadObjectAsJSON(this.props.state.lists, 'Expressions')
+                downloadObjectAsJSON(this.props.lists, 'Expressions')
               }
               title={browser.i18n.getMessage('exportTitleTimestamp')}
               text={browser.i18n.getMessage('exportURLSText')}
@@ -121,11 +125,10 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps> {
   }
 }
 
-const mapStateToProps = (state: State) => {
-  return {
-    state,
-  };
-};
+const mapStateToProps = (state: State) => ({
+  lists: state.lists,
+  settings: state.settings,
+});
 
 const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
   onResetButtonClick() {

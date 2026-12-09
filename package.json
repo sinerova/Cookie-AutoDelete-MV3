@@ -1,6 +1,6 @@
 {
   "name": "cookie-autodelete",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "description": "Firefox and Chrome browser extension that manages Cookies and other site data",
   "keywords": [
     "cookie",

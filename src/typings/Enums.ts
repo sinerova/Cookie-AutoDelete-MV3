@@ -60,12 +60,8 @@ export enum SiteDataType {
 export enum browserName {
   Firefox = 'Firefox',
   Chrome = 'Chrome',
+  Safari = 'Safari',
   Unknown = 'UnknownBrowser',
-}
-
-export enum EventListenerAction {
-  ADD = 'ADD',
-  REMOVE = 'REMOVE',
 }
 
 export enum ReasonKeep {

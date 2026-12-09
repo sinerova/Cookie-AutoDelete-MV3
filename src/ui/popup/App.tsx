@@ -48,8 +48,12 @@ interface DispatchProps {
 }
 
 interface StateProps {
+  activeMode: Setting;
+  cache: CacheMap;
   contextualIdentities: boolean;
-  state: State;
+  debug: boolean;
+  notifyAuto: Setting;
+  sizePopup: number;
 }
 
 class InitialState {
@@ -67,35 +71,41 @@ class App extends Component<PopupAppComponentProps, InitialState> {
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private unmounted = false;
 
-  public async componentDidMount() {
-    document.documentElement.style.fontSize = `${
-      (this.props.state.settings[SettingID.SIZE_POPUP].value as number) || 16
-    }px`;
-    if (isChrome(this.props.state.cache)) {
+  private applyPopupSize() {
+    const size = Number(this.props.sizePopup) || 16;
+    document.documentElement.style.fontSize = `${size}px`;
+    if (isChrome(this.props.cache)) {
       // Chrome requires min width otherwise the layout is messed up
-      document.documentElement.style.minWidth = `${
-        430 +
-        (((this.props.state.settings[SettingID.SIZE_POPUP].value as number) ||
-          16) -
-          10) *
-          35
-      }px`;
+      document.documentElement.style.minWidth = `${430 + (size - 10) * 35}px`;
     }
+  }
+
+  public async componentDidMount() {
+    this.applyPopupSize();
     const tabs = await browser.tabs.query({
       active: true,
       currentWindow: true,
     });
-
+    if (!tabs || tabs.length === 0 || this.unmounted) return;
+    const currentTab = tabs[0];
+    const rawStoreId =
+      currentTab.cookieStoreId || (currentTab.incognito ? '1' : undefined);
     this.setState({
-      storeId: parseCookieStoreId(
-        this.props.contextualIdentities,
-        tabs[0].cookieStoreId,
-      ),
-      tab: tabs[0],
+      storeId:
+        rawStoreId === '1' && isChrome(this.props.cache)
+          ? 'private'
+          : parseCookieStoreId(this.props.contextualIdentities, rawStoreId),
+      tab: currentTab,
     });
   }
 
-  public componentDidUpdate(_: unknown, prevState: InitialState) {
+  public componentDidUpdate(
+    prevProps: PopupAppComponentProps,
+    prevState: InitialState,
+  ) {
+    if (prevProps.sizePopup !== this.props.sizePopup) {
+      this.applyPopupSize();
+    }
     if (
       prevState.tab !== this.state.tab ||
       prevState.storeId !== this.state.storeId
@@ -145,11 +155,18 @@ class App extends Component<PopupAppComponentProps, InitialState> {
   }
 
   public async setPopupCookieCount() {
-    const { state } = this.props;
+    const { cache, debug } = this.props;
     const { tab } = this.state;
     if (!tab || !tab.url) return;
-    const cookies = await getAllCookiesForDomain(state, tab);
+    const minimalState = {
+      cache,
+      settings: {
+        [SettingID.DEBUG_MODE]: { name: SettingID.DEBUG_MODE, value: debug },
+      },
+    } as unknown as State;
+    const cookies = await getAllCookiesForDomain(minimalState, tab);
 
+    if (this.unmounted) return;
     this.setState({
       cookieCount: cookies
         ? cookies.length -
@@ -164,13 +181,14 @@ class App extends Component<PopupAppComponentProps, InitialState> {
       return 'Loading';
     }
     const {
+      activeMode,
+      cache,
+      contextualIdentities,
+      notifyAuto,
       onNewExpression,
       onCookieCleanup,
       onUpdateSetting,
-      contextualIdentities,
-      state,
     } = this.props;
-    const { cache, settings } = state;
     const hostname = getHostname(tab.url);
     const mainDomain = extractMainDomain(hostname);
     const addableHostnames = [
@@ -223,42 +241,36 @@ class App extends Component<PopupAppComponentProps, InitialState> {
         >
           <IconButton
             iconName="power-off"
-            className={`btn-${
-              settings[SettingID.ACTIVE_MODE].value ? 'success' : 'danger'
-            } m-1`}
+            className={`btn-${activeMode.value ? 'success' : 'danger'} m-1`}
             onClick={() =>
               onUpdateSetting({
-                ...settings[SettingID.ACTIVE_MODE],
-                value: !settings[SettingID.ACTIVE_MODE].value,
+                ...activeMode,
+                value: !activeMode.value,
               })
             }
             title={
-              settings[SettingID.ACTIVE_MODE].value
+              activeMode.value
                 ? browser.i18n.getMessage('disableAutoDeleteText')
                 : browser.i18n.getMessage('enableAutoDeleteText')
             }
             text={
-              settings[SettingID.ACTIVE_MODE].value
+              activeMode.value
                 ? browser.i18n.getMessage('autoDeleteEnabledText')
                 : browser.i18n.getMessage('autoDeleteDisabledText')
             }
           />
           <IconButton
-            iconName={
-              settings[SettingID.NOTIFY_AUTO].value ? 'bell' : 'bell-slash'
-            }
-            className={`btn-${
-              settings[SettingID.NOTIFY_AUTO].value ? 'success' : 'danger'
-            } m-1`}
+            iconName={notifyAuto.value ? 'bell' : 'bell-slash'}
+            className={`btn-${notifyAuto.value ? 'success' : 'danger'} m-1`}
             onClick={() =>
               onUpdateSetting({
-                ...settings[SettingID.NOTIFY_AUTO],
-                value: !settings[SettingID.NOTIFY_AUTO].value,
+                ...notifyAuto,
+                value: !notifyAuto.value,
               })
             }
             title={browser.i18n.getMessage('toggleNotificationText')}
             text={
-              settings[SettingID.NOTIFY_AUTO].value
+              notifyAuto.value
                 ? browser.i18n.getMessage('notificationEnabledText')
                 : browser.i18n.getMessage('notificationDisabledText')
             }
@@ -459,15 +471,16 @@ class App extends Component<PopupAppComponentProps, InitialState> {
   }
 }
 
-const mapStateToProps = (state: State) => {
-  return {
-    contextualIdentities: getSetting(
-      state,
-      SettingID.CONTEXTUAL_IDENTITIES,
-    ) as boolean,
-    state,
-  };
-};
+const mapStateToProps = (state: State) => ({
+  activeMode: state.settings[SettingID.ACTIVE_MODE],
+  cache: state.cache,
+  contextualIdentities: Boolean(
+    getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
+  ),
+  debug: Boolean(getSetting(state, SettingID.DEBUG_MODE)),
+  notifyAuto: state.settings[SettingID.NOTIFY_AUTO],
+  sizePopup: Number(getSetting(state, SettingID.SIZE_POPUP)) || 16,
+});
 
 const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
   onUpdateSetting(newSetting: Setting) {

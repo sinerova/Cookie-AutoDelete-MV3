@@ -259,12 +259,25 @@ describe('TabEvents', () => {
     });
 
     it('should create a cookie with firstPartyDomain if FPI is enabled', async () => {
+      Lib.clearFirstPartyIsolateCache();
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'cookie.net', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'cookie.net',
+          firstPartyDomain: undefined,
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
+        .mockResolvedValue([] as never);
+      when(global.browser.cookies.getAll)
+        .calledWith({
+          domain: 'cookie.net',
+          firstPartyDomain: expect.any(String),
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([] as never);
       when(global.browser.cookies.getAll)
         .calledWith({ domain: '' })
-        .mockResolvedValueOnce([] as never)
         .mockRejectedValue(new Error('firstPartyDomain') as never);
       TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
       TestStore.addCache({ key: 'browserDetect', value: browserName.Firefox });
@@ -277,6 +290,7 @@ describe('TabEvents', () => {
       expect(global.browser.cookies.set.mock.calls[0][0]).toHaveProperty(
         'firstPartyDomain',
       );
+      Lib.clearFirstPartyIsolateCache();
     });
   });
 
@@ -332,13 +346,26 @@ describe('TabEvents', () => {
       expect(spyTabEvents.getAllCookieActions).not.toHaveBeenCalled();
     });
 
-    it('should trigger getAllCookieActions', () => {
+    it('should trigger getAllCookieActions', async () => {
       TabEvents.onTabUpdate(0, sampleChangeInfo, {
         ...sampleTab,
         status: 'complete',
       });
-      jest.runAllTimers();
+      await jest.runAllTimersAsync();
       expect(spyTabEvents.getAllCookieActions).toHaveBeenCalledTimes(1);
+    });
+
+    it('should ignore title/favicon-only updates on complete tabs (Chrome)', async () => {
+      TabEvents.onTabUpdate(
+        0,
+        { title: 'New Title' },
+        {
+          ...sampleTab,
+          status: 'complete',
+        },
+      );
+      await jest.runAllTimersAsync();
+      expect(spyTabEvents.getAllCookieActions).not.toHaveBeenCalled();
     });
 
     it('should sanitize favIconUrl if status=complete and debug is true', () => {
@@ -352,7 +379,7 @@ describe('TabEvents', () => {
       );
     });
 
-    it('should not queue getAllCookieActions if one is pending already', () => {
+    it('should not queue getAllCookieActions if one is pending already', async () => {
       TestStore.changeSetting(SettingID.DEBUG_MODE, true);
       expect(TestTabEvents.isTabUpdatePending(0)).toBe(false);
       TabEvents.onTabUpdate(0, sampleChangeInfo, {
@@ -364,12 +391,12 @@ describe('TabEvents', () => {
         ...sampleTab,
         status: 'complete',
       });
-      jest.runAllTimers();
+      await jest.runAllTimersAsync();
       expect(spyTabEvents.getAllCookieActions).toHaveBeenCalledTimes(1);
       expect(TestTabEvents.isTabUpdatePending(0)).toBe(false);
     });
 
-    it('should not drop the update of another tab while one is pending', () => {
+    it('should not drop the update of another tab while one is pending', async () => {
       TabEvents.onTabUpdate(1, sampleChangeInfo, {
         ...sampleTab,
         id: 1,
@@ -380,7 +407,7 @@ describe('TabEvents', () => {
         id: 2,
         status: 'complete',
       });
-      jest.runAllTimers();
+      await jest.runAllTimersAsync();
       expect(spyTabEvents.getAllCookieActions).toHaveBeenCalledTimes(2);
     });
   });

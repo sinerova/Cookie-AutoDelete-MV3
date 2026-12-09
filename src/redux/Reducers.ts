@@ -26,13 +26,17 @@ const hasExpression = (
 const newExpressionObject = (
   state: Expression | Record<string, unknown>,
   action: { payload: Expression },
+  preserveId = false,
 ) => ({
   ...action.payload,
   cookieNames: !action.payload.cookieNames ? [] : action.payload.cookieNames,
   cleanSiteData: !action.payload.cleanSiteData
     ? []
     : action.payload.cleanSiteData,
-  id: crypto.randomUUID(),
+  id:
+    preserveId && 'id' in state && typeof state.id === 'string' && state.id
+      ? state.id
+      : crypto.randomUUID(),
   listType: !action.payload.listType ? ListType.WHITE : action.payload.listType,
 });
 
@@ -61,7 +65,7 @@ export const expression = (
   switch (action.type) {
     case ReduxConstants.UPDATE_EXPRESSION: {
       if (state.id === action.payload.id) {
-        return newExpressionObject(state, action);
+        return newExpressionObject(state, action, true);
       }
       return state;
     }
@@ -84,10 +88,20 @@ export const expressions = (
       );
     }
 
-    case ReduxConstants.UPDATE_EXPRESSION:
+    case ReduxConstants.UPDATE_EXPRESSION: {
+      if (
+        state.some(
+          (expObj) =>
+            expObj.id !== action.payload.id &&
+            expObj.expression === action.payload.expression,
+        )
+      ) {
+        return state;
+      }
       return state
         .map((e) => expression(e, action))
         .sort(sortExpressionAlgorithm);
+    }
 
     case ReduxConstants.REMOVE_EXPRESSION:
       return state.filter((expObj) => expObj.id !== action.payload.id);
@@ -228,6 +242,13 @@ export const cache = (
       };
       newCacheObject[`${action.payload.key}`] = action.payload.value;
       return newCacheObject;
+    }
+
+    case ReduxConstants.MERGE_CACHE: {
+      return {
+        ...state,
+        ...action.payload,
+      };
     }
 
     case ReduxConstants.RESET_ALL:

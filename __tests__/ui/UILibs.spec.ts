@@ -42,7 +42,7 @@ describe('downloadObjectAsJSON', () => {
     expect.assertions(1);
     advanceTo(new Date('2020-05-08 01:23:45'));
     expect(downloadObjectAsJSON({})).toEqual({
-      downloadHref: 'data:text/json;charset=urf-8,%7B%7D',
+      downloadHref: 'data:application/json;charset=utf-8,%7B%7D',
       downloadName: 'CAD_ExportedData_2020-05-08_01.23.45.json',
       status: true,
     });
@@ -57,10 +57,30 @@ describe('downloadObjectAsJSON', () => {
       ),
     ).toEqual({
       downloadHref:
-        'data:text/json;charset=urf-8,%7B%0A%20%20%22test%22%3A%20%22string%22%2C%0A%20%20%22foo%22%3A%20%22bar%22%2C%0A%20%20%22export%22%3A%20true%2C%0A%20%20%22number%22%3A%20123%0A%7D',
+        'data:application/json;charset=utf-8,%7B%0A%20%20%22test%22%3A%20%22string%22%2C%0A%20%20%22foo%22%3A%20%22bar%22%2C%0A%20%20%22export%22%3A%20true%2C%0A%20%20%22number%22%3A%20123%0A%7D',
       downloadName: 'CAD_TestExport_2020-05-08_01.23.45.json',
       status: true,
     });
+  });
+  it('should use Blob URL when URL.createObjectURL is available', () => {
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    const createMock = jest.fn(() => 'blob:mock-url');
+    const revokeMock = jest.fn();
+    URL.createObjectURL = createMock;
+    URL.revokeObjectURL = revokeMock;
+    try {
+      advanceTo(new Date('2020-05-08 01:23:45'));
+      expect(downloadObjectAsJSON({ ok: true }, 'BlobTest')).toEqual({
+        downloadHref: 'blob:mock-url',
+        downloadName: 'CAD_BlobTest_2020-05-08_01.23.45.json',
+        status: true,
+      });
+      expect(createMock).toHaveBeenCalledTimes(1);
+    } finally {
+      URL.createObjectURL = origCreate;
+      URL.revokeObjectURL = origRevoke;
+    }
   });
 });
 

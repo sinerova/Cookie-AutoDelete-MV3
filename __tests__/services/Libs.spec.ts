@@ -16,7 +16,7 @@ import { initialState } from '../../src/redux/State';
 import {
   detectBrowser,
   cadLog,
-  convertVersionToNumber,
+  clearFirstPartyIsolateCache,
   createPartialTabInfo,
   extractMainDomain,
   getAllCookiesForDomain,
@@ -34,6 +34,8 @@ import {
   isFirefoxAndroid,
   isFirefoxNotAndroid,
   isFirstPartyIsolate,
+  isSafari,
+  isSafariIOS,
   localFileToRegex,
   matchIPInExpression,
   parseCookieStoreId,
@@ -252,21 +254,6 @@ describe('Library Functions', () => {
     });
   });
 
-  describe('convertVersionToNumber()', () => {
-    it('should return 123 from 1.2.3', () => {
-      const results = convertVersionToNumber('1.2.3');
-      expect(results).toEqual(123);
-    });
-    it('should return -1 from ()', () => {
-      const results = convertVersionToNumber();
-      expect(results).toEqual(-1);
-    });
-    it('should return 300 from 3.0.0', () => {
-      const results = convertVersionToNumber('3.0.0');
-      expect(results).toEqual(300);
-    });
-  });
-
   describe('createPartialTabInfo()', () => {
     const testTab: Partial<browser.tabs.Tab> = {
       active: true,
@@ -378,28 +365,46 @@ describe('Library Functions', () => {
     it('should return nothing on empty string', () => {
       expect(extractMainDomain('')).toEqual('');
     });
+
+    it('should return main domain for 2-letter domains under gTLDs (e.g. qq.com, vk.com, hp.com)', () => {
+      expect(extractMainDomain('mail.qq.com')).toEqual('qq.com');
+      expect(extractMainDomain('sub.vk.com')).toEqual('vk.com');
+      expect(extractMainDomain('support.hp.com')).toEqual('hp.com');
+    });
   });
 
   describe('getAllCookiesForDomain()', () => {
+    beforeEach(() => {
+      clearFirstPartyIsolateCache();
+    });
     beforeAll(() => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: expect.any(String), storeId: 'firefox-default' })
+        .calledWith({
+          domain: expect.any(String),
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([] as never);
       when(global.browser.cookies.getAll)
         .calledWith({
           domain: expect.any(String),
           firstPartyDomain: expect.any(String),
+          partitionKey: {},
           storeId: 'firefox-default',
         })
         .mockResolvedValue([] as never);
       when(global.browser.cookies.getAll)
-        .calledWith({ storeId: 'firefox-default' })
+        .calledWith({ partitionKey: {}, storeId: 'firefox-default' })
         .mockResolvedValue([
           testCookie,
           { ...testCookie, domain: '', path: '/test/' },
         ] as never);
       when(global.browser.cookies.getAll)
-        .calledWith({ storeId: 'firefox-default', firstPartyDomain: undefined })
+        .calledWith({
+          storeId: 'firefox-default',
+          firstPartyDomain: undefined,
+          partitionKey: {},
+        })
         .mockResolvedValue([
           testCookie,
           { ...testCookie, domain: '', path: '/test/' },
@@ -408,12 +413,17 @@ describe('Library Functions', () => {
         .calledWith({ domain: '' })
         .mockResolvedValue([] as never);
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'domain.com', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'domain.com',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([testCookie] as never);
       when(global.browser.cookies.getAll)
         .calledWith({
           domain: '10.1.1.1',
           firstPartyDomain: '10.1.1.1',
+          partitionKey: {},
           storeId: 'firefox-default',
         })
         .mockResolvedValue([testCookie] as never);
@@ -520,6 +530,7 @@ describe('Library Functions', () => {
         .calledWith({
           domain: 'domain.com',
           firstPartyDomain: 'domain.com',
+          partitionKey: {},
           storeId: 'firefox-default',
         })
         .mockResolvedValue([{ ...testCookie, name: 'old FPI' }] as never);
@@ -527,6 +538,7 @@ describe('Library Functions', () => {
         .calledWith({
           domain: 'domain.com',
           firstPartyDomain: '(https,domain.com)',
+          partitionKey: {},
           storeId: 'firefox-default',
         })
         .mockResolvedValue([{ ...testCookie, name: 'FPI_use_case' }] as never);
@@ -549,6 +561,7 @@ describe('Library Functions', () => {
         .calledWith({
           domain: '10.1.1.1',
           firstPartyDomain: '10.1.1.1',
+          partitionKey: {},
           storeId: 'firefox-default',
         })
         .mockResolvedValue([testCookie] as never);
@@ -556,6 +569,7 @@ describe('Library Functions', () => {
         .calledWith({
           domain: '10.1.1.1',
           firstPartyDomain: '(https,10.1.1.1)',
+          partitionKey: {},
           storeId: 'firefox-default',
         })
         .mockResolvedValue([] as never);
@@ -563,6 +577,7 @@ describe('Library Functions', () => {
         .calledWith({
           domain: '10.1.1.1',
           firstPartyDomain: '(https,10.1.1.1,8080)',
+          partitionKey: {},
           storeId: 'firefox-default',
         })
         .mockResolvedValue([
@@ -712,6 +727,11 @@ describe('Library Functions', () => {
     it('should return an empty string from invalid URLs', () => {
       expect(getHostname('test')).toEqual('');
     });
+
+    it('should not strip www from registrable 2-label domains like www.com', () => {
+      expect(getHostname('https://www.com')).toEqual('www.com');
+      expect(getHostname('https://www2.org')).toEqual('www2.org');
+    });
   });
 
   describe('getMatchedExpressions() with repeated lookups (cached patterns)', () => {
@@ -843,7 +863,10 @@ describe('Library Functions', () => {
       expect(getSearchResults('test', 'test')).toEqual(true);
     });
     it('should return false if string is invalid regex', () => {
-      expect(getSearchResults('abc(x', 'abc')).toEqual(false);
+      expect(getSearchResults('/abc(x/', 'abc')).toEqual(false);
+    });
+    it('should match case-insensitively', () => {
+      expect(getSearchResults('*.github.com', 'GitHub')).toEqual(true);
     });
   });
 
@@ -1017,6 +1040,13 @@ describe('Library Functions', () => {
       expect(regExp.test('test.com')).toEqual(true);
       expect(regExp.test('a.test.com')).toEqual(true);
     });
+    it('should escape regex metacharacters in non-regex globs and file:// paths safely', () => {
+      const regExp = new RegExp(globExpressionToRegExp('foo(bar).com'));
+      expect(regExp.test('foo(bar).com')).toEqual(true);
+      const fileExp = localFileToRegex('file:///C:/my(folder)');
+      const fileRegExp = new RegExp(globExpressionToRegExp(fileExp));
+      expect(fileRegExp.test('file:///C:/my(folder)')).toEqual(true);
+    });
   });
 
   describe('isAnIP()', () => {
@@ -1098,7 +1128,8 @@ describe('Library Functions', () => {
     it.each([
       ['moz-extension://abc-123/', browserName.Firefox],
       ['chrome-extension://abcdef/', browserName.Chrome],
-      ['safari-web-extension://x/', browserName.Unknown],
+      ['safari-web-extension://x/', browserName.Safari],
+      ['about:blank', browserName.Unknown],
     ])('should detect %s as %s from the extension URL', (url, expected) => {
       global.browser.runtime.getURL.mockReturnValue(url);
       expect(detectBrowser()).toBe(expected);
@@ -1130,6 +1161,26 @@ describe('Library Functions', () => {
     });
     it('should return true if browserDetect is Firefox', () => {
       expect(isFirefox({ browserDetect: browserName.Firefox })).toBe(true);
+    });
+  });
+
+  describe('isSafari() and isSafariIOS()', () => {
+    it('should only detect Safari from browserDetect', () => {
+      expect(isSafari({})).toBe(false);
+      expect(isSafari({ browserDetect: browserName.Chrome })).toBe(false);
+      expect(isSafari({ browserDetect: browserName.Safari })).toBe(true);
+    });
+    it('should only detect iOS when Safari reports the ios platform', () => {
+      expect(isSafariIOS({ browserDetect: browserName.Safari })).toBe(false);
+      expect(
+        isSafariIOS({ browserDetect: browserName.Safari, platformOs: 'mac' }),
+      ).toBe(false);
+      expect(
+        isSafariIOS({ browserDetect: browserName.Chrome, platformOs: 'ios' }),
+      ).toBe(false);
+      expect(
+        isSafariIOS({ browserDetect: browserName.Safari, platformOs: 'ios' }),
+      ).toBe(true);
     });
   });
 
@@ -1181,6 +1232,8 @@ describe('Library Functions', () => {
 
   describe('isFirstPartyIsolate()', () => {
     beforeEach(() => {
+      clearFirstPartyIsolateCache();
+      resetAllWhenMocks();
       when(global.browser.cookies.getAll)
         .calledWith({ domain: '' })
         .mockResolvedValueOnce([] as never)
@@ -1190,16 +1243,20 @@ describe('Library Functions', () => {
     it('should return false if no error was caught', () => {
       return expect(isFirstPartyIsolate()).resolves.toEqual(false);
     });
-    it('should return true if error was caught and message contained "firstPartyDomain"', () => {
+    it('should return true if error was caught and message contained "firstPartyDomain"', async () => {
+      await isFirstPartyIsolate(); // consume first mock
       return expect(isFirstPartyIsolate()).resolves.toEqual(true);
     });
-    it('should return false if error was caught and message did not contain "firstPartyIsolate"', () => {
+    it('should return false if error was caught and message did not contain "firstPartyIsolate"', async () => {
+      await isFirstPartyIsolate(); // consume first mock
+      await isFirstPartyIsolate(); // consume second mock
       return expect(isFirstPartyIsolate()).resolves.toEqual(false);
     });
   });
 
   describe('isFirstPartyIsolate() browser gating', () => {
     beforeEach(() => {
+      clearFirstPartyIsolateCache();
       // Drop the queued answers of the tests above.
       resetAllWhenMocks();
       when(global.browser.cookies.getAll)
@@ -1216,7 +1273,10 @@ describe('Library Functions', () => {
       await expect(isFirstPartyIsolate({})).resolves.toEqual(false);
       expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
     });
-    it('should probe the cookies API in Firefox', async () => {
+    it('should probe the cookies API in Firefox and cache subsequent calls', async () => {
+      await expect(
+        isFirstPartyIsolate({ browserDetect: browserName.Firefox }),
+      ).resolves.toEqual(false);
       await expect(
         isFirstPartyIsolate({ browserDetect: browserName.Firefox }),
       ).resolves.toEqual(false);
@@ -1309,16 +1369,12 @@ describe('Library Functions', () => {
       );
     });
 
-    it('should return cleanup domains from example.com for Chrome', () => {
+    it('should return cleanup domains from example.com for Chrome without leading-dot origins', () => {
       expect(prepareCleanupDomains('example.com', browserName.Chrome)).toEqual([
         'http://example.com',
         'https://example.com',
-        'http://.example.com',
-        'https://.example.com',
         'http://www.example.com',
         'https://www.example.com',
-        'http://.www.example.com',
-        'https://.www.example.com',
       ]);
     });
 
