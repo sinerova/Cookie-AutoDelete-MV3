@@ -1,6 +1,14 @@
 {
   "releases": [
     {
+      "version": "4.1.2",
+      "notes": [
+        "Fixed:  Switching tabs on the settings page no longer adds an entry to the browser's Back history for every tab opened.",
+        "Changed:  Simplified much of the code added in 4.1.1 without changing how cleanups work, and added tests for settings validation, icon colors, partitioned cookies and cleanup scheduling.",
+        "Removed:  Unfinished Safari support code.  Chrome and Firefox remain the only supported browsers."
+      ]
+    },
+    {
       "version": "4.1.1",
       "notes": [
         "Fixed:  Partitioned cookies (Chrome CHIPS and Firefox Total Cookie Protection) are now included in counts, cleanups, and cookie restoration.",
