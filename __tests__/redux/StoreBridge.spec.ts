@@ -81,6 +81,7 @@ describe('StoreBridge', () => {
       const dispatch = jest.spyOn(store, 'dispatch');
       dispatchFromUI(store, actions, { type: 'NOPE' });
       expect(dispatch).not.toHaveBeenCalled();
+      // eslint-disable-next-line no-console
       expect(console.error).toHaveBeenCalledWith(
         expect.stringContaining('NOPE'),
       );
@@ -124,6 +125,27 @@ describe('StoreBridge', () => {
       background.disconnect();
       store.dispatch({
         payload: { key: 'k', value: 'v' },
+        type: 'ADD_CACHE',
+      } as never);
+      expect(background.postMessage).not.toHaveBeenCalled();
+    });
+
+    it('should stop sending state if postMessage throws on a closed port', async () => {
+      const { background } = createPortPair();
+      createBridgeServer(Promise.resolve(store), actions)(background as never);
+      await flush();
+      background.postMessage.mockImplementation(() => {
+        throw new Error('disconnected');
+      });
+      expect(() =>
+        store.dispatch({
+          payload: { key: 'k', value: 'v' },
+          type: 'ADD_CACHE',
+        } as never),
+      ).not.toThrow();
+      background.postMessage.mockClear();
+      store.dispatch({
+        payload: { key: 'k', value: 'w' },
         type: 'ADD_CACHE',
       } as never);
       expect(background.postMessage).not.toHaveBeenCalled();

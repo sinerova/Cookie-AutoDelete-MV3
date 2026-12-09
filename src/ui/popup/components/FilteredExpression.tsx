@@ -22,13 +22,22 @@ interface OwnProps {
 }
 
 interface ReduxState {
-  expressions: ReadonlyArray<Expression>;
+  storeExpressions: ReadonlyArray<Expression> | undefined;
 }
 
 const FilteredExpression: React.FunctionComponent<OwnProps & ReduxState> = (
   props,
 ) => {
-  const { expressions, storeId } = props;
+  const { storeExpressions, storeId, url } = props;
+  const expressions = React.useMemo(
+    () =>
+      getMatchedExpressions(
+        storeExpressions ? { [storeId]: storeExpressions } : {},
+        storeId,
+        url,
+      ),
+    [storeExpressions, storeId, url],
+  );
   return (
     <ExpressionTable
       expressionColumnTitle={browser.i18n.getMessage(
@@ -59,7 +68,7 @@ const FilteredExpression: React.FunctionComponent<OwnProps & ReduxState> = (
 };
 
 const mapStateToProps = (state: State, props: OwnProps) => ({
-  expressions: getMatchedExpressions(state.lists, props.storeId, props.url),
+  storeExpressions: state.lists[props.storeId],
 });
 
 export default connect(mapStateToProps)(FilteredExpression);

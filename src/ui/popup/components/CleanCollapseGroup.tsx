@@ -21,6 +21,7 @@ import {
   clearCookiesForThisDomain,
   clearLocalStorageForThisDomain,
 } from '../../../services/CleanupService';
+import { isChrome } from '../../../services/Libs';
 import { ReduxAction } from '../../../typings/ReduxConstants';
 import CleanDataButton from './CleanDataButton';
 
@@ -35,7 +36,8 @@ interface OwnProps {
 }
 
 interface StateProps {
-  state: State;
+  cache: CacheMap;
+  settings: MapToSettingObject;
 }
 
 type CleanCollapseComponentProps = DispatchProps & OwnProps & StateProps;
@@ -43,7 +45,9 @@ type CleanCollapseComponentProps = DispatchProps & OwnProps & StateProps;
 const CleanCollapseGroup: React.FunctionComponent<
   CleanCollapseComponentProps
 > = (props) => {
-  const { hostname, open, tab, state, onCookieCleanup } = props;
+  const { cache, hostname, open, settings, tab, onCookieCleanup } = props;
+  const minimalState = { cache, settings } as unknown as State;
+  const showPluginData = !isChrome(cache);
   return (
     <div
       className={`row justify-content-center collapse${open ? ' show' : ''}`}
@@ -85,7 +89,7 @@ const CleanCollapseGroup: React.FunctionComponent<
         />
         <CleanDataButton
           onClick={async () => {
-            return await clearCookiesForThisDomain(state, tab);
+            return await clearCookiesForThisDomain(minimalState, tab);
           }}
           title={browser.i18n.getMessage('manualCleanSiteDataCookiesDomain', [
             hostname,
@@ -99,17 +103,20 @@ const CleanCollapseGroup: React.FunctionComponent<
         />
         <CleanDataButton
           onClick={async () => {
-            return await clearLocalStorageForThisDomain(state, tab);
+            return await clearLocalStorageForThisDomain(minimalState, tab);
           }}
           siteData={SiteDataType.LOCALSTORAGE}
           hostname={hostname}
         />
+        {showPluginData && (
+          <CleanDataButton
+            altColor
+            siteData={SiteDataType.PLUGINDATA}
+            hostname={hostname}
+          />
+        )}
         <CleanDataButton
-          altColor
-          siteData={SiteDataType.PLUGINDATA}
-          hostname={hostname}
-        />
-        <CleanDataButton
+          altColor={!showPluginData}
           siteData={SiteDataType.SERVICEWORKERS}
           hostname={hostname}
         />
@@ -124,10 +131,9 @@ const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
   },
 });
 
-const mapStateToProps = (state: State) => {
-  return {
-    state,
-  };
-};
+const mapStateToProps = (state: State) => ({
+  cache: state.cache,
+  settings: state.settings,
+});
 
 export default connect(mapStateToProps, mapDispatchToProps)(CleanCollapseGroup);

@@ -29,6 +29,52 @@ export const SITEDATATYPES = [
   SiteDataType.SERVICEWORKERS,
 ];
 
+/** Site data types supported for per-domain/origin removal on this browser. */
+export const getSupportedSiteDataTypes = (
+  cache: CacheMap,
+): readonly SiteDataType[] =>
+  isChrome(cache)
+    ? SITEDATATYPES.filter((sd) => sd !== SiteDataType.PLUGINDATA)
+    : SITEDATATYPES;
+
+// https://en.wikipedia.org/wiki/Second-level_domain
+const SECOND_LEVEL_DOMAINS = new Set([
+  'biz',
+  'com',
+  'edu',
+  'gov',
+  'ltd',
+  'mod',
+  'net',
+  'org',
+  'police',
+  'school',
+]);
+
+const WWW_PREFIX_RE = /^www[0-9a-z]?\./i;
+const LEADING_DOT_RE = /^\./;
+const NON_MATCHING_REGEXP = /(?!)/;
+
+const INTERNAL_URL_PREFIXES = [
+  'about:',
+  'chrome:',
+  'chrome-extension:',
+  'moz-extension:',
+  'safari-web-extension:',
+  'edge:',
+  'brave:',
+  'devtools:',
+  'view-source:',
+  'data:',
+  'javascript:',
+];
+
+export const isInternalURL = (url: string): boolean =>
+  INTERNAL_URL_PREFIXES.some((prefix) => url.startsWith(prefix));
+
+const escapeRegExp = (str: string): string =>
+  str.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
 /* --- FUNCTIONS --- */
 /**
  * Console Log Outputs - Mostly For Debugging
@@ -102,14 +148,6 @@ export const createPartialTabInfo = (
 };
 
 /**
- * Converts a version string to a number
- */
-export const convertVersionToNumber = (version?: string): number => {
-  if (!version) return -1;
-  return parseInt(version.replace(/[.]/g, ''), 10);
-};
-
-/**
  * Extract the main domain from sub domains
  *   - sub.sub.domain.com ==> domain.com
  * Local html directory/files will return itself
@@ -119,33 +157,19 @@ export const extractMainDomain = (domain: string): string => {
   // return itself if it is a local html file or IP Address.
   if (domain.startsWith('file://') || ipaddr.isValid(domain)) return domain;
 
-  // https://en.wikipedia.org/wiki/Second-level_domain
-  const secondLvlDomains = [
-    'biz',
-    'com',
-    'edu',
-    'gov',
-    'ltd',
-    'mod',
-    'net',
-    'org',
-    'police',
-    'school',
-  ];
-
   // Delete a '.' if domain contains it at the end
   const eDot = domain.endsWith('.');
   const editedDomain = trimDot(domain);
   const partsOfDomain = editedDomain.split('.');
   const length = partsOfDomain.length;
   const secondLevel = partsOfDomain[length - 2];
+  const topLevel = partsOfDomain[length - 1];
 
-  // Check for country top level domain
+  // Check for country-code top level domain (e.g. .co.uk, .com.br, .ne.jp)
   if (
     length > 2 &&
-    (secondLevel.length === 2 ||
-      (secondLvlDomains.includes(secondLevel) &&
-        partsOfDomain[length - 1].length === 2))
+    topLevel.length === 2 &&
+    (secondLevel.length === 2 || SECOND_LEVEL_DOMAINS.has(secondLevel))
   ) {
     return `${partsOfDomain.slice(length - 3).join('.')}${eDot ? '.' : ''}`;
   }
@@ -162,7 +186,7 @@ export const getAllCookiesForDomain = async (
   tab: browser.tabs.Tab,
 ): Promise<browser.cookies.Cookie[] | undefined> => {
   if (!tab.url || tab.url === '') return;
-  if (tab.url.startsWith('about:') || tab.url.startsWith('chrome:')) return;
+  if (isInternalURL(tab.url)) return;
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const partialTabInfo = createPartialTabInfo(tab);
   const { cookieStoreId, url } = tab;
@@ -179,14 +203,18 @@ export const getAllCookiesForDomain = async (
   }
   const cookies: browser.cookies.Cookie[] = [];
   const mainDomain = extractMainDomain(hostname);
+  const partitionFilter =
+    isChrome(state.cache) || isFirefox(state.cache) ? { partitionKey: {} } : {};
 
   if (hostname.startsWith('file:')) {
-    const allCookies = await browser.cookies.getAll(
-      returnOptionalCookieAPIAttributes(state, {
-        storeId: cookieStoreId,
-      }),
-    );
-    const regExp = new RegExp(hostname.slice(7)); // take out 'file://'
+    const allCookies =
+      (await browser.cookies.getAll(
+        returnOptionalCookieAPIAttributes(state, {
+          ...partitionFilter,
+          storeId: cookieStoreId,
+        }),
+      )) ?? [];
+    const regExp = new RegExp(escapeRegExp(hostname.slice(7))); // take out 'file://'
     cadLog(
       {
         msg: 'Libs.getAllCookiesForDomain:  Local File Regex to rest on cookie.path',
@@ -198,73 +226,39 @@ export const getAllCookiesForDomain = async (
       .filter((c) => c.domain === '' && regExp.test(c.path))
       .forEach((cc) => cookies.push(cc));
   } else if (await isFirstPartyIsolate(state.cache)) {
-    // Firefox Only - FirstPartyIsolation - original method
-    cadLog(
-      {
-        msg: 'Libs.getAllCookiesForDomain:  browser.cookies.getAll for domain (firstPartyIsolation).',
-        x: {
-          partialTabInfo,
-          domain: hostname,
-          firstPartyDomain: mainDomain,
-        },
-      },
-      debug,
-    );
-    const cookiesFPI = await browser.cookies.getAll(
-      returnOptionalCookieAPIAttributes(state, {
-        domain: hostname,
-        firstPartyDomain: mainDomain,
-        storeId: cookieStoreId,
-      }),
-    );
-    cookiesFPI.forEach((c) => cookies.push(c));
-    // Try to get additional firstParty Isolation cookies if
-    // firstparty.isolation.use_site was enabled, to which we don't know
+    // Firefox Only - FirstPartyIsolation - original method + use_site variants in parallel
     const siteURL = new URL(url);
     const proto = siteURL.protocol.replace(':', '');
-    // firstPartyDomain = (https,domain.com)
-    cadLog(
-      {
-        msg: 'Libs.getAllCookiesForDomain:  browser.cookies.getAll for domain (FirstPartyIsolation - use_site).',
-        x: {
-          partialTabInfo,
-          domain: hostname,
-          firstPartyDomain: `(${proto},${mainDomain})`,
-        },
-      },
-      debug,
-    );
-    const cookiesFPIUseSite = await browser.cookies.getAll(
-      returnOptionalCookieAPIAttributes(state, {
-        domain: hostname,
-        firstPartyDomain: `(${proto},${mainDomain})`,
-        storeId: cookieStoreId,
+    const fpiDomains = [mainDomain, `(${proto},${mainDomain})`];
+    if (siteURL.port) {
+      fpiDomains.push(`(${proto},${mainDomain},${siteURL.port})`);
+    }
+    const fpiResults = await Promise.all(
+      fpiDomains.map((firstPartyDomain) => {
+        cadLog(
+          {
+            msg: 'Libs.getAllCookiesForDomain:  browser.cookies.getAll for domain (firstPartyIsolation).',
+            x: {
+              partialTabInfo,
+              domain: hostname,
+              firstPartyDomain,
+            },
+          },
+          debug,
+        );
+        return browser.cookies.getAll(
+          returnOptionalCookieAPIAttributes(state, {
+            ...partitionFilter,
+            domain: hostname,
+            firstPartyDomain,
+            storeId: cookieStoreId,
+          }),
+        );
       }),
     );
-    cookiesFPIUseSite.forEach((c) => cookies.push(c));
-    // firstPartyDomain = (https,domain.com,2048)
-    // Should only be used when domain is an IP, but just in case.
-    if (siteURL.port) {
-      cadLog(
-        {
-          msg: 'Libs.getAllCookiesForDomain:  browser.cookies.getAll for domain (FirstPartyIsolation - use_site + port).',
-          x: {
-            partialTabInfo,
-            domain: hostname,
-            firstPartyDomain: `(${proto},${mainDomain},${siteURL.port})`,
-          },
-        },
-        debug,
-      );
-      const cookiesFPIUseSitePort = await browser.cookies.getAll(
-        returnOptionalCookieAPIAttributes(state, {
-          domain: hostname,
-          firstPartyDomain: `(${proto},${mainDomain},${siteURL.port})`,
-          storeId: cookieStoreId,
-        }),
-      );
-      cookiesFPIUseSitePort.forEach((c) => cookies.push(c));
-    }
+    fpiResults.forEach((group) =>
+      (group ?? []).forEach((c) => cookies.push(c)),
+    );
   } else {
     // Chrome / Firefox non-firstPartyIsolation
     cadLog(
@@ -277,12 +271,14 @@ export const getAllCookiesForDomain = async (
       },
       debug,
     );
-    const cookiesDomain = await browser.cookies.getAll(
-      returnOptionalCookieAPIAttributes(state, {
-        domain: hostname,
-        storeId: cookieStoreId,
-      }),
-    );
+    const cookiesDomain =
+      (await browser.cookies.getAll(
+        returnOptionalCookieAPIAttributes(state, {
+          ...partitionFilter,
+          domain: hostname,
+          storeId: cookieStoreId,
+        }),
+      )) ?? [];
     cookiesDomain.forEach((c) => cookies.push(c));
   }
 
@@ -355,9 +351,10 @@ export const getHostname = (urlToGetHostName: string | undefined): string => {
     return urlToGetHostName.slice(0, urlToGetHostName.lastIndexOf('/'));
   }
   try {
-    // Strip "www." if the URL starts with it.
+    // Strip "www." (or www1., wwws., ...) only when another domain label follows,
+    // so domains like "www.com" are not stripped to "com".
     const hostname = new URL(urlToGetHostName).hostname.replace(
-      /^www[a-z0-9]?\./,
+      /^www[a-z0-9]?\.(?=[^.]+\.)/,
       '',
     );
     // Remove enclosing [ ] from IPv6 for ipaddr parsing
@@ -376,11 +373,46 @@ const MAX_CACHED_REGEXPS = 2000;
 const getExpressionRegExp = (exp: string): RegExp => {
   let regExp = expressionRegExps.get(exp);
   if (!regExp) {
-    regExp = new RegExp(globExpressionToRegExp(exp));
+    try {
+      regExp = new RegExp(globExpressionToRegExp(exp));
+    } catch {
+      regExp = NON_MATCHING_REGEXP;
+    }
     if (expressionRegExps.size >= MAX_CACHED_REGEXPS) expressionRegExps.clear();
     expressionRegExps.set(exp, regExp);
   }
   return regExp;
+};
+
+const parseInputIP = (input: string): ipaddr.IPv4 | ipaddr.IPv6 | undefined => {
+  // Check if input is a valid IP Address (IPv4 or IPv6) (non-CIDR)
+  // This takes care of IPv4-mapped IPv6 address (converts to IPv4 counterpart)
+  let iip = ipaddr.isValid(input) ? ipaddr.process(input) : undefined;
+  // Make sure the IP Address is a full four part decimal.
+  if (
+    iip &&
+    iip.kind() === 'ipv4' &&
+    !ipaddr.IPv4.isValidFourPartDecimal(input)
+  ) {
+    iip = undefined;
+  }
+  return iip;
+};
+
+const matchesExpression = (
+  expression: Expression,
+  input: string,
+  iip: ipaddr.IPv4 | ipaddr.IPv6 | undefined,
+  search: boolean,
+): boolean => {
+  const exp = expression.expression;
+  if (iip) {
+    const ipResult = matchIPInExpression(exp, iip);
+    if (ipResult !== undefined) return ipResult;
+  }
+  return search
+    ? getSearchResults(exp, input)
+    : getExpressionRegExp(exp).test(input);
 };
 
 /**
@@ -402,28 +434,10 @@ export const getMatchedExpressions = (
   const expressions = lists[storeId] || [];
   if (expressions.length === 0 || !input || input.trim().length == 0)
     return expressions;
-  // Check if input is a valid IP Address (IPv4 or IPv6) (non-CIDR)
-  // This takes care of IPv4-mapped IPv6 address (converts to IPv4 counterpart)
-  let iip = ipaddr.isValid(input) ? ipaddr.process(input) : undefined;
-  // If initial test passes, do further checks.
-  // This makes sure the IP Address is a full four part decimal.
-  if (
-    iip &&
-    iip.kind() == 'ipv4' &&
-    !ipaddr.IPv4.isValidFourPartDecimal(input)
-  ) {
-    iip = undefined;
-  }
-  return expressions.filter((expression) => {
-    const exp = expression.expression;
-    if (iip) {
-      const ipResult = matchIPInExpression(exp, iip);
-      if (ipResult !== undefined) return ipResult;
-    } // Input not an IP.  Fallback to Regexp
-    return search
-      ? getSearchResults(exp, input)
-      : getExpressionRegExp(exp).test(input);
-  });
+  const iip = parseInputIP(input);
+  return expressions.filter((expression) =>
+    matchesExpression(expression, input, iip, search),
+  );
 };
 
 /**
@@ -435,25 +449,36 @@ export const getSearchResults = (
   exp: Expression['expression'],
   input: string,
 ): boolean => {
+  const inputTrim = input.trim();
+  const inputLower = inputTrim.toLowerCase();
+  const expLower = exp.toLowerCase();
+  const expWithoutWildcard = expLower.startsWith('*.')
+    ? expLower.slice(2)
+    : expLower;
   try {
-    const ixp1 = globExpressionToRegExp(input).slice(0, -1).toLowerCase();
-    const exp1 = exp.toLowerCase();
-    const exp2 = exp1.slice(exp1.startsWith('*.') ? 2 : 0);
-    return (
-      new RegExp(globExpressionToRegExp(exp), 'i').test(input) ||
-      new RegExp(globExpressionToRegExp(input), 'i').test(exp) ||
-      new RegExp(ixp1, 'i').test(exp) ||
-      exp1.startsWith(ixp1) ||
-      exp1.startsWith(input) ||
-      exp2.startsWith(input) ||
-      exp2.startsWith(ixp1) ||
-      exp1.endsWith(ixp1) ||
-      exp1.endsWith(input) ||
-      exp1.includes(ixp1)
-    );
+    const expRegex = new RegExp(globExpressionToRegExp(exp), 'i');
+    if (expRegex.test(inputTrim)) return true;
   } catch {
     return false;
   }
+  if (
+    expLower.includes(inputLower) ||
+    expWithoutWildcard.startsWith(inputLower)
+  ) {
+    return true;
+  }
+  try {
+    const inputPattern = globExpressionToRegExp(inputTrim);
+    if (new RegExp(inputPattern, 'i').test(exp)) return true;
+    const isRawRegex = inputTrim.startsWith('/') && inputTrim.endsWith('/');
+    if (!isRawRegex && inputPattern.endsWith('$')) {
+      const prefixPattern = inputPattern.slice(0, -1);
+      if (new RegExp(prefixPattern, 'i').test(exp)) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 };
 
 /**
@@ -494,12 +519,16 @@ export const globExpressionToRegExp = (glob: string): string => {
     return normalizedGlob.slice(1, -1);
   }
   const wildStart = normalizedGlob.startsWith('*.');
-
-  return `${`${wildStart ? '(^|.)' : '^'}${normalizedGlob.slice(
-    wildStart ? 2 : 0,
-  )}`
-    .replace(/[[\]\\/.]/g, '\\$&')
-    .replace(/\*/g, '.*')}$`;
+  let body = normalizedGlob.slice(wildStart ? 2 : 0);
+  // localFileToRegex escapes RegExp metacharacters in stored file:// expressions.
+  // Unescape them first so they are not double-escaped into broken regex syntax.
+  if (normalizedGlob.startsWith('file:')) {
+    body = body.replace(/\\([.*+\-?^${}()|[\]\\])/g, '$1');
+  }
+  const escaped = body
+    .replace(/[.+?^${}()|[\]\\/]/g, '\\$&')
+    .replace(/\*/g, '.*');
+  return `${wildStart ? '(^|\\.)' : '^'}${escaped}$`;
 };
 
 /**
@@ -535,6 +564,7 @@ export const detectBrowser = (): browserName => {
   if (typeof url !== 'string') return browserName.Unknown;
   if (url.startsWith('moz-extension:')) return browserName.Firefox;
   if (url.startsWith('chrome-extension:')) return browserName.Chrome;
+  if (url.startsWith('safari-web-extension:')) return browserName.Safari;
   return browserName.Unknown;
 };
 
@@ -546,6 +576,29 @@ export const isChrome = (cache: CacheMap): boolean => {
   return (
     Object.prototype.hasOwnProperty.call(cache, 'browserDetect') &&
     cache.browserDetect === browserName.Chrome
+  );
+};
+
+/**
+ * Test if browser is Safari (macOS or iOS)
+ * @param cache Cache containing browserDetect
+ */
+export const isSafari = (cache: CacheMap): boolean => {
+  return (
+    Object.prototype.hasOwnProperty.call(cache, 'browserDetect') &&
+    cache.browserDetect === browserName.Safari
+  );
+};
+
+/**
+ * Test if browser is Safari on iOS (or iPadOS)
+ * @param cache Cache containing browserDetect and platformOs
+ */
+export const isSafariIOS = (cache: CacheMap): boolean => {
+  return (
+    isSafari(cache) &&
+    Object.prototype.hasOwnProperty.call(cache, 'platformOs') &&
+    cache.platformOs === 'ios'
   );
 };
 
@@ -584,6 +637,13 @@ export const isFirefoxNotAndroid = (cache: CacheMap): boolean => {
   );
 };
 
+const FPI_CACHE_TTL_MS = 60_000;
+let fpiCache: { value: boolean; expiresAt: number } | undefined;
+
+export const clearFirstPartyIsolateCache = (): void => {
+  fpiCache = undefined;
+};
+
 /**
  * Test for FirstPartyIsolation (Firefox).
  * Workaround for not needing Firefox 'Privacy' permission.
@@ -591,20 +651,31 @@ export const isFirefoxNotAndroid = (cache: CacheMap): boolean => {
 export const isFirstPartyIsolate = async (
   cache?: CacheMap,
 ): Promise<boolean> => {
-  // Chrome has no first party isolation; skip the probe call there.
+  // Chrome and Safari have no first party isolation; skip the probe call there.
   // An unknown browser is still probed.
-  if (cache && isChrome(cache)) return false;
+  if (cache && (isChrome(cache) || isSafari(cache))) return false;
+  if (cache && fpiCache && Date.now() < fpiCache.expiresAt) {
+    return fpiCache.value;
+  }
   return browser.cookies
     .getAll({
       domain: '',
     })
     .then(() => {
       // No error = most likely not enabled.
-      return Promise.resolve(false);
+      if (cache) {
+        fpiCache = { value: false, expiresAt: Date.now() + FPI_CACHE_TTL_MS };
+      }
+      return false;
     })
-    .catch((e) => {
+    .catch((e: unknown) => {
       // Error usually if firstPartyIsolate is enabled as it requires firstPartyDomain Property.
-      return Promise.resolve(e.message.indexOf('firstPartyDomain') !== -1);
+      const msg = e instanceof Error ? e.message : String(e ?? '');
+      const result = msg.includes('firstPartyDomain');
+      if (cache) {
+        fpiCache = { value: result, expiresAt: Date.now() + FPI_CACHE_TTL_MS };
+      }
+      return result;
     });
 };
 
@@ -698,28 +769,30 @@ export const prepareCleanupDomains = (
   } else if (ipaddr.IPv6.isValid(d)) {
     domains.add(`[${d}]`);
   } else {
-    const www = new RegExp(/^www[0-9a-z]?\./i);
-    const sDot = new RegExp(/^\./);
     // Most likely not an IPv4 or IPv6 address. Presuming domain.
-    if (sDot.test(d)) {
+    if (LEADING_DOT_RE.test(d)) {
       // dot at beginning.  .sub.doma.in(.)
       d = d.slice(1);
     }
     // at this point it should be all unison - sub.doma.in(.)
     domains.add(d); // sub.doma.in
-    domains.add(`.${d}`); // .sub.doma.in
+    if (bName !== browserName.Chrome) {
+      domains.add(`.${d}`); // .sub.doma.in
+    }
 
-    if (!www.test(d)) {
+    if (!WWW_PREFIX_RE.test(d)) {
       domains.add(`www.${d}`); // www.sub.doma.in
-      domains.add(`.www.${d}`); // .www.sub.doma.in
+      if (bName !== browserName.Chrome) {
+        domains.add(`.www.${d}`); // .www.sub.doma.in
+      }
     }
   }
 
   if (bName === browserName.Chrome) {
     const origins: string[] = [];
-    for (const d of domains) {
-      origins.push(`http://${d}`);
-      origins.push(`https://${d}`);
+    for (const host of domains) {
+      origins.push(`http://${host}`);
+      origins.push(`https://${host}`);
     }
     return origins;
   }
@@ -749,19 +822,21 @@ export const prepareCookieDomain = (cookie: browser.cookies.Cookie): string => {
 };
 
 /**
- * Returns the first available matched expression.
- * wrapper for getMatchedExpressions
+ * Returns the first available matched expression (short-circuiting on first match).
  */
 export const returnMatchedExpressionObject = (
   state: State,
   cookieStoreId: string,
   hostname: string,
 ): Expression | undefined => {
-  return getMatchedExpressions(
-    state.lists,
-    getStoreId(state, cookieStoreId),
-    hostname,
-  )[0];
+  const expressions = state.lists[getStoreId(state, cookieStoreId)] || [];
+  if (expressions.length === 0 || !hostname || hostname.trim().length === 0) {
+    return expressions[0];
+  }
+  const iip = parseInputIP(hostname);
+  return expressions.find((expression) =>
+    matchesExpression(expression, hostname, iip, false),
+  );
 };
 
 /**
@@ -773,28 +848,35 @@ export const returnOptionalCookieAPIAttributes = (
     [x: string]: any;
   },
 ): Partial<CookiePropertiesCleanup> => {
+  let attrs = cookieAPIAttributes;
+  // Drop explicit undefined partitionKey so browsers don't reject it.
+  if (
+    Object.prototype.hasOwnProperty.call(attrs, 'partitionKey') &&
+    attrs.partitionKey === undefined
+  ) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { partitionKey, ...withoutPartitionKey } = attrs;
+    attrs = withoutPartitionKey;
+  }
   // Firefox only: make sure the firstPartyDomain attribute is part of the
   // call (set to undefined, i.e. no first party domain) unless the caller
   // already chose a value for it.
   if (
     isFirefox(state.cache) &&
-    !Object.prototype.hasOwnProperty.call(
-      cookieAPIAttributes,
-      'firstPartyDomain',
-    )
+    !Object.prototype.hasOwnProperty.call(attrs, 'firstPartyDomain')
   ) {
     return {
-      ...cookieAPIAttributes,
+      ...attrs,
       firstPartyDomain: undefined,
     };
   }
   // Only remove FPI Property if it is NOT firefox.
   if (!isFirefox(state.cache)) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { firstPartyDomain, ...rest } = cookieAPIAttributes;
+    const { firstPartyDomain, ...rest } = attrs;
     return rest;
   }
-  return cookieAPIAttributes;
+  return attrs;
 };
 
 /**
@@ -807,6 +889,8 @@ const notify = (
   options: browser.notifications.CreateNotificationOptions,
   duration: number,
 ): void => {
+  // Not every platform has notifications (Safari may not).
+  if (!browser.notifications) return;
   const id = `${idPrefix}-${crypto.randomUUID()}`;
   browser.notifications.create(id, options);
   setTimeout(() => {

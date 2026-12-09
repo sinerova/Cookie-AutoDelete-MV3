@@ -3,12 +3,41 @@
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
 
-import { cadLog, extractMainDomain } from './Libs';
+import { cadLog, extractMainDomain, trimDot } from './Libs';
 
 export const POPUP_PORT_PREFIX = 'popupCAD_';
 
 // Open popup ports. They die with the background, and the popup reconnects.
 const ports: browser.runtime.Port[] = [];
+
+const removePort = (port: browser.runtime.Port): void => {
+  const i = ports.indexOf(port);
+  if (i !== -1) ports.splice(i, 1);
+};
+
+const safePostMessage = (
+  port: browser.runtime.Port,
+  message: unknown,
+): void => {
+  try {
+    port.postMessage(message);
+  } catch {
+    removePort(port);
+  }
+};
+
+const matchesDomainBoundary = (hostname: string, domain: string): boolean => {
+  const clean = trimDot(domain).toLowerCase();
+  if (!clean) return false;
+  const host = hostname.toLowerCase();
+  return host === clean || host.endsWith(`.${clean}`);
+};
+
+const extractPortHostname = (portName: string): string => {
+  const rest = portName.slice(POPUP_PORT_PREFIX.length);
+  const lastComma = rest.lastIndexOf(',');
+  return lastComma === -1 ? rest : rest.slice(0, lastComma);
+};
 
 /**
  * A popup connects with a port named popupCAD_<hostname>,<storeId> so the
@@ -26,12 +55,9 @@ export const onPopupConnect = (port: browser.runtime.Port): void => {
       true,
     );
   });
-  port.onDisconnect.addListener(() => {
-    const i = ports.indexOf(port);
-    if (i !== -1) ports.splice(i, 1);
-  });
+  port.onDisconnect.addListener(() => removePort(port));
   ports.push(port);
-  port.postMessage({ cookieUpdated: true });
+  safePostMessage(port, { cookieUpdated: true });
 };
 
 export const notifyPopups = (changeInfo: {
@@ -40,10 +66,20 @@ export const notifyPopups = (changeInfo: {
   if (ports.length === 0) return;
   const cookieDomain = changeInfo.cookie.domain;
   const mainDomain = extractMainDomain(cookieDomain);
-  ports.forEach((p) => {
-    const hostname = p.name.slice(POPUP_PORT_PREFIX.length).split(',')[0];
-    if (hostname.endsWith(cookieDomain) || hostname.endsWith(mainDomain)) {
-      p.postMessage({ cookieUpdated: true });
+  // Copy array in case safePostMessage removes a disconnected port.
+  [...ports].forEach((p) => {
+    const hostname = extractPortHostname(p.name);
+    if (!cookieDomain) {
+      if (hostname.startsWith('file:')) {
+        safePostMessage(p, { cookieUpdated: true });
+      }
+      return;
+    }
+    if (
+      matchesDomainBoundary(hostname, cookieDomain) ||
+      matchesDomainBoundary(hostname, mainDomain)
+    ) {
+      safePostMessage(p, { cookieUpdated: true });
     }
   });
 };

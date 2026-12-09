@@ -253,8 +253,8 @@ describe('ContextMenuEvents', () => {
         },
       );
     });
-    it('Trigger Clear All Site Data For This Domain', () => {
-      ContextMenuEvents.onContextMenuClicked(
+    it('Trigger Clear All Site Data For This Domain', async () => {
+      await ContextMenuEvents.onContextMenuClicked(
         {
           ...defaultOnClickData,
           menuItemId: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}All`,
@@ -266,6 +266,12 @@ describe('ContextMenuEvents', () => {
         'All',
         expect.any(String),
       );
+      expect(spyCleanupService.clearCookiesForThisDomain).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(
+        spyCleanupService.clearLocalStorageForThisDomain,
+      ).toHaveBeenCalledTimes(1);
     });
     it('Clear Site Data For This Domain was clicked, but hostname was blank', () => {
       ContextMenuEvents.onContextMenuClicked(
@@ -278,6 +284,9 @@ describe('ContextMenuEvents', () => {
       expect(
         spyCleanupService.clearSiteDataForThisDomain,
       ).not.toHaveBeenCalled();
+      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
+        'siteDataText',
+      );
     });
     it('Trigger Clear Cache For This Domain', () => {
       ContextMenuEvents.onContextMenuClicked(
@@ -598,7 +607,7 @@ describe('ContextMenuEvents', () => {
       expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
         'addNewExpressionNotificationFailed',
       );
-      expect(spyActions.addExpressionUI).not.toHaveBeenCalled();
+      expect(spyActions.addExpression).not.toHaveBeenCalled();
     });
     it('Trigger SELECT_ADD_WHITE_SUBS with undefined cookieStoreId (Chrome)', () => {
       ContextMenuEvents.onContextMenuClicked(

@@ -48,20 +48,24 @@ export const showNumberOfCookiesInTitle = async (
     mf.version
   }`;
 
-  const curData = /\[(.*)] \((\d*)\)/.exec(
-    await browser.action.getTitle({
-      tabId: tab.id,
-    }),
-  );
-  const newData = {
-    cookies: otherInfo.cookieLength || (curData && curData[2]) || 0,
-    list: otherInfo.listType || (curData && curData[1]) || 'NO LIST',
-  };
+  try {
+    const curData = /\[(.*)] \((\d*)\)/.exec(
+      await browser.action.getTitle({
+        tabId: tab.id,
+      }),
+    );
+    const newData = {
+      cookies: otherInfo.cookieLength ?? (curData && curData[2]) ?? 0,
+      list: otherInfo.listType || (curData && curData[1]) || 'NO LIST',
+    };
 
-  browser.action.setTitle({
-    tabId: tab.id,
-    title: `${tabTitle} [${newData.list}] (${newData.cookies})`,
-  });
+    await browser.action.setTitle({
+      tabId: tab.id,
+      title: `${tabTitle} [${newData.list}] (${newData.cookies})`,
+    });
+  } catch {
+    // Tab may have closed before the title update completed.
+  }
 };
 
 // Set Badge Color accordingly (to matching list)
@@ -111,17 +115,23 @@ export const setGlobalIcon = async (enabled: boolean): Promise<void> => {
       path: { 48: iconPath(enabled ? '' : '_greyscale') },
     });
 
-    const tabAwait = await browser.tabs.query({
-      windowType: 'normal',
-    });
-    for (const tab of tabAwait) {
-      if (tab.id !== browser.tabs.TAB_ID_NONE) {
-        await browser.action.setIcon({
-          path: { 48: iconPath(enabled ? '' : '_greyscale') },
-          tabId: tab.id,
-        });
-      }
-    }
+    const tabAwait =
+      (await browser.tabs.query({
+        windowType: 'normal',
+      })) ?? [];
+    const path = { 48: iconPath(enabled ? '' : '_greyscale') };
+    await Promise.allSettled(
+      tabAwait
+        .filter(
+          (tab) => tab.id !== undefined && tab.id !== browser.tabs.TAB_ID_NONE,
+        )
+        .map((tab) =>
+          browser.action.setIcon({
+            path,
+            tabId: tab.id,
+          }),
+        ),
+    );
   }
 };
 
@@ -138,57 +148,72 @@ export const checkIfProtected = async (
     activeTabs.push(tab);
   } else {
     // No tab provided - query all active tabs instead.
-    activeTabs = await browser.tabs.query({
-      active: true,
-      windowType: 'normal',
-    });
+    activeTabs =
+      (await browser.tabs.query({
+        active: true,
+        windowType: 'normal',
+      })) ?? [];
   }
 
-  activeTabs.forEach((aTab) => {
-    const matchedExpression = returnMatchedExpressionObject(
-      state,
-      aTab.cookieStoreId || 'default',
-      getHostname(aTab.url || ''),
-    );
+  await Promise.allSettled(
+    activeTabs.map(async (aTab) => {
+      const storeId = aTab.cookieStoreId || (aTab.incognito ? '1' : 'default');
+      const matchedExpression = returnMatchedExpressionObject(
+        state,
+        storeId,
+        getHostname(aTab.url || ''),
+      );
 
-    if (matchedExpression) {
-      showNumberOfCookiesInTitle(aTab, {
+      await showNumberOfCookiesInTitle(aTab, {
         platformOS: state.cache.platformOs,
-        listType: matchedExpression.listType,
+        listType: matchedExpression ? matchedExpression.listType : 'NO LIST',
         cookieLength,
       });
-    } else {
-      showNumberOfCookiesInTitle(aTab, {
-        platformOS: state.cache.platformOs,
-        listType: 'NO LIST',
-        cookieLength,
-      });
-    }
 
-    // Can't set icons on Android.
-    if (state.cache.platformOs && state.cache.platformOs === 'android') return;
+      // Can't set icons on Android.
+      if (state.cache.platformOs && state.cache.platformOs === 'android')
+        return;
 
-    if (matchedExpression) {
-      switch (matchedExpression.listType) {
-        case ListType.WHITE:
+      if (matchedExpression) {
+        switch (matchedExpression.listType) {
+          case ListType.WHITE:
+            if (active) {
+              setIconColor(aTab);
+            } else {
+              setBadgeColor(aTab);
+            }
+            break;
+          case ListType.GREY:
+            if (active) {
+              setIconColor(
+                aTab,
+                state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
+                'yellow',
+              );
+            } else {
+              setBadgeColor(aTab, 'yellow');
+            }
+            break;
+          default:
+            if (active) {
+              setIconColor(
+                aTab,
+                state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
+                'red',
+              );
+            } else {
+              setBadgeColor(aTab, 'red');
+            }
+            break;
+        }
+      } else {
+        if (cookieLength !== undefined && cookieLength === 0) {
           if (active) {
             setIconColor(aTab);
           } else {
             setBadgeColor(aTab);
           }
-          break;
-        case ListType.GREY:
-          if (active) {
-            setIconColor(
-              aTab,
-              state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
-              'yellow',
-            );
-          } else {
-            setBadgeColor(aTab, 'yellow');
-          }
-          break;
-        default:
+        } else {
           if (active) {
             setIconColor(
               aTab,
@@ -198,26 +223,8 @@ export const checkIfProtected = async (
           } else {
             setBadgeColor(aTab, 'red');
           }
-          break;
-      }
-    } else {
-      if (cookieLength !== undefined && cookieLength === 0) {
-        if (active) {
-          setIconColor(aTab);
-        } else {
-          setBadgeColor(aTab);
-        }
-      } else {
-        if (active) {
-          setIconColor(
-            aTab,
-            state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
-            'red',
-          );
-        } else {
-          setBadgeColor(aTab, 'red');
         }
       }
-    }
-  });
+    }),
+  );
 };

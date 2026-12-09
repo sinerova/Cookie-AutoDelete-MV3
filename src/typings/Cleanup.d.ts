@@ -29,7 +29,8 @@ type ActivityLog = {
 };
 
 interface CleanupPropertiesInternal extends CleanupProperties {
-  openTabDomains: { [k: string]: string[] };
+  openTabDomains: { [k: string]: ReadonlyArray<string> | ReadonlySet<string> };
+  matchedExpressionCache?: Map<string, Expression | undefined>;
 }
 
 interface CleanReasonObject {

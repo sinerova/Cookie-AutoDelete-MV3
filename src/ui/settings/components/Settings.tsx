@@ -20,11 +20,13 @@ import { isObsoleteSetting } from '../../../redux/Migrate';
 import { initialState } from '../../../redux/State';
 import {
   cadLog,
+  getSupportedSiteDataTypes,
   isChrome,
   isFirefox,
   isFirefoxNotAndroid,
+  isSafari,
+  isSafariIOS,
   siteDataToBrowser,
-  SITEDATATYPES,
 } from '../../../services/Libs';
 import { ReduxAction } from '../../../typings/ReduxConstants';
 import CheckboxSetting from '../../common_components/CheckboxSetting';
@@ -69,6 +71,7 @@ interface DispatchProps {
 type SettingProps = OwnProps & StateProps & DispatchProps;
 
 class InitialState {
+  public delayDraft: string | null = null;
   public error = '';
   public success = '';
 }
@@ -77,7 +80,8 @@ class Settings extends React.Component<SettingProps> {
   public state = new InitialState();
 
   // Import Settings
-  public importCoreSettings(importFile: File) {
+  public importCoreSettings(importFile: File | undefined) {
+    if (!importFile) return;
     const { settings } = this.props;
     const debug = settings[SettingID.DEBUG_MODE].value as boolean;
     cadLog(
@@ -91,8 +95,12 @@ class Settings extends React.Component<SettingProps> {
       },
       debug,
     );
-    // Do check for import first!
-    if (importFile.type !== 'application/json') {
+    // Do check for import first! Accept empty/text MIME types when the filename ends in .json (common on Windows).
+    const isJsonFile =
+      importFile.type === 'application/json' ||
+      ((importFile.type === '' || importFile.type === 'text/plain') &&
+        importFile.name.toLowerCase().endsWith('.json'));
+    if (!isJsonFile) {
       this.setError(
         new Error(
           `${browser.i18n.getMessage('importFileTypeInvalid')}:  ${
@@ -120,7 +128,7 @@ class Settings extends React.Component<SettingProps> {
         const result: string = target.result as string;
         const jsonImport: { [k: string]: Record<string, unknown> } =
           JSON.parse(result);
-        if (!jsonImport.settings) {
+        if (!Array.isArray(jsonImport.settings)) {
           cadLog(
             {
               msg: 'importCoreSettings:  Imported JSON does not have "settings" array',
@@ -144,7 +152,9 @@ class Settings extends React.Component<SettingProps> {
         const newSettings: MapToSettingObject = (
           jsonImport.settings as unknown as Setting[]
         ).reduce((a: { [k: string]: Setting }, c: Setting) => {
-          if (!isObsoleteSetting(c.name)) a[c.name] = c;
+          if (c && typeof c.name === 'string' && !isObsoleteSetting(c.name)) {
+            a[c.name] = c;
+          }
           return a;
         }, {});
         const settingKeys = Object.keys(newSettings);
@@ -162,10 +172,10 @@ class Settings extends React.Component<SettingProps> {
           return;
         }
         settingKeys.forEach((setting) => {
-          if (settings[setting].value !== newSettings[setting].value) {
+          if (settings[setting]?.value !== newSettings[setting].value) {
             cadLog(
               {
-                msg: `Setting updated:  ${setting} (${settings[setting].value} => ${newSettings[setting].value})`,
+                msg: `Setting updated:  ${setting} (${settings[setting]?.value} => ${newSettings[setting].value})`,
               },
               debug,
             );
@@ -173,7 +183,7 @@ class Settings extends React.Component<SettingProps> {
           } else {
             cadLog(
               {
-                msg: `Setting remains unchanged:  ${setting} (${settings[setting].value})`,
+                msg: `Setting remains unchanged:  ${setting} (${settings[setting]?.value})`,
               },
               debug,
             );
@@ -247,7 +257,11 @@ class Settings extends React.Component<SettingProps> {
               iconName="upload"
               type="file"
               accept="application/json, .json"
-              onChange={(e) => this.importCoreSettings(e.target.files[0])}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                this.importCoreSettings(file);
+                e.target.value = '';
+              }}
               title={browser.i18n.getMessage('importCoreSettingsText')}
               text={browser.i18n.getMessage('importCoreSettingsText')}
               styleReact={styles.buttonStyle}
@@ -311,7 +325,9 @@ class Settings extends React.Component<SettingProps> {
               className="form-control w-auto"
               style={styles.inlineNumberInput}
               onChange={(e) => {
-                const eValue = Number.parseInt(e.target.value, 10);
+                const raw = e.target.value;
+                this.setState({ delayDraft: raw });
+                const eValue = Number.parseInt(raw, 10);
                 if (!Number.isNaN(eValue) && eValue >= 1 && eValue <= 2147483) {
                   onUpdateSetting({
                     name: SettingID.CLEAN_DELAY,
@@ -319,7 +335,14 @@ class Settings extends React.Component<SettingProps> {
                   });
                 }
               }}
-              value={settings[SettingID.CLEAN_DELAY].value as number}
+              onBlur={() => {
+                this.setState({ delayDraft: null });
+              }}
+              value={
+                this.state.delayDraft !== null
+                  ? this.state.delayDraft
+                  : String(settings[SettingID.CLEAN_DELAY].value)
+              }
               min="1"
               max="2147483"
               size={10}
@@ -426,7 +449,7 @@ class Settings extends React.Component<SettingProps> {
                 }Warning`,
               )}
             </div>
-            {SITEDATATYPES.map((siteData) => {
+            {getSupportedSiteDataTypes(cache).map((siteData) => {
               const name = siteDataToBrowser(siteData);
               return (
                 <div className="mb-2" key={siteData}>
@@ -627,7 +650,9 @@ class Settings extends React.Component<SettingProps> {
             />
             <SettingsTooltip hrefURL={'#size-of-setting'} />
           </div>
-          {(isFirefoxNotAndroid(cache) || isChrome(cache)) && (
+          {(isFirefoxNotAndroid(cache) ||
+            isChrome(cache) ||
+            (isSafari(cache) && !isSafariIOS(cache))) && (
             <div className="mb-2">
               <CheckboxSetting
                 text={browser.i18n.getMessage('enableContextMenus')}

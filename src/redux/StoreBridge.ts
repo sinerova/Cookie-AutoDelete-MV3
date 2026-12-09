@@ -45,7 +45,13 @@ export const dispatchFromUI = (
         ? {}
         : rest.payload
       : undefined;
-  store.dispatch(creator(payload) as ReduxAction);
+  const result: unknown = store.dispatch(creator(payload) as ReduxAction);
+  if (result && typeof (result as Promise<unknown>).catch === 'function') {
+    (result as Promise<unknown>).catch((e) => {
+      // eslint-disable-next-line no-console
+      console.error(`Background action "${type}" failed`, e);
+    });
+  }
 };
 
 /**
@@ -61,27 +67,45 @@ export const createBridgeServer =
     let last: State | undefined;
 
     const push = (store: AppStore) => {
+      if (closed) return;
       const state = store.getState();
       if (state === last) return;
       last = state;
-      port.postMessage({ type: 'state', data: state } satisfies ToUI);
+      try {
+        port.postMessage({ type: 'state', data: state } satisfies ToUI);
+      } catch {
+        // The port closed just before onDisconnect fired.
+        closed = true;
+        unsubscribe?.();
+        unsubscribe = undefined;
+      }
     };
 
     port.onMessage.addListener((raw) => {
       const msg = raw as ToBackground;
       if (msg?.type !== 'dispatch') return;
-      void ready.then((store) => dispatchFromUI(store, actions, msg.action));
+      ready
+        .then((store) => dispatchFromUI(store, actions, msg.action))
+        .catch((e) => {
+          // eslint-disable-next-line no-console
+          console.error('StoreBridge failed to dispatch UI action', e);
+        });
     });
     port.onDisconnect.addListener(() => {
       closed = true;
       unsubscribe?.();
       unsubscribe = undefined;
     });
-    void ready.then((store) => {
-      if (closed) return;
-      push(store);
-      unsubscribe = store.subscribe(() => push(store));
-    });
+    ready
+      .then((store) => {
+        if (closed) return;
+        push(store);
+        unsubscribe = store.subscribe(() => push(store));
+      })
+      .catch((e) => {
+        // eslint-disable-next-line no-console
+        console.error('StoreBridge failed to attach to store', e);
+      });
   };
 
 export interface UIStore {
@@ -131,7 +155,16 @@ export const createUIStore = (): Promise<UIStore> =>
     };
 
     const connect = () => {
-      const current = browser.runtime.connect({ name: CONNECTION_NAME });
+      // Stop reconnecting if the extension context has been invalidated (e.g. reload/update).
+      if (browser.runtime && 'id' in browser.runtime && !browser.runtime.id) {
+        return;
+      }
+      let current: browser.runtime.Port;
+      try {
+        current = browser.runtime.connect({ name: CONNECTION_NAME });
+      } catch {
+        return;
+      }
       port = current;
       current.onMessage.addListener((raw) => {
         const msg = raw as ToUI;
@@ -146,6 +179,9 @@ export const createUIStore = (): Promise<UIStore> =>
       });
       current.onDisconnect.addListener(() => {
         if (port === current) port = undefined;
+        if (browser.runtime && 'id' in browser.runtime && !browser.runtime.id) {
+          return;
+        }
         const delay = Math.min(250 * 2 ** attempts, MAX_BACKOFF_MS);
         attempts += 1;
         setTimeout(connect, delay);

@@ -39,7 +39,7 @@ const styles = {
     width: 'max-content',
   },
   tableContainer: {
-    height: `${window.innerHeight - 210}px`,
+    height: 'calc(100vh - 210px)',
     overflow: 'auto',
   },
 };
@@ -76,10 +76,15 @@ class Expressions extends React.Component<ExpressionProps> {
   public state = new InitialState();
 
   // Import the expressions into the list
-  public importExpressions(importFile: File) {
+  public importExpressions(importFile: File | undefined) {
+    if (!importFile) return;
     const { onNewExpression } = this.props;
-    // Do check for import first!
-    if (importFile.type !== 'application/json') {
+    // Do check for import first! Accept empty/text MIME types when the filename ends in .json (common on Windows).
+    const isJsonFile =
+      importFile.type === 'application/json' ||
+      ((importFile.type === '' || importFile.type === 'text/plain') &&
+        importFile.name.toLowerCase().endsWith('.json'));
+    if (!isJsonFile) {
       this.setError(
         new Error(
           `${browser.i18n.getMessage('importFileTypeInvalid')}:  ${
@@ -114,6 +119,8 @@ class Expressions extends React.Component<ExpressionProps> {
             return;
           }
           newExpressions[storeId].forEach((expression) => {
+            const cleaned: { [key: string]: unknown } = { ...expression };
+            delete cleaned.cleanLocalStorage;
             const exps = this.parseRawExpression(expression);
             exps.forEach((exp) => {
               const e = exp.trim();
@@ -126,8 +133,9 @@ class Expressions extends React.Component<ExpressionProps> {
                 // valid
                 validExps += 1;
                 onNewExpression({
-                  ...expression,
+                  ...(cleaned as unknown as Expression),
                   expression: e,
+                  storeId: expression.storeId || storeId,
                 });
               }
             });
@@ -263,7 +271,7 @@ class Expressions extends React.Component<ExpressionProps> {
         debug,
       );
       if (r !== null && r === expCount.toString()) {
-        onClearExpressions(this.props.lists);
+        onClearExpressions({});
         this.setState({
           success: browser.i18n.getMessage('removeAllExpressions'),
         });
@@ -313,17 +321,19 @@ class Expressions extends React.Component<ExpressionProps> {
         containers.add(c.cookieStoreId),
       );
     }
-    containers.add(
-      ((browser) => {
-        switch (browser) {
-          case browserName.Chrome:
-            return '0';
-          case browserName.Firefox:
-          default:
-            return 'firefox-default';
-        }
-      })(bName),
-    );
+    if (!containers.has('default')) {
+      containers.add(
+        ((browser) => {
+          switch (browser) {
+            case browserName.Chrome:
+              return '0';
+            case browserName.Firefox:
+            default:
+              return 'firefox-default';
+          }
+        })(bName),
+      );
+    }
     containers.forEach((id) => {
       [ListType.GREY, ListType.WHITE].forEach((lt) => {
         onNewExpression({
@@ -447,8 +457,12 @@ class Expressions extends React.Component<ExpressionProps> {
                 className="btn-info"
                 iconName="upload"
                 type="file"
-                accept="application/json"
-                onChange={(e) => this.importExpressions(e.target.files[0])}
+                accept="application/json, .json"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  this.importExpressions(file);
+                  e.target.value = '';
+                }}
                 text={browser.i18n.getMessage('importURLSText')}
                 title={browser.i18n.getMessage('importURLSText')}
                 styleReact={styles.buttonStyle}
@@ -657,7 +671,6 @@ const mapStateToProps = (state: State) => {
   const { cache, lists } = state;
   return {
     bName: cache.browserDetect || detectBrowser(),
-    cache,
     contextualIdentities: getSetting(
       state,
       SettingID.CONTEXTUAL_IDENTITIES,

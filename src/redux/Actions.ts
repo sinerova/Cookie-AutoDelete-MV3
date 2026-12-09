@@ -21,6 +21,8 @@ import {
   getStoreId,
   isChrome,
   isFirefoxAndroid,
+  isSafari,
+  isSafariIOS,
   showNotification,
   sleep,
 } from '../services/Libs';
@@ -238,18 +240,48 @@ export const validateSettings: ActionCreator<
 
   // Disable unusable setting in Chrome
   if (isChrome(cache)) {
-    disableSettingIfTrue(settings[SettingID.CONTEXTUAL_IDENTITIES]);
+    const latestSettings = getState().settings;
+    disableSettingIfTrue(latestSettings[SettingID.CONTEXTUAL_IDENTITIES]);
+    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_PLUGINDATA]);
+  }
+  // Safari has no containers, and (as far as known) no browsingData API, so
+  // there is no site data cleanup beyond cookies.
+  if (isSafari(cache)) {
+    const latestSettings = getState().settings;
+    disableSettingIfTrue(latestSettings[SettingID.CONTEXTUAL_IDENTITIES]);
+    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_CACHE]);
+    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_INDEXEDDB]);
+    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_LOCALSTORAGE]);
+    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_PLUGINDATA]);
+    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_SERVICEWORKERS]);
+  }
+  // Safari on iOS has no context menus
+  if (isSafariIOS(cache)) {
+    disableSettingIfTrue(getState().settings[SettingID.CONTEXT_MENUS]);
   }
   // Disable unusable setting in Firefox Android
   if (isFirefoxAndroid(cache)) {
-    disableSettingIfTrue(settings[SettingID.NUM_COOKIES_ICON]);
-    disableSettingIfTrue(settings[SettingID.CLEANUP_LOCALSTORAGE]);
-    disableSettingIfTrue(settings[SettingID.CONTEXTUAL_IDENTITIES]);
-    disableSettingIfTrue(settings[SettingID.CONTEXT_MENUS]);
+    const latestSettings = getState().settings;
+    disableSettingIfTrue(latestSettings[SettingID.NUM_COOKIES_ICON]);
+    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_LOCALSTORAGE]);
+    disableSettingIfTrue(latestSettings[SettingID.CONTEXTUAL_IDENTITIES]);
+    disableSettingIfTrue(latestSettings[SettingID.CONTEXT_MENUS]);
   }
 
-  // Minimum 1 second autoclean delay.
-  if ((settings[SettingID.CLEAN_DELAY].value as number) < 1) {
+  // Re-read settings after adding missing defaults and platform disables.
+  const currentSettings = getState().settings;
+  const cleanDelay = Number(currentSettings[SettingID.CLEAN_DELAY].value);
+
+  // Minimum 1 second autoclean delay (and fallback if non-numeric).
+  if (Number.isNaN(cleanDelay)) {
+    dispatch({
+      payload: {
+        name: SettingID.CLEAN_DELAY,
+        value: initialSettings[SettingID.CLEAN_DELAY].value,
+      },
+      type: ReduxConstants.UPDATE_SETTING,
+    });
+  } else if (cleanDelay < 1) {
     dispatch({
       payload: {
         name: SettingID.CLEAN_DELAY,
@@ -257,9 +289,8 @@ export const validateSettings: ActionCreator<
       },
       type: ReduxConstants.UPDATE_SETTING,
     });
-  }
-  // Maximum 2147483 seconds due to signed 32-bit Integer (ms x 1000)
-  if ((settings[SettingID.CLEAN_DELAY].value as number) > 2147483) {
+  } else if (cleanDelay > 2147483) {
+    // Maximum 2147483 seconds due to signed 32-bit Integer (ms x 1000)
     dispatch({
       payload: {
         name: SettingID.CLEAN_DELAY,
@@ -271,10 +302,10 @@ export const validateSettings: ActionCreator<
 
   // If show cookie count in badge is disabled, force change icon color instead
   if (
-    !settings[SettingID.NUM_COOKIES_ICON].value &&
-    settings[SettingID.KEEP_DEFAULT_ICON].value
+    !currentSettings[SettingID.NUM_COOKIES_ICON].value &&
+    currentSettings[SettingID.KEEP_DEFAULT_ICON].value
   ) {
-    disableSettingIfTrue(settings[SettingID.KEEP_DEFAULT_ICON]);
+    disableSettingIfTrue(currentSettings[SettingID.KEEP_DEFAULT_ICON]);
   }
 };
 
@@ -287,7 +318,7 @@ export const cookieCleanupUI = (
 
 // Cookie Cleanup operation that is to be called from the React UI
 export const cookieCleanup: ActionCreator<
-  ThunkAction<void, State, null, ReduxAction>
+  ThunkAction<Promise<void>, State, null, ReduxAction>
 > =
   (
     options: CleanupProperties = { greyCleanup: false, ignoreOpenTabs: false },

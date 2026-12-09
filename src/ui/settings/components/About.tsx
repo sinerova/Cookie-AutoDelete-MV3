@@ -31,17 +31,19 @@ interface OwnProps {
 interface StateProps {
   bName: browserName;
   cache: CacheMap;
-  platformInfo: browser.runtime.PlatformInfo;
+  platformInfo?: browser.runtime.PlatformInfo;
   settings: MapToSettingObject;
 }
-enum platformOS {
-  mac = 'Mac OS',
-  win = 'Windows',
-  android = 'Android',
-  cros = 'Chrome OS',
-  linux = 'Linux',
-  openbsd = 'Open/FreeBSD',
-}
+const platformOS: Record<string, string> = {
+  mac: 'Mac OS',
+  win: 'Windows',
+  android: 'Android',
+  cros: 'Chrome OS',
+  linux: 'Linux',
+  openbsd: 'Open/FreeBSD',
+  ios: 'iOS',
+  fuchsia: 'Fuchsia',
+};
 
 const settingOrder = [
   SettingID.ACTIVE_MODE,
@@ -75,6 +77,8 @@ const settingOrder = [
 
 type AboutProps = OwnProps & StateProps;
 
+const copyResetTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
 /** Copies a debug textarea to the clipboard and reports the result next to the button. */
 const copyDebugText = (id: 'debugInfo' | 'debugSettings'): void => {
   const textarea = document.getElementById(id) as HTMLTextAreaElement | null;
@@ -99,6 +103,11 @@ const copyDebugText = (id: 'debugInfo' | 'debugSettings'): void => {
     );
     return;
   }
+  const existingTimer = copyResetTimers.get(id);
+  if (existingTimer !== undefined) {
+    clearTimeout(existingTimer);
+  }
+  spanCopy.classList.remove('text-danger', 'text-success');
   navigator.clipboard.writeText(textarea.value).then(
     () => {
       spanCopy.classList.add('text-success');
@@ -109,19 +118,31 @@ const copyDebugText = (id: 'debugInfo' | 'debugSettings'): void => {
       spanCopy.innerText = browser.i18n.getMessage('copyFailedText');
     },
   );
-  setTimeout(() => {
-    spanCopy.innerText = '';
-    spanCopy.classList.remove('text-danger', 'text-success');
-  }, 5000);
+  copyResetTimers.set(
+    id,
+    setTimeout(() => {
+      copyResetTimers.delete(id);
+      spanCopy.innerText = '';
+      spanCopy.classList.remove('text-danger', 'text-success');
+    }, 5000),
+  );
 };
 
 class About extends React.Component<AboutProps> {
   public render() {
     const { bName, cache, platformInfo, settings, style } = this.props;
-    const settingSlim = settingOrder.map((s) => {
-      const so = settings[s];
-      return `- ${so.name}: ${so.value}`;
-    });
+    const settingSlim = settingOrder
+      .map((s) => settings[s])
+      .filter((so): so is Setting => so !== undefined)
+      .map((so) => `- ${so.name}: ${so.value}`);
+    const osArch = platformInfo?.arch ?? 'Unknown';
+    const osName =
+      (platformInfo?.os && platformOS[platformInfo.os]) ||
+      platformInfo?.os ||
+      'Unknown';
+    const browserDetails = isFirefox(cache)
+      ? `${cache.browserVersion ?? 'Unknown'} (${cache.browserInfo?.buildID ?? 'unknown'})`
+      : `(Please add version number on paste)`;
     return (
       <div style={style}>
         <h1>{browser.i18n.getMessage('aboutText')}</h1>
@@ -202,13 +223,7 @@ class About extends React.Component<AboutProps> {
           cols={40}
           readOnly={true}
           style={{ resize: 'none' }}
-          value={`- OS: ${platformInfo.arch} ${
-            platformOS[platformInfo.os]
-          } (Please add OS version on paste)\n- Browser Info: ${bName} ${
-            isFirefox(cache)
-              ? `${cache.browserVersion} (${cache.browserInfo.buildID})`
-              : `(Please add version number on paste)`
-          }\n- CookieAutoDelete Version: ${
+          value={`- OS: ${osArch} ${osName} (Please add OS version on paste)\n- Browser Info: ${bName} ${browserDetails}\n- CookieAutoDelete Version: ${
             browser.runtime.getManifest().version
           }`}
         />
@@ -232,7 +247,8 @@ class About extends React.Component<AboutProps> {
           cols={40}
           readOnly={true}
           style={{ resize: 'none' }}
-        >{`${settingSlim.join('\n')}`}</textarea>
+          value={settingSlim.join('\n')}
+        />
         <br />
         <IconButton
           className="btn-primary"

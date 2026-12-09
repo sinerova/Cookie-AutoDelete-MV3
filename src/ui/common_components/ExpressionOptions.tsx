@@ -19,11 +19,11 @@ import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
 import { updateExpressionUI } from '../../redux/Actions';
 import {
+  getSupportedSiteDataTypes,
   isChrome,
   isFirefox,
   isFirefoxNotAndroid,
   returnOptionalCookieAPIAttributes,
-  SITEDATATYPES,
 } from '../../services/Libs';
 import { ReduxAction } from '../../typings/ReduxConstants';
 import { toggleSiteData } from '../UILibs';
@@ -31,7 +31,7 @@ interface DispatchProps {
   onUpdateExpression: (payload: Expression) => void;
 }
 interface StateProps {
-  state: State;
+  cache: CacheMap;
 }
 interface OwnProps {
   expression: Expression;
@@ -65,46 +65,59 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
   }
   /** Converts an expression default storeId to the defaults of the browser */
   public toPublicStoreId(storeId: string) {
-    if (storeId === 'default' && isChrome(this.props.state.cache)) {
+    if (storeId === 'default' && isChrome(this.props.cache)) {
       return '0';
     }
-    if (storeId === 'default' && isFirefox(this.props.state.cache)) {
+    if (storeId === 'default' && isFirefox(this.props.cache)) {
       return 'firefox-default';
     }
     return storeId;
   }
 
   public async getAllCookies() {
-    const { expression } = this.props;
+    const { cache, expression } = this.props;
     const exp = expression.expression;
+    const partitionFilter =
+      isChrome(cache) || isFirefox(cache) ? { partitionKey: {} } : {};
+    const stateLike = { cache };
     let cookies: browser.cookies.CookieProperties[] = [];
     if (exp.startsWith('/') && exp.endsWith('/')) {
       // Treat expression as regular expression.  Get all cookies then regex domain.
       const allCookies = await browser.cookies.getAll(
-        returnOptionalCookieAPIAttributes(this.props.state, {
+        returnOptionalCookieAPIAttributes(stateLike, {
+          ...partitionFilter,
           storeId: this.toPublicStoreId(expression.storeId),
         }),
       );
-      if (exp.slice(1).startsWith('file:')) {
-        // Regex with Local Directories
-        const regExp = new RegExp(exp.slice(8, -1)); // take out file://
-        cookies = allCookies.filter(
-          (cookie) => cookie.domain === '' && regExp.test(cookie.path),
-        );
-      } else {
-        const regExp = new RegExp(exp.slice(1, -1));
-        cookies = allCookies.filter((cookie) => regExp.test(cookie.domain));
+      try {
+        if (exp.slice(1).startsWith('file:')) {
+          // Regex with Local Directories
+          const regExp = new RegExp(exp.slice(8, -1)); // take out file://
+          cookies = allCookies.filter(
+            (cookie) => cookie.domain === '' && regExp.test(cookie.path),
+          );
+        } else {
+          const regExp = new RegExp(exp.slice(1, -1));
+          cookies = allCookies.filter((cookie) => regExp.test(cookie.domain));
+        }
+      } catch {
+        cookies = [];
       }
     } else if (exp.startsWith('file:')) {
       const allCookies = await browser.cookies.getAll(
-        returnOptionalCookieAPIAttributes(this.props.state, {
+        returnOptionalCookieAPIAttributes(stateLike, {
+          ...partitionFilter,
           storeId: this.toPublicStoreId(expression.storeId),
         }),
       );
-      const regExp = new RegExp(exp.slice(7)); // take out file://
-      cookies = allCookies.filter(
-        (cookie) => cookie.domain === '' && regExp.test(cookie.path),
-      );
+      try {
+        const regExp = new RegExp(exp.slice(7)); // take out file://
+        cookies = allCookies.filter(
+          (cookie) => cookie.domain === '' && regExp.test(cookie.path),
+        );
+      } catch {
+        cookies = [];
+      }
     } else {
       let cidrEXP: [ipaddr.IPv4 | ipaddr.IPv6, number];
       let allCookies;
@@ -112,14 +125,16 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
         // Check if expression was a CIDR Notation
         cidrEXP = ipaddr.parseCIDR(exp);
         allCookies = await browser.cookies.getAll(
-          returnOptionalCookieAPIAttributes(this.props.state, {
+          returnOptionalCookieAPIAttributes(stateLike, {
+            ...partitionFilter,
             storeId: this.toPublicStoreId(expression.storeId),
           }),
         );
       } catch {
         // Not valid CIDR.  Proceed with default fetch.  Also applies to IP Addresses with no CIDR.
         cookies = await browser.cookies.getAll(
-          returnOptionalCookieAPIAttributes(this.props.state, {
+          returnOptionalCookieAPIAttributes(stateLike, {
+            ...partitionFilter,
             domain: `${trimDotAndStar(exp)}${exp.endsWith('.') ? '.' : ''}`,
             storeId: this.toPublicStoreId(expression.storeId),
           }),
@@ -156,33 +171,39 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
     ).sort((a, b) => a.localeCompare(b));
     return cookieNames.map((name) => {
       const checked = cookieNamesSet.has(name);
-      const key = `${checked}-${expression.id}-${name}`;
+      const key = `${expression.id}-${name}`;
+      const toggle = () => {
+        onUpdateExpression({
+          ...expression,
+          cookieNames: checked
+            ? originalCookieNames.filter((cookieName) => cookieName !== name)
+            : [...originalCookieNames, name],
+        });
+      };
       return (
         <div style={{ marginLeft: '20px' }} key={key} className={'checkbox'}>
           <span
+            id={key}
             className={'addHover'}
-            onClick={() => {
-              onUpdateExpression({
-                ...expression,
-                cookieNames: checked
-                  ? originalCookieNames.filter(
-                      (cookieName) => cookieName !== name,
-                    )
-                  : [...originalCookieNames, name],
-              });
+            role="checkbox"
+            tabIndex={0}
+            aria-checked={checked}
+            aria-labelledby={`${key}-label`}
+            onClick={toggle}
+            onKeyDown={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                toggle();
+              }
             }}
           >
             <FontAwesomeIcon
-              id={key}
               style={styles.checkbox}
               size={'lg'}
               icon={['far', checked ? 'square-check' : 'square']}
-              role="checkbox"
-              aria-checked={checked as boolean}
+              aria-hidden="true"
             />
-            <label htmlFor={key} aria-labelledby={key}>
-              {name}
-            </label>
+            <label id={`${key}-label`}>{name}</label>
           </span>
         </div>
       );
@@ -220,33 +241,43 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
     const checked = expression.cleanSiteData
       ? expression.cleanSiteData.includes(cleanData)
       : false;
+    const localeKeyPart =
+      cleanData === SiteDataType.LOCALSTORAGE ? 'Localstorage' : cleanData;
     const localeText = ((lt: ListType) => {
       switch (lt) {
         case ListType.WHITE:
-          return `keep${cleanData}Text`;
+          return `keep${localeKeyPart}Text`;
         case ListType.GREY:
-          return `keep${cleanData}GreyText`;
+          return `keep${localeKeyPart}GreyText`;
         default:
           return '';
       }
     })(expression.listType);
+    const toggle = () => this.toggleCleanSiteData(cleanData, !checked);
     return (
       <div className={'checkbox'}>
         <span
+          id={keyID}
           className={'addHover'}
-          onClick={() => {
-            this.toggleCleanSiteData(cleanData, !checked);
+          role={'checkbox'}
+          tabIndex={0}
+          aria-checked={!checked}
+          aria-labelledby={`${keyID}-label`}
+          onClick={toggle}
+          onKeyDown={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') {
+              e.preventDefault();
+              toggle();
+            }
           }}
         >
           <FontAwesomeIcon
             icon={['far', checked ? 'square' : 'square-check']}
-            id={keyID}
             style={styles.checkbox}
             size={'lg'}
-            role={'checkbox'}
-            aria-checked={!checked}
+            aria-hidden="true"
           />
-          <label htmlFor={keyID} aria-labelledby={keyID}>
+          <label id={`${keyID}-label`}>
             {browser.i18n.getMessage(localeText)}
           </label>
         </span>
@@ -256,54 +287,47 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
 
   public render() {
     const { cookies } = this.state;
-    const { expression, state } = this.props;
+    const { cache, expression } = this.props;
     const keyCleanAllCookies = `${expression.id}-cleanAllCookies`;
     const canCleanSiteData =
       !expression.expression.startsWith('file:') &&
-      (isFirefoxNotAndroid(state.cache) || isChrome(state.cache));
+      (isFirefoxNotAndroid(cache) || isChrome(cache));
 
     const dropList = expression.cleanAllCookies === false;
+    const keepAllChecked =
+      expression.cleanAllCookies === undefined || expression.cleanAllCookies;
+    const toggleKeepAll = () => this.toggleCleanAllCookies(!keepAllChecked);
     return (
       <div>
         {canCleanSiteData &&
-          SITEDATATYPES.map((siteData) => (
+          getSupportedSiteDataTypes(cache).map((siteData) => (
             <React.Fragment key={siteData}>
               {this.createSiteDataCheckbox(siteData)}
             </React.Fragment>
           ))}
         <div className={'checkbox'}>
           <span
+            id={keyCleanAllCookies}
             className={'addHover'}
-            onClick={() =>
-              this.toggleCleanAllCookies(
-                !(
-                  expression.cleanAllCookies === undefined ||
-                  expression.cleanAllCookies
-                ),
-              )
-            }
+            role="checkbox"
+            tabIndex={0}
+            aria-checked={keepAllChecked}
+            aria-labelledby={`${keyCleanAllCookies}-label`}
+            onClick={toggleKeepAll}
+            onKeyDown={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault();
+                toggleKeepAll();
+              }
+            }}
           >
             <FontAwesomeIcon
-              id={keyCleanAllCookies}
               style={styles.checkbox}
               size={'lg'}
-              icon={[
-                'far',
-                expression.cleanAllCookies === undefined ||
-                expression.cleanAllCookies
-                  ? 'square-check'
-                  : 'square',
-              ]}
-              role="checkbox"
-              aria-checked={
-                (expression.cleanAllCookies === undefined ||
-                  expression.cleanAllCookies) as boolean
-              }
+              icon={['far', keepAllChecked ? 'square-check' : 'square']}
+              aria-hidden="true"
             />
-            <label
-              htmlFor={keyCleanAllCookies}
-              aria-labelledby={keyCleanAllCookies}
-            >
+            <label id={`${keyCleanAllCookies}-label`}>
               {browser.i18n.getMessage(
                 `keepAllCookies${
                   expression.listType === ListType.GREY ? 'Grey' : ''
@@ -322,11 +346,9 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
   }
 }
 
-const mapStateToProps = (state: State) => {
-  return {
-    state,
-  };
-};
+const mapStateToProps = (state: State) => ({
+  cache: state.cache,
+});
 
 const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
   onUpdateExpression(payload: Expression) {

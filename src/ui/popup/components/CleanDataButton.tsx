@@ -33,7 +33,8 @@ interface OwnProps {
 }
 
 interface StateProps {
-  state: State;
+  cache: CacheMap;
+  settings: MapToSettingObject;
 }
 
 const cleanSiteDataUI = async (
@@ -62,10 +63,11 @@ const CleanDataButton: React.FunctionComponent<OwnProps & StateProps> = (
   const {
     altColor,
     btnColor,
+    cache,
     hostname,
     onClick,
+    settings,
     siteData,
-    state,
     tab,
     title,
     text,
@@ -77,11 +79,12 @@ const CleanDataButton: React.FunctionComponent<OwnProps & StateProps> = (
         btnColor || `btn-${altColor ? 'secondary' : 'primary'}`
       } w-100 px-2 mt-1`}
       onClick={async () => {
-        let result = true;
+        let result = false;
         if (onClick) {
           result = await onClick();
-        } else if (state && siteData && hostname) {
-          result = await cleanSiteDataUI(state, siteData, hostname, tab);
+        } else if (siteData && hostname) {
+          const minimalState = { cache, settings } as unknown as State;
+          result = await cleanSiteDataUI(minimalState, siteData, hostname, tab);
         }
         animateFlash(document.getElementById('cleanButtonContainer'), result);
       }}
@@ -102,10 +105,9 @@ const CleanDataButton: React.FunctionComponent<OwnProps & StateProps> = (
   );
 };
 
-const mapStateToProps = (state: State) => {
-  return {
-    state,
-  };
-};
+const mapStateToProps = (state: State) => ({
+  cache: state.cache,
+  settings: state.settings,
+});
 
 export default connect(mapStateToProps)(CleanDataButton);
