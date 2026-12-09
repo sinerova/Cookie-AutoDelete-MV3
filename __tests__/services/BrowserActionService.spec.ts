@@ -5,6 +5,7 @@
 import {
   iconPath,
   setGlobalIcon,
+  showNumberOfCookiesInTitle,
 } from '../../src/services/BrowserActionService';
 
 describe('BrowserActionService', () => {
@@ -12,6 +13,10 @@ describe('BrowserActionService', () => {
     global.browser.runtime.getURL.mockImplementation(
       (path: string) => `chrome-extension://id/${path}`,
     );
+    global.browser.runtime.getManifest.mockReturnValue({
+      name: 'Cookie AutoDelete',
+      version: '4.1.0',
+    });
     global.browser.tabs.query.mockResolvedValue([{ id: 7 }] as never);
   });
 
@@ -31,5 +36,19 @@ describe('BrowserActionService', () => {
     paths.forEach((p: string) =>
       expect(p).toBe('chrome-extension://id/icons/icon_48_greyscale.png'),
     );
+  });
+
+  it('showNumberOfCookiesInTitle() resets count back to 0 when cookies drop to zero', async () => {
+    global.browser.action.getTitle.mockResolvedValue(
+      'Cookie AutoDelete 4.1.0 [NO LIST] (5)',
+    );
+    await showNumberOfCookiesInTitle({ id: 7 } as browser.tabs.Tab, {
+      cookieLength: 0,
+      listType: 'NO LIST',
+    });
+    expect(global.browser.action.setTitle).toHaveBeenCalledWith({
+      tabId: 7,
+      title: 'Cookie AutoDelete 4.1.0 [NO LIST] (0)',
+    });
   });
 });

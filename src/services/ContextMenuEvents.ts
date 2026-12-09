@@ -11,11 +11,7 @@
  * SOFTWARE.
  */
 
-import {
-  addExpressionUI,
-  cookieCleanup,
-  updateSetting,
-} from '../redux/Actions';
+import { addExpression, cookieCleanup, updateSetting } from '../redux/Actions';
 import {
   clearCookiesForThisDomain,
   clearLocalStorageForThisDomain,
@@ -25,11 +21,11 @@ import {
   cadLog,
   getHostname,
   getSetting,
+  getSupportedSiteDataTypes,
   localFileToRegex,
   parseCookieStoreId,
   showNotification,
   siteDataToBrowser,
-  SITEDATATYPES,
 } from './Libs';
 import StoreUser from './StoreUser';
 import { ListType, SettingID, SiteDataType } from '../typings/Enums';
@@ -90,17 +86,34 @@ export default class ContextMenuEvents extends StoreUser {
 
   /** The "add expression" menu item with this id, if it is one. */
   protected static expressionRule(menuItemId: string | number) {
+    return ContextMenuEvents.expressionRuleMap.get(String(menuItemId));
+  }
+
+  private static readonly expressionRuleMap = (() => {
+    const map = new Map<
+      string,
+      {
+        list: (typeof EXPRESSION_LISTS)[number];
+        name: string;
+        scope: (typeof EXPRESSION_SCOPES)[number];
+        source: (typeof EXPRESSION_SOURCES)[number];
+      }
+    >();
     for (const source of EXPRESSION_SOURCES) {
       for (const scope of EXPRESSION_SCOPES) {
         for (const list of EXPRESSION_LISTS) {
           const name = `${source.key}_ADD_${list.key}_${scope.key}`;
-          if (ContextMenuEvents.menuId(name) === menuItemId)
-            return { list, name, scope, source };
+          map.set(ContextMenuEvents.menuId(name), {
+            list,
+            name,
+            scope,
+            source,
+          });
         }
       }
     }
-    return undefined;
-  }
+    return map;
+  })();
 
   public static menuInit(): void {
     if (!browser.contextMenus) return;
@@ -143,13 +156,19 @@ export default class ContextMenuEvents extends StoreUser {
     });
     // Clean all available site data for domain.
     // SiteDataType (declare enum via Global.d.ts) somehow doesn't exist through the browser...
-    [...SITEDATATYPES, 'All', 'Cookies'].sort().forEach((sd) => {
-      ContextMenuEvents.menuCreate({
-        id: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}${sd}`,
-        parentId: ContextMenuEvents.MenuID.PARENT_CLEAN,
-        title: browser.i18n.getMessage(`manualCleanSiteData${sd}`),
+    [
+      ...getSupportedSiteDataTypes(StoreUser.store.getState().cache),
+      'All',
+      'Cookies',
+    ]
+      .sort()
+      .forEach((sd) => {
+        ContextMenuEvents.menuCreate({
+          id: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}${sd}`,
+          parentId: ContextMenuEvents.MenuID.PARENT_CLEAN,
+          title: browser.i18n.getMessage(`manualCleanSiteData${sd}`),
+        });
       });
-    });
     // Separator
     ContextMenuEvents.menuCreate({
       id: ContextMenuEvents.MenuID.SEPARATOR_EXPRESSION,
@@ -336,15 +355,19 @@ export default class ContextMenuEvents extends StoreUser {
           },
           debug,
         );
+        const siteDataLabelKey =
+          siteData === 'All'
+            ? 'siteDataText'
+            : siteData === 'Cookies'
+              ? 'cookiesText'
+              : `${siteDataToBrowser(siteData as SiteDataType)}Text`;
         showNotification({
           duration: getSetting(
             StoreUser.store.getState(),
             SettingID.NOTIFY_DURATION,
           ) as number,
           msg: `${browser.i18n.getMessage('manualCleanError', [
-            browser.i18n.getMessage(
-              `${siteDataToBrowser(siteData as SiteDataType)}Text`,
-            ),
+            browser.i18n.getMessage(siteDataLabelKey),
           ])}\n
               ${tab.title}\n\n
               ${tab.url}
@@ -363,7 +386,13 @@ export default class ContextMenuEvents extends StoreUser {
         return;
       }
       switch (siteData) {
-        case 'All':
+        case 'All': {
+          const state = StoreUser.store.getState();
+          await clearSiteDataForThisDomain(state, 'All', hostname);
+          await clearCookiesForThisDomain(state, tab);
+          await clearLocalStorageForThisDomain(state, tab);
+          break;
+        }
         case SiteDataType.CACHE:
         case SiteDataType.INDEXEDDB:
         case SiteDataType.PLUGINDATA:
@@ -479,8 +508,7 @@ export default class ContextMenuEvents extends StoreUser {
           StoreUser.store.dispatch(
             updateSetting({
               name: SettingID.ACTIVE_MODE,
-              // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              value: info.checked!,
+              value: Boolean(info.checked),
             }),
           );
         }
@@ -564,6 +592,6 @@ export default class ContextMenuEvents extends StoreUser {
         }`,
       ])}\n${browser.i18n.getMessage('addNewExpressionNotificationIgnore')}`,
     });
-    StoreUser.store.dispatch(addExpressionUI(payload));
+    StoreUser.store.dispatch(addExpression(payload));
   }
 }

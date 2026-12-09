@@ -63,4 +63,26 @@ describe('PopupPortService', () => {
     notifyPopups(change('example.com'));
     expect(port.postMessage).not.toHaveBeenCalled();
   });
+
+  it('should not falsely match suffix-colliding domains or empty cookie domains on HTTP popups', () => {
+    const collide = fakePort(`${POPUP_PORT_PREFIX}notexample.com,default`);
+    onPopupConnect(collide as never);
+    collide.postMessage.mockClear();
+    notifyPopups(change('example.com'));
+    notifyPopups(change(''));
+    expect(collide.postMessage).not.toHaveBeenCalled();
+    collide.disconnectListeners.forEach((l) => l());
+  });
+
+  it('should handle a throwing postMessage by removing the dead port', () => {
+    const dead = fakePort(`${POPUP_PORT_PREFIX}example.com,default`);
+    onPopupConnect(dead as never);
+    dead.postMessage.mockImplementation(() => {
+      throw new Error('disconnected');
+    });
+    expect(() => notifyPopups(change('example.com'))).not.toThrow();
+    dead.postMessage.mockClear();
+    notifyPopups(change('example.com'));
+    expect(dead.postMessage).not.toHaveBeenCalled();
+  });
 });

@@ -33,28 +33,35 @@ const CheckboxSetting: React.FunctionComponent<OwnProps> = ({
 }) => {
   const { name, value } = settingObject;
   const inlineElement = inline ? { display: 'inline' } : {};
+  const toggle = () =>
+    updateSetting({
+      name,
+      value: !value,
+    });
   return (
     <span style={inlineElement} className={'checkbox'}>
       <span
+        id={name}
         className={'addHover'}
-        onClick={() =>
-          updateSetting({
-            name,
-            value: !value,
-          })
-        }
+        role="checkbox"
+        tabIndex={0}
+        aria-checked={Boolean(value)}
+        aria-labelledby={`${name}-label`}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            toggle();
+          }
+        }}
       >
         <FontAwesomeIcon
-          id={name}
           style={styles.checkbox}
           size={'lg'}
           icon={['far', value ? 'square-check' : 'square']}
-          role="checkbox"
-          aria-checked={value as boolean}
+          aria-hidden="true"
         />
-        <label htmlFor={name} aria-labelledby={name}>
-          {text}
-        </label>
+        <label id={`${name}-label`}>{text}</label>
       </span>
     </span>
   );

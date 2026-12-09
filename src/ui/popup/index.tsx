@@ -16,7 +16,6 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import type { Store } from 'redux';
 import { createUIStore } from '../../redux/StoreBridge';
-import { isChrome } from '../../services/Libs';
 import ErrorBoundary from '../common_components/ErrorBoundary';
 import fontAwesomeImports from '../font-awesome-imports';
 import { followStoreTheme, initTheme } from '../theme';
@@ -31,10 +30,6 @@ async function initApp() {
   followStoreTheme(store);
   const mountNode = document.createElement('div');
   document.body.appendChild(mountNode);
-
-  if (isChrome(store.getState().cache)) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
 
   createRoot(mountNode).render(
     <Provider store={store}>

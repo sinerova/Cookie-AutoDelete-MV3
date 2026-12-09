@@ -40,8 +40,11 @@ const SelectInput: React.FunctionComponent<OwnProps> = ({
         id={name}
         className={'selectOptions form-select'}
         onChange={(e) => {
-          const newValue = options.includes(e.target.value as string)
-            ? e.target.value
+          const raw = e.target.value;
+          const newValue = options.includes(raw)
+            ? numSize !== undefined
+              ? Number(raw)
+              : raw
             : value;
           updateSetting({
             name,
@@ -49,7 +52,7 @@ const SelectInput: React.FunctionComponent<OwnProps> = ({
           });
         }}
         style={{ minWidth: '5em', width: 'auto' }}
-        value={value as string}
+        value={String(value)}
       >
         {options.map((opt) => (
           <option key={`${name}-${opt}`}>{opt}</option>

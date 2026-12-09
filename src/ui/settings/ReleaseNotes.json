@@ -1,6 +1,18 @@
 {
   "releases": [
     {
+      "version": "4.1.1",
+      "notes": [
+        "Fixed:  Partitioned cookies (Chrome CHIPS and Firefox Total Cookie Protection) are now included in counts, cleanups, and cookie restoration.",
+        "Fixed:  Private and Incognito domains are no longer shown in automatic cleanup notifications.",
+        "Fixed:  Start-up state and browser detection cache are persisted immediately so waking from background suspension never resets or breaks detection or crashes the About page.",
+        "Fixed:  Context menu \"Clean All for this domain\" now also clears cookies and storage, and adding expressions via the context menu respects default container options.",
+        "Fixed:  Two-letter domains under gTLDs (such as qq.com or hp.com), domains like www.com, special characters in expressions and file:// paths, and tooltip counts resetting to (0) are now handled properly.",
+        "Fixed:  UI and import/export issues including double-firing file imports, emergency settings export format, numeric settings saved as strings, live settings font size updates, delay input editing, and keyboard accessibility on checkboxes.",
+        "Changed:  Performance improvements across cookie cleanup, browsingData removal, event handling on Chrome, and React/Redux rendering, plus removal of the legacy Chrome popup delay and unsupported Plugin Data option on Chrome."
+      ]
+    },
+    {
       "version": "4.1.0",
       "notes": [
         "Added:  Light and dark mode.  The popup and the settings pages follow the system by default and switch live; Settings > Extension Options > Theme lets you pick Automatic, Light or Dark.",

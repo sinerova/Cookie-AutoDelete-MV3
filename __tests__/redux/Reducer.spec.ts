@@ -343,7 +343,23 @@ describe('Reducer', () => {
       const newExpression = newState['firefox-container-1'][0];
       expect(newExpression).toHaveProperty('expression', 'google.com');
       expect(newExpression).toHaveProperty('listType', ListType.WHITE);
-      expect(newExpression).toHaveProperty('id');
+      expect(newExpression).toHaveProperty('id', '123');
+    });
+
+    it('should preserve id and ignore duplicate expression text on UPDATE_EXPRESSION', () => {
+      const unchanged = lists(
+        { ...state },
+        {
+          payload: {
+            ...mockExpression,
+            expression: 'facebook.com*',
+            id: 'SyZbDbC1dW',
+            listType: ListType.WHITE,
+          },
+          type: ReduxConstants.UPDATE_EXPRESSION,
+        },
+      );
+      expect(unchanged.default).toEqual(state.default);
     });
 
     it('should return an empty object if CLEAR_EXPRESSIONS was called.', () => {
@@ -516,6 +532,13 @@ describe('Reducer', () => {
         type: ReduxConstants.RESET_ALL,
       });
       expect(newState).toEqual({});
+    });
+    it('should merge multiple entries in one MERGE_CACHE action', () => {
+      const newState = cache(state, {
+        payload: { a: '1', b: '2' },
+        type: ReduxConstants.MERGE_CACHE,
+      });
+      expect(newState).toEqual({ ...state, a: '1', b: '2' });
     });
   });
 

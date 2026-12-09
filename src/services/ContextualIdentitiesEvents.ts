@@ -12,7 +12,7 @@
  */
 
 import StoreUser from './StoreUser';
-import { removeListUI } from '../redux/Actions';
+import { removeList } from '../redux/Actions';
 type contextualIdentitiesChangeInfo = {
   contextualIdentity: browser.contextualIdentities.ContextualIdentity;
 };
@@ -44,13 +44,14 @@ export default class ContextualIdentitiesEvents extends StoreUser {
   public static async deInit(): Promise<void> {
     if (!browser.contextualIdentities) return;
     const existingContainers = await browser.contextualIdentities.query({});
-    for (const ci of existingContainers) {
+    if (existingContainers.length > 0) {
+      const entries: Record<string, undefined> = {};
+      for (const ci of existingContainers) {
+        entries[ci.cookieStoreId] = undefined;
+      }
       StoreUser.store.dispatch({
-        payload: {
-          key: ci.cookieStoreId,
-          value: undefined,
-        },
-        type: ReduxConstants.ADD_CACHE,
+        payload: entries,
+        type: ReduxConstants.MERGE_CACHE,
       });
     }
     cadLog(
@@ -100,7 +101,7 @@ export default class ContextualIdentitiesEvents extends StoreUser {
       )
     ) {
       StoreUser.store.dispatch(
-        removeListUI(changeInfo.contextualIdentity.cookieStoreId),
+        removeList(changeInfo.contextualIdentity.cookieStoreId),
       );
     }
 
@@ -144,35 +145,17 @@ export default class ContextualIdentitiesEvents extends StoreUser {
   public static async cacheCookieStoreIdNames(): Promise<void> {
     const contextualIdentitiesObjects =
       await browser.contextualIdentities.query({});
-    StoreUser.store.dispatch({
-      payload: {
-        key: 'default',
-        value: 'Default',
-      },
-      type: ReduxConstants.ADD_CACHE,
+    const entries: Record<string, string> = {
+      default: 'Default',
+      'firefox-default': 'Default',
+      'firefox-private': 'Private',
+    };
+    contextualIdentitiesObjects.forEach((object) => {
+      entries[object.cookieStoreId] = object.name;
     });
     StoreUser.store.dispatch({
-      payload: {
-        key: 'firefox-default',
-        value: 'Default',
-      },
-      type: ReduxConstants.ADD_CACHE,
+      payload: entries,
+      type: ReduxConstants.MERGE_CACHE,
     });
-    StoreUser.store.dispatch({
-      payload: {
-        key: 'firefox-private',
-        value: 'Private',
-      },
-      type: ReduxConstants.ADD_CACHE,
-    });
-    contextualIdentitiesObjects.forEach((object) =>
-      StoreUser.store.dispatch({
-        payload: {
-          key: object.cookieStoreId,
-          value: object.name,
-        },
-        type: ReduxConstants.ADD_CACHE,
-      }),
-    );
   }
 }

@@ -147,7 +147,12 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
         </thead>
         <tbody className="expressionTable">
           {expressions.map((expression) => (
-            <tr key={`${expression.expression}-${expression.listType}`}>
+            <tr
+              key={
+                expression.id ||
+                `${expression.expression}-${expression.listType}`
+              }
+            >
               <td
                 style={{
                   textAlign: 'center',
@@ -224,6 +229,7 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
                     className="form-control form-control-plaintext"
                     readOnly={true}
                     rows={1}
+                    value={expression.expression}
                     style={{
                       margin: 0,
                       overflowX: 'scroll',
@@ -232,9 +238,7 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
                       resize: 'none',
                       whiteSpace: 'nowrap',
                     }}
-                  >
-                    {expression.expression}
-                  </textarea>
+                  />
 
                   <IconButton
                     title={browser.i18n.getMessage('editExpressionText')}

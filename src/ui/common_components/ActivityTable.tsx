@@ -50,32 +50,32 @@ const createSummary = (cleanupObj: ActivityLog) => {
 };
 
 const createDetailedSummary = (cleanReasonObjects: CleanReasonObject[]) => {
-  const mapDomainToCookieNames: { [domain: string]: CleanReasonObject[] } = {};
+  const grouped: { [groupKey: string]: CleanReasonObject[] } = {};
   cleanReasonObjects.forEach((obj) => {
-    if (mapDomainToCookieNames[obj.cookie.hostname]) {
-      mapDomainToCookieNames[obj.cookie.hostname].push(obj);
+    const groupKey = `${obj.cookie.hostname}\0${obj.reason}`;
+    if (grouped[groupKey]) {
+      grouped[groupKey].push(obj);
     } else {
-      mapDomainToCookieNames[obj.cookie.hostname] = [obj];
+      grouped[groupKey] = [obj];
     }
   });
-  return Object.entries(mapDomainToCookieNames).map(
-    ([domain, cleanReasonObj]) => {
-      return (
-        <div
-          style={{
-            marginLeft: '10px',
-          }}
-          className={`alert alert-danger`}
-          key={`${domain}`}
-          role="alert"
-        >
-          {`${domain} (${cleanReasonObj
-            .map((obj) => obj.cookie.name)
-            .join(', ')}): ${returnReasonMessages(cleanReasonObj[0])}`}
-        </div>
-      );
-    },
-  );
+  return Object.entries(grouped).map(([groupKey, cleanReasonObj]) => {
+    const domain = cleanReasonObj[0].cookie.hostname;
+    return (
+      <div
+        style={{
+          marginLeft: '10px',
+        }}
+        className={`alert alert-danger`}
+        key={groupKey}
+        role="alert"
+      >
+        {`${domain} (${cleanReasonObj
+          .map((obj) => obj.cookie.name)
+          .join(', ')}): ${returnReasonMessages(cleanReasonObj[0])}`}
+      </div>
+    );
+  });
 };
 
 export const returnReasonMessages = (cleanReasonObject: CleanReasonObject) => {
@@ -124,7 +124,9 @@ type ActivityAction = (log: ActivityLog) => void;
 interface StateProps {
   activityLog: ReadonlyArray<ActivityLog>;
   cache: CacheMap;
-  state: State;
+  contextualIdentities: boolean;
+  debug: boolean;
+  notifyDuration: number;
 }
 
 interface DispatchProps {
@@ -138,20 +140,32 @@ interface OwnProps {
 type ActivityTableProps = OwnProps & StateProps & DispatchProps;
 
 const restoreCookies = async (
-  state: State,
+  cache: CacheMap,
+  debug: boolean,
+  notifyDuration: number,
   log: ActivityLog,
   onRemoveActivity: ActivityAction,
 ) => {
-  const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const cleanReasonObjsArrays = Object.values(log.storeIds);
-  const promiseArr = [];
-  cadLog(
-    {
-      msg: `ActivityTable.restoreCookies:  Restoring Cookies for triggered ActivityLog entry`,
-      x: log,
-    },
-    debug,
-  );
+  const promiseArr: Promise<browser.cookies.Cookie | null>[] = [];
+  if (debug) {
+    const sanitizedStoreIds = Object.fromEntries(
+      Object.entries(log.storeIds).map(([storeId, objs]) => [
+        storeId,
+        objs.map((obj) => ({
+          ...obj,
+          cookie: { ...obj.cookie, value: '***' },
+        })),
+      ]),
+    );
+    cadLog(
+      {
+        msg: `ActivityTable.restoreCookies:  Restoring Cookies for triggered ActivityLog entry`,
+        x: { ...log, storeIds: sanitizedStoreIds },
+      },
+      debug,
+    );
+  }
   for (const cleanReasonObjs of cleanReasonObjsArrays) {
     for (const obj of cleanReasonObjs) {
       // Cannot set cookies from file:// protocols
@@ -160,7 +174,7 @@ const restoreCookies = async (
           {
             msg: 'Cookie appears to come from a local file.  Cannot be restored normally.',
             type: 'warn',
-            x: obj.cookie,
+            x: { ...obj.cookie, value: '***' },
           },
           debug,
         );
@@ -172,7 +186,7 @@ const restoreCookies = async (
           {
             msg: 'Cookie appears to have no domain.  Cannot restore.',
             type: 'warn',
-            x: obj.cookie,
+            x: { ...obj.cookie, value: '***' },
           },
           debug,
         );
@@ -185,6 +199,8 @@ const restoreCookies = async (
         hostOnly,
         httpOnly,
         name,
+        partitionKey,
+        path,
         sameSite,
         secure,
         storeId,
@@ -197,13 +213,18 @@ const restoreCookies = async (
       // and url should already start with https://
       // Only modify cookie names starting with __Host- as it shouldn't have domain.
       const cookieProperties = {
-        ...returnOptionalCookieAPIAttributes(state, {
-          firstPartyDomain,
-        }),
+        ...returnOptionalCookieAPIAttributes(
+          { cache },
+          {
+            firstPartyDomain,
+            partitionKey,
+          },
+        ),
         domain: name.startsWith('__Host-') || hostOnly ? undefined : domain,
         expirationDate,
         httpOnly,
         name,
+        path,
         sameSite,
         secure,
         storeId,
@@ -213,27 +234,25 @@ const restoreCookies = async (
       promiseArr.push(browser.cookies.set(cookieProperties));
     }
   }
-  try {
-    // If any error/rejection was thrown, the rest of the promises are not processed.
-    // FUTURE:  Use https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/allSettled to process all regardless of rejection. ** Perhaps too early to implement at this time 2020-May-03 **
-    await Promise.all(promiseArr).catch((e) => {
-      throwErrorNotification(
-        e,
-        getSetting(state, SettingID.NOTIFY_DURATION) as number,
-      );
-      cadLog(
-        {
-          msg: 'An Error occurred while trying to restore cookie(s).  The rest of the cookies to restore are not processed.',
-          type: 'error',
-          x: e,
-        },
-        debug,
-      );
-      throw e;
-    });
-  } catch (e) {
+  const results = await Promise.allSettled(promiseArr);
+  const failures = results.filter(
+    (r): r is PromiseRejectedResult => r.status === 'rejected',
+  );
+  if (failures.length > 0) {
+    const firstError = failures[0].reason;
+    if (firstError instanceof Error) {
+      throwErrorNotification(firstError, notifyDuration);
+    }
+    cadLog(
+      {
+        msg: `An Error occurred while trying to restore ${failures.length} of ${results.length} cookie(s).`,
+        type: 'error',
+        x: failures.map((f) => f.reason),
+      },
+      debug,
+    );
     // eslint-disable-next-line no-console
-    console.error(e);
+    console.error(firstError);
     return;
   }
   // Restore didn't fail
@@ -241,7 +260,15 @@ const restoreCookies = async (
 };
 
 const ActivityTable: React.FunctionComponent<ActivityTableProps> = (props) => {
-  const { activityLog, cache, numberToShow, state, onRemoveActivity } = props;
+  const {
+    activityLog,
+    cache,
+    contextualIdentities,
+    debug,
+    notifyDuration,
+    numberToShow,
+    onRemoveActivity,
+  } = props;
   // Only one entry is open at a time (accordion); keyed by time so removing entries keeps it right.
   const [openKey, setOpenKey] = React.useState<string | null>(null);
   if (props.activityLog.length === 0) {
@@ -287,7 +314,15 @@ const ActivityTable: React.FunctionComponent<ActivityTableProps> = (props) => {
                 <IconButton
                   className={'btn-primary me-auto'}
                   iconName={'rotate-left'}
-                  onClick={() => restoreCookies(state, log, onRemoveActivity)}
+                  onClick={() =>
+                    restoreCookies(
+                      cache,
+                      debug,
+                      notifyDuration,
+                      log,
+                      onRemoveActivity,
+                    )
+                  }
                   title={browser.i18n.getMessage('restoreText')}
                 />
               )) || <div className={'me-auto'} style={{ minWidth: '42px' }} />}
@@ -350,8 +385,7 @@ const ActivityTable: React.FunctionComponent<ActivityTableProps> = (props) => {
                 {storeIdEntries.map(([storeId, cleanReasonObjects]) => {
                   return (
                     <div key={`${storeId}-${log.dateTime}`}>
-                      {(storeIdEntries.length > 1 ||
-                        getSetting(state, SettingID.CONTEXTUAL_IDENTITIES)) && (
+                      {(storeIdEntries.length > 1 || contextualIdentities) && (
                         <h6>
                           {cache[storeId] !== undefined
                             ? `${cache[storeId]} `
@@ -377,7 +411,11 @@ const mapStateToProps = (state: State) => {
   return {
     activityLog,
     cache,
-    state,
+    contextualIdentities: Boolean(
+      getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
+    ),
+    debug: Boolean(getSetting(state, SettingID.DEBUG_MODE)),
+    notifyDuration: Number(getSetting(state, SettingID.NOTIFY_DURATION)),
   };
 };
 

@@ -313,6 +313,27 @@ describe('CleanupService', () => {
         undefined,
       );
     });
+    it('should forward partitionKey when removing partitioned cookies', async () => {
+      const partitionedCookie: CookiePropertiesCleanup = {
+        ...googleCookie,
+        partitionKey: { topLevelSite: 'https://example.com' },
+      };
+      await cleanCookies(initialState, [
+        {
+          cached: false,
+          cleanCookie: true,
+          cookie: partitionedCookie,
+          openTabStatus: OpenTabStatus.TabsWasNotIgnored,
+          reason: ReasonClean.NoMatchedExpression,
+        },
+      ]);
+      expect(global.browser.cookies.remove).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'NID',
+          partitionKey: { topLevelSite: 'https://example.com' },
+        }),
+      );
+    });
   });
 
   describe('cleanCookiesOperation()', () => {
@@ -397,6 +418,11 @@ describe('CleanupService', () => {
         },
       };
       beforeEach(() => {
+        global.browser.cookies.getAll.mockReset();
+        global.browser.cookies.remove.mockReset();
+        when(global.browser.cookies.remove)
+          .calledWith(expect.any(Object))
+          .mockResolvedValue({} as never);
         when(global.browser.contextualIdentities.query)
           .calledWith({})
           .mockResolvedValue([
@@ -406,7 +432,11 @@ describe('CleanupService', () => {
           .calledWith()
           .mockResolvedValue([{ id: 'firefox-default' }] as never);
         when(global.browser.cookies.getAll)
-          .calledWith({ storeId: 'firefox-default' })
+          .calledWith({
+            firstPartyDomain: undefined,
+            partitionKey: {},
+            storeId: 'firefox-default',
+          })
           .mockResolvedValue([
             mockCookie, // no list
             googleCookie, // greylist, opentab
@@ -432,11 +462,13 @@ describe('CleanupService', () => {
           1,
         );
         expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
+          firstPartyDomain: undefined,
+          partitionKey: {},
           storeId: 'firefox-default',
         });
-        expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
-          storeId: 'default',
-        });
+        expect(global.browser.cookies.getAll).not.toHaveBeenCalledWith(
+          expect.objectContaining({ storeId: 'default' }),
+        );
         expect(global.browser.cookies.remove).toHaveBeenCalledTimes(2);
         expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
         expect(ffResult.cachedResults.dateTime.indexOf('12:34:56')).not.toBe(
@@ -500,7 +532,11 @@ describe('CleanupService', () => {
 
       it('Regular clean, exclude open tabs, with only cookies in open tabs/whitelist.', async () => {
         when(global.browser.cookies.getAll)
-          .calledWith({ storeId: 'firefox-default' })
+          .calledWith({
+            firstPartyDomain: undefined,
+            partitionKey: {},
+            storeId: 'firefox-default',
+          })
           .mockResolvedValue([googleCookie, youtubeCookie] as never);
         const ffResult = await cleanCookiesOperation(
           firefoxState,
@@ -516,15 +552,21 @@ describe('CleanupService', () => {
           .calledWith(expect.any(Object))
           .mockRejectedValue(new Error('test') as never);
         await cleanCookiesOperation(firefoxState, cleanupProperties);
-        expect(global.console.error).toHaveBeenCalledTimes(2);
+        expect(global.console.error).toHaveBeenCalledTimes(1);
       });
 
       it('Debug mode should sanitize cookie value', async () => {
         await cleanCookiesOperation(firefoxDebugState, cleanupProperties);
-        // isSafeToCleanObjects Result: cookie.value sanitize (lines 498-507)
-        expect(spyLib.cadLog.mock.calls[18][0].x[0].cookie.value).toBe('***');
-        // markedForDeletion Result cookie.value sanitize (lines 517-526)
-        expect(spyLib.cadLog.mock.calls[25][0].x[0].cookie.value).toBe('***');
+        const safeLog = spyLib.cadLog.mock.calls.find(
+          ([arg]: [{ msg?: string }]) =>
+            arg.msg?.includes('isSafeToCleanObjects Result'),
+        );
+        const markedLog = spyLib.cadLog.mock.calls.find(
+          ([arg]: [{ msg?: string }]) =>
+            arg.msg?.includes('Cookies markedForDeletion Result'),
+        );
+        expect(safeLog[0].x[0].cookie.value).toBe('***');
+        expect(markedLog[0].x[0].cookie.value).toBe('***');
       });
 
       it('Regular clean, exclude open tabs to include errors during cleanCookies / browser.cookies.remove', async () => {
@@ -541,19 +583,25 @@ describe('CleanupService', () => {
           .mockResolvedValue(true as never);
         await cleanCookiesOperation(firefoxState, cleanupProperties);
         expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
+          firstPartyDomain: undefined,
+          partitionKey: {},
           storeId: 'firefox-private',
         });
-        expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
-          storeId: 'private',
-        });
+        expect(global.browser.cookies.getAll).not.toHaveBeenCalledWith(
+          expect.objectContaining({ storeId: 'private' }),
+        );
       });
 
-      it('should not include sites from private containers in site data domains', async () => {
+      it('should not include sites from private containers in site data domains or notifications', async () => {
         when(global.browser.extension.isAllowedIncognitoAccess)
           .calledWith()
           .mockResolvedValue(true as never);
         when(global.browser.cookies.getAll)
-          .calledWith({ storeId: 'firefox-private' })
+          .calledWith({
+            firstPartyDomain: undefined,
+            partitionKey: {},
+            storeId: 'firefox-private',
+          })
           .mockResolvedValue([
             {
               ...mockCookie,
@@ -584,6 +632,9 @@ describe('CleanupService', () => {
         expect(result.cachedResults.browsingDataCleanup.Cache).toEqual(
           expect.not.arrayContaining(['private.com']),
         );
+        expect(result.setOfDeletedDomainCookies).toEqual(
+          expect.not.arrayContaining(['private.com']),
+        );
       });
 
       it('should not clean containers if contextualIdentities is disabled', async () => {
@@ -612,6 +663,8 @@ describe('CleanupService', () => {
         };
         await cleanCookiesOperation(contextState, cleanupProperties);
         expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
+          firstPartyDomain: undefined,
+          partitionKey: {},
           storeId: 'firefox-container-1',
         });
       });
@@ -747,7 +800,7 @@ describe('CleanupService', () => {
           .calledWith()
           .mockResolvedValue([{ id: '0' }] as never);
         when(global.browser.cookies.getAll)
-          .calledWith({ storeId: '0' })
+          .calledWith({ partitionKey: {}, storeId: '0' })
           .mockResolvedValue(chromeCookies as never);
       });
 
@@ -757,6 +810,7 @@ describe('CleanupService', () => {
           global.browser.extension.isAllowedIncognitoAccess,
         ).toHaveBeenCalledTimes(1);
         expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
+          partitionKey: {},
           storeId: '0',
         });
       });
@@ -767,6 +821,7 @@ describe('CleanupService', () => {
           .mockResolvedValue(true as never);
         await cleanCookiesOperation(chromeState, cleanupProperties);
         expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
+          partitionKey: {},
           storeId: '1',
         });
       });
@@ -1172,7 +1227,7 @@ describe('CleanupService', () => {
       expect(result).toBe(false);
     });
 
-    it('should not sanitize cookie value in cadLog if debug is off', () => {
+    it('should skip cadLog allocations if debug is off', () => {
       const cleanReasonObj: CleanReasonObject = {
         cached: false,
         cleanCookie: true,
@@ -1183,9 +1238,7 @@ describe('CleanupService', () => {
         reason: ReasonClean.NoMatchedExpression,
       };
       filterSiteData(cleanReasonObj, SiteDataType.CACHE);
-      expect(
-        spyLib.cadLog.mock.calls[0][0].x.CleanReasonObject.cookie.value,
-      ).toEqual('value');
+      expect(spyLib.cadLog).not.toHaveBeenCalled();
     });
     it('should sanitize cookie value in cadLog if debug is on', () => {
       const cleanReasonObj: CleanReasonObject = {
@@ -1878,7 +1931,7 @@ describe('CleanupService', () => {
       ['ServiceWorkers', serviceWorkersState],
     ];
 
-    describe.each(sites)('%s', (_name, enabledState) => {
+    describe.each(sites)('%s', (siteName, enabledState) => {
       it('should not call cleanSiteData if its setting is false', async () => {
         await otherBrowsingDataCleanup(ffState, []);
         expect(spyCleanupService.cleanSiteData).not.toHaveBeenCalled();
@@ -1889,7 +1942,7 @@ describe('CleanupService', () => {
         expect(spyCleanupService.cleanSiteData).toHaveBeenCalledTimes(1);
       });
 
-      it('should call cleanSiteData in Chrome if its setting is true', async () => {
+      it('should call cleanSiteData in Chrome if its setting is true (skipping unsupported PluginData)', async () => {
         await otherBrowsingDataCleanup(
           {
             ...enabledState,
@@ -1899,7 +1952,9 @@ describe('CleanupService', () => {
           },
           [],
         );
-        expect(spyCleanupService.cleanSiteData).toHaveBeenCalledTimes(1);
+        expect(spyCleanupService.cleanSiteData).toHaveBeenCalledTimes(
+          siteName === SiteDataType.PLUGINDATA ? 0 : 1,
+        );
       });
 
       it('should not call cleanSiteData in Firefox for Android', async () => {
