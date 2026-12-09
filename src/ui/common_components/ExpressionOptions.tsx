@@ -13,7 +13,6 @@
 import { ListType, SiteDataType } from '../../typings/Enums';
 
 import ipaddr from 'ipaddr.js';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import * as React from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
@@ -27,6 +26,7 @@ import {
 } from '../../services/Libs';
 import { ReduxAction } from '../../typings/ReduxConstants';
 import { toggleSiteData } from '../UILibs';
+import Checkbox from './Checkbox';
 interface DispatchProps {
   onUpdateExpression: (payload: Expression) => void;
 }
@@ -42,12 +42,6 @@ class InitialState {
 }
 
 type ExpressionOptionsProps = OwnProps & DispatchProps & StateProps;
-
-const styles = {
-  checkbox: {
-    marginRight: '5px',
-  },
-};
 
 const trimDotAndStar = (str: string) => {
   const trimmed = str.replace(/^[.*]+|[.*]+$/g, '');
@@ -77,15 +71,14 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
   public async getAllCookies() {
     const { cache, expression } = this.props;
     const exp = expression.expression;
-    const partitionFilter =
-      isChrome(cache) || isFirefox(cache) ? { partitionKey: {} } : {};
     const stateLike = { cache };
+    // Every getAll below passes partitionKey: {} so partitioned cookies are included.
     let cookies: browser.cookies.CookieProperties[] = [];
     if (exp.startsWith('/') && exp.endsWith('/')) {
       // Treat expression as regular expression.  Get all cookies then regex domain.
       const allCookies = await browser.cookies.getAll(
         returnOptionalCookieAPIAttributes(stateLike, {
-          ...partitionFilter,
+          partitionKey: {},
           storeId: this.toPublicStoreId(expression.storeId),
         }),
       );
@@ -106,7 +99,7 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
     } else if (exp.startsWith('file:')) {
       const allCookies = await browser.cookies.getAll(
         returnOptionalCookieAPIAttributes(stateLike, {
-          ...partitionFilter,
+          partitionKey: {},
           storeId: this.toPublicStoreId(expression.storeId),
         }),
       );
@@ -126,7 +119,7 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
         cidrEXP = ipaddr.parseCIDR(exp);
         allCookies = await browser.cookies.getAll(
           returnOptionalCookieAPIAttributes(stateLike, {
-            ...partitionFilter,
+            partitionKey: {},
             storeId: this.toPublicStoreId(expression.storeId),
           }),
         );
@@ -134,7 +127,7 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
         // Not valid CIDR.  Proceed with default fetch.  Also applies to IP Addresses with no CIDR.
         cookies = await browser.cookies.getAll(
           returnOptionalCookieAPIAttributes(stateLike, {
-            ...partitionFilter,
+            partitionKey: {},
             domain: `${trimDotAndStar(exp)}${exp.endsWith('.') ? '.' : ''}`,
             storeId: this.toPublicStoreId(expression.storeId),
           }),
@@ -172,39 +165,23 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
     return cookieNames.map((name) => {
       const checked = cookieNamesSet.has(name);
       const key = `${expression.id}-${name}`;
-      const toggle = () => {
-        onUpdateExpression({
-          ...expression,
-          cookieNames: checked
-            ? originalCookieNames.filter((cookieName) => cookieName !== name)
-            : [...originalCookieNames, name],
-        });
-      };
       return (
         <div style={{ marginLeft: '20px' }} key={key} className={'checkbox'}>
-          <span
+          <Checkbox
             id={key}
-            className={'addHover'}
-            role="checkbox"
-            tabIndex={0}
-            aria-checked={checked}
-            aria-labelledby={`${key}-label`}
-            onClick={toggle}
-            onKeyDown={(e) => {
-              if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                toggle();
-              }
-            }}
-          >
-            <FontAwesomeIcon
-              style={styles.checkbox}
-              size={'lg'}
-              icon={['far', checked ? 'square-check' : 'square']}
-              aria-hidden="true"
-            />
-            <label id={`${key}-label`}>{name}</label>
-          </span>
+            checked={checked}
+            text={name}
+            onToggle={() =>
+              onUpdateExpression({
+                ...expression,
+                cookieNames: checked
+                  ? originalCookieNames.filter(
+                      (cookieName) => cookieName !== name,
+                    )
+                  : [...originalCookieNames, name],
+              })
+            }
+          />
         </div>
       );
     });
@@ -253,34 +230,15 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
           return '';
       }
     })(expression.listType);
-    const toggle = () => this.toggleCleanSiteData(cleanData, !checked);
+    // The box reads "keep ...", so it is ticked while the data is not cleaned.
     return (
       <div className={'checkbox'}>
-        <span
+        <Checkbox
           id={keyID}
-          className={'addHover'}
-          role={'checkbox'}
-          tabIndex={0}
-          aria-checked={!checked}
-          aria-labelledby={`${keyID}-label`}
-          onClick={toggle}
-          onKeyDown={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') {
-              e.preventDefault();
-              toggle();
-            }
-          }}
-        >
-          <FontAwesomeIcon
-            icon={['far', checked ? 'square' : 'square-check']}
-            style={styles.checkbox}
-            size={'lg'}
-            aria-hidden="true"
-          />
-          <label id={`${keyID}-label`}>
-            {browser.i18n.getMessage(localeText)}
-          </label>
-        </span>
+          checked={!checked}
+          text={browser.i18n.getMessage(localeText)}
+          onToggle={() => this.toggleCleanSiteData(cleanData, !checked)}
+        />
       </div>
     );
   }
@@ -296,7 +254,6 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
     const dropList = expression.cleanAllCookies === false;
     const keepAllChecked =
       expression.cleanAllCookies === undefined || expression.cleanAllCookies;
-    const toggleKeepAll = () => this.toggleCleanAllCookies(!keepAllChecked);
     return (
       <div>
         {canCleanSiteData &&
@@ -306,35 +263,16 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
             </React.Fragment>
           ))}
         <div className={'checkbox'}>
-          <span
+          <Checkbox
             id={keyCleanAllCookies}
-            className={'addHover'}
-            role="checkbox"
-            tabIndex={0}
-            aria-checked={keepAllChecked}
-            aria-labelledby={`${keyCleanAllCookies}-label`}
-            onClick={toggleKeepAll}
-            onKeyDown={(e) => {
-              if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault();
-                toggleKeepAll();
-              }
-            }}
-          >
-            <FontAwesomeIcon
-              style={styles.checkbox}
-              size={'lg'}
-              icon={['far', keepAllChecked ? 'square-check' : 'square']}
-              aria-hidden="true"
-            />
-            <label id={`${keyCleanAllCookies}-label`}>
-              {browser.i18n.getMessage(
-                `keepAllCookies${
-                  expression.listType === ListType.GREY ? 'Grey' : ''
-                }Text`,
-              )}
-            </label>
-          </span>
+            checked={keepAllChecked}
+            text={browser.i18n.getMessage(
+              `keepAllCookies${
+                expression.listType === ListType.GREY ? 'Grey' : ''
+              }Text`,
+            )}
+            onToggle={() => this.toggleCleanAllCookies(!keepAllChecked)}
+          />
         </div>
         {dropList && (
           <div style={{ maxHeight: '150px', overflow: 'auto' }}>

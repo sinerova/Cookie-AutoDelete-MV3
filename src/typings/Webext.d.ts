@@ -14,13 +14,8 @@
  */
 
 declare namespace browser.cookies {
-  interface CookiePartitionKey {
-    topLevelSite?: string;
-    hasCrossSiteAncestor?: boolean;
-  }
   interface CookieProperties extends browser.cookies.Cookie {
     firstPartyDomain?: string;
-    partitionKey?: CookiePartitionKey;
   }
   type OptionalCookieProperties = Partial<CookieProperties>;
 }

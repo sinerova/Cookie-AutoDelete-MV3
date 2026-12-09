@@ -103,7 +103,7 @@ const startSessionCache = async (store: AppStore) => {
   cacheEntries.platformOs = platformInfo.os;
   store.dispatch({
     payload: cacheEntries,
-    type: ReduxConstants.MERGE_CACHE,
+    type: ReduxConstants.ADD_CACHE,
   });
 };
 
@@ -265,27 +265,21 @@ browser.runtime.onInstalled.addListener(gated(onInstalled));
 
 // Only these properties matter here. Firefox can filter on them, so a title or favicon
 // change does not wake a suspended event page. Chrome has no filter and throws on one,
-// so we also ignore unrelated updates inside the combined listener.
+// so the listener applies the same filter itself.
+const TAB_UPDATE_PROPERTIES = ['discarded', 'status', 'url'] as const;
 const handleTabUpdated = (
   tabId: number,
   changeInfo: browser.tabs.TabChangeInfo,
   tab: browser.tabs.Tab,
 ) => {
-  if (
-    changeInfo.discarded === undefined &&
-    changeInfo.status === undefined &&
-    changeInfo.url === undefined &&
-    changeInfo.cookieChanged === undefined
-  ) {
-    return;
-  }
+  if (TAB_UPDATE_PROPERTIES.every((p) => changeInfo[p] === undefined)) return;
   TabEvents.onDomainChange(tabId, changeInfo, tab);
   TabEvents.onTabDiscarded(tabId, changeInfo, tab);
   TabEvents.onTabUpdate(tabId, changeInfo, tab);
 };
 if (detectBrowser() === browserName.Firefox) {
   browser.tabs.onUpdated.addListener(gated(handleTabUpdated), {
-    properties: ['discarded', 'status', 'url'],
+    properties: [...TAB_UPDATE_PROPERTIES],
   });
 } else {
   browser.tabs.onUpdated.addListener(gated(handleTabUpdated));
@@ -303,9 +297,7 @@ browser.tabs.onRemoved.addListener(
 );
 
 // This should update the cookie badge count (and open popups) when cookies change.
-// Safari does not support cookies.onChanged; without it the badge and open
-// popups refresh on tab events instead.
-browser.cookies.onChanged?.addListener(
+browser.cookies.onChanged.addListener(
   gated((changeInfo: Parameters<typeof CookieEvents.onCookieChanged>[0]) => {
     notifyPopups(changeInfo);
     return CookieEvents.onCookieChanged(changeInfo);

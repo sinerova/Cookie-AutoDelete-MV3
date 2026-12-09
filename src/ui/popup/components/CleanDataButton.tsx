@@ -38,7 +38,7 @@ interface StateProps {
 }
 
 const cleanSiteDataUI = async (
-  state: State,
+  state: SettingsAndCache,
   siteData: SiteDataType | 'All',
   hostname: string,
   tab?: browser.tabs.Tab,
@@ -83,8 +83,12 @@ const CleanDataButton: React.FunctionComponent<OwnProps & StateProps> = (
         if (onClick) {
           result = await onClick();
         } else if (siteData && hostname) {
-          const minimalState = { cache, settings } as unknown as State;
-          result = await cleanSiteDataUI(minimalState, siteData, hostname, tab);
+          result = await cleanSiteDataUI(
+            { cache, settings },
+            siteData,
+            hostname,
+            tab,
+          );
         }
         animateFlash(document.getElementById('cleanButtonContainer'), result);
       }}

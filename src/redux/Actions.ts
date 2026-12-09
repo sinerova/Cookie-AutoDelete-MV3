@@ -21,8 +21,6 @@ import {
   getStoreId,
   isChrome,
   isFirefoxAndroid,
-  isSafari,
-  isSafariIOS,
   showNotification,
   sleep,
 } from '../services/Libs';
@@ -238,63 +236,39 @@ export const validateSettings: ActionCreator<
     }
   }
 
-  // Disable unusable setting in Chrome
+  // Settings that cannot work on this platform. Read the state again so the
+  // defaults added above are included.
+  const unusable: SettingID[] = [];
   if (isChrome(cache)) {
-    const latestSettings = getState().settings;
-    disableSettingIfTrue(latestSettings[SettingID.CONTEXTUAL_IDENTITIES]);
-    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_PLUGINDATA]);
+    unusable.push(
+      SettingID.CONTEXTUAL_IDENTITIES,
+      SettingID.CLEANUP_PLUGINDATA,
+    );
   }
-  // Safari has no containers, and (as far as known) no browsingData API, so
-  // there is no site data cleanup beyond cookies.
-  if (isSafari(cache)) {
-    const latestSettings = getState().settings;
-    disableSettingIfTrue(latestSettings[SettingID.CONTEXTUAL_IDENTITIES]);
-    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_CACHE]);
-    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_INDEXEDDB]);
-    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_LOCALSTORAGE]);
-    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_PLUGINDATA]);
-    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_SERVICEWORKERS]);
-  }
-  // Safari on iOS has no context menus
-  if (isSafariIOS(cache)) {
-    disableSettingIfTrue(getState().settings[SettingID.CONTEXT_MENUS]);
-  }
-  // Disable unusable setting in Firefox Android
   if (isFirefoxAndroid(cache)) {
-    const latestSettings = getState().settings;
-    disableSettingIfTrue(latestSettings[SettingID.NUM_COOKIES_ICON]);
-    disableSettingIfTrue(latestSettings[SettingID.CLEANUP_LOCALSTORAGE]);
-    disableSettingIfTrue(latestSettings[SettingID.CONTEXTUAL_IDENTITIES]);
-    disableSettingIfTrue(latestSettings[SettingID.CONTEXT_MENUS]);
+    unusable.push(
+      SettingID.NUM_COOKIES_ICON,
+      SettingID.CLEANUP_LOCALSTORAGE,
+      SettingID.CONTEXTUAL_IDENTITIES,
+      SettingID.CONTEXT_MENUS,
+    );
   }
+  const withDefaults = getState().settings;
+  unusable.forEach((id) => disableSettingIfTrue(withDefaults[id]));
 
-  // Re-read settings after adding missing defaults and platform disables.
   const currentSettings = getState().settings;
-  const cleanDelay = Number(currentSettings[SettingID.CLEAN_DELAY].value);
 
-  // Minimum 1 second autoclean delay (and fallback if non-numeric).
-  if (Number.isNaN(cleanDelay)) {
+  // Keep the autoclean delay between 1 second and 2147483 seconds (the
+  // largest signed 32-bit number of milliseconds); reset it if not a number.
+  const cleanDelay = Number(currentSettings[SettingID.CLEAN_DELAY].value);
+  const validDelay = Number.isNaN(cleanDelay)
+    ? initialSettings[SettingID.CLEAN_DELAY].value
+    : Math.min(Math.max(cleanDelay, 1), 2147483);
+  if (validDelay !== cleanDelay) {
     dispatch({
       payload: {
         name: SettingID.CLEAN_DELAY,
-        value: initialSettings[SettingID.CLEAN_DELAY].value,
-      },
-      type: ReduxConstants.UPDATE_SETTING,
-    });
-  } else if (cleanDelay < 1) {
-    dispatch({
-      payload: {
-        name: SettingID.CLEAN_DELAY,
-        value: 1,
-      },
-      type: ReduxConstants.UPDATE_SETTING,
-    });
-  } else if (cleanDelay > 2147483) {
-    // Maximum 2147483 seconds due to signed 32-bit Integer (ms x 1000)
-    dispatch({
-      payload: {
-        name: SettingID.CLEAN_DELAY,
-        value: 2147483,
+        value: validDelay,
       },
       type: ReduxConstants.UPDATE_SETTING,
     });

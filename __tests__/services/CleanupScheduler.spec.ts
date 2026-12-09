@@ -128,6 +128,15 @@ describe('CleanupScheduler', () => {
     expect(global.browser.alarms.clear).toHaveBeenCalledWith(CLEANUP_ALARM);
   });
 
+  it('should not leave a cleanup behind when cancel runs while scheduling', async () => {
+    const scheduling = CleanupScheduler.schedule();
+    await CleanupScheduler.cancel();
+    await scheduling;
+    await jest.advanceTimersByTimeAsync(20_000);
+    expect(cleanup).not.toHaveBeenCalled();
+    expect(await CleanupScheduler.isPending()).toBe(false);
+  });
+
   describe('resume (after the background was suspended)', () => {
     it('should do nothing if nothing is pending', async () => {
       await CleanupScheduler.resume();

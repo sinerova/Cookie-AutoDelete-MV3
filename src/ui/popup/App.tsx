@@ -48,11 +48,9 @@ interface DispatchProps {
 }
 
 interface StateProps {
-  activeMode: Setting;
   cache: CacheMap;
   contextualIdentities: boolean;
-  debug: boolean;
-  notifyAuto: Setting;
+  settings: MapToSettingObject;
   sizePopup: number;
 }
 
@@ -155,16 +153,10 @@ class App extends Component<PopupAppComponentProps, InitialState> {
   }
 
   public async setPopupCookieCount() {
-    const { cache, debug } = this.props;
+    const { cache, settings } = this.props;
     const { tab } = this.state;
     if (!tab || !tab.url) return;
-    const minimalState = {
-      cache,
-      settings: {
-        [SettingID.DEBUG_MODE]: { name: SettingID.DEBUG_MODE, value: debug },
-      },
-    } as unknown as State;
-    const cookies = await getAllCookiesForDomain(minimalState, tab);
+    const cookies = await getAllCookiesForDomain({ cache, settings }, tab);
 
     if (this.unmounted) return;
     this.setState({
@@ -181,14 +173,15 @@ class App extends Component<PopupAppComponentProps, InitialState> {
       return 'Loading';
     }
     const {
-      activeMode,
       cache,
       contextualIdentities,
-      notifyAuto,
       onNewExpression,
       onCookieCleanup,
       onUpdateSetting,
+      settings,
     } = this.props;
+    const activeMode = settings[SettingID.ACTIVE_MODE];
+    const notifyAuto = settings[SettingID.NOTIFY_AUTO];
     const hostname = getHostname(tab.url);
     const mainDomain = extractMainDomain(hostname);
     const addableHostnames = [
@@ -472,13 +465,11 @@ class App extends Component<PopupAppComponentProps, InitialState> {
 }
 
 const mapStateToProps = (state: State) => ({
-  activeMode: state.settings[SettingID.ACTIVE_MODE],
   cache: state.cache,
   contextualIdentities: Boolean(
     getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
   ),
-  debug: Boolean(getSetting(state, SettingID.DEBUG_MODE)),
-  notifyAuto: state.settings[SettingID.NOTIFY_AUTO],
+  settings: state.settings,
   sizePopup: Number(getSetting(state, SettingID.SIZE_POPUP)) || 16,
 });
 

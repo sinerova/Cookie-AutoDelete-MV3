@@ -21,7 +21,6 @@ import {
   getSupportedSiteDataTypes,
   isAWebpage,
   isChrome,
-  isFirefox,
   isFirefoxNotAndroid,
   prepareCleanupDomains,
   prepareCookieDomain,
@@ -64,21 +63,19 @@ export const prepareCookie = (
     );
     cookieProperties.mainDomain = extractMainDomain(cookieProperties.hostname);
   }
-  if (debug) {
-    cadLog(
-      {
-        msg: 'CleanupService.prepareCookie: results',
-        x: {
-          domain: cookie.domain,
-          path: cookie.path,
-          preparedCookieDomain: cookieProperties.preparedCookieDomain,
-          mainDomain: cookieProperties.mainDomain,
-          hostname: cookieProperties.hostname,
-        },
+  cadLog(
+    {
+      msg: 'CleanupService.prepareCookie: results',
+      x: {
+        domain: cookie.domain,
+        path: cookie.path,
+        preparedCookieDomain: cookieProperties.preparedCookieDomain,
+        mainDomain: cookieProperties.mainDomain,
+        hostname: cookieProperties.hostname,
       },
-      debug,
-    );
-  }
+    },
+    debug,
+  );
   return cookieProperties;
 };
 
@@ -98,52 +95,36 @@ export const isSafeToClean = (
     firstPartyDomain,
     session,
   } = cookieProperties;
-  const partialCookieInfo = debug
-    ? {
-        mainDomain,
-        storeId,
-        hostname,
-        name,
-        expirationDate,
-        firstPartyDomain,
-        session,
-      }
-    : undefined;
-  const {
-    greyCleanup,
-    openTabDomains,
-    ignoreOpenTabs,
-    matchedExpressionCache,
-  } = cleanupProperties;
+  const partialCookieInfo = {
+    mainDomain,
+    storeId,
+    hostname,
+    name,
+    expirationDate,
+    firstPartyDomain,
+    session,
+  };
+  const { greyCleanup, openTabDomains, ignoreOpenTabs } = cleanupProperties;
   const openTabStatus = ignoreOpenTabs
     ? OpenTabStatus.TabsWereIgnored
     : OpenTabStatus.TabsWasNotIgnored;
-  if (debug) {
+  cadLog(
+    {
+      msg: 'CleanupService.isSafeToClean:  Properties Debug',
+      x: { partialCookieInfo, cleanupProperties, openTabStatus },
+    },
+    debug,
+  );
+
+  // Tests if the main domain is open on that specific storeId/container
+  if (openTabDomains[storeId]?.includes(mainDomain)) {
     cadLog(
       {
-        msg: 'CleanupService.isSafeToClean:  Properties Debug',
-        x: { partialCookieInfo, cleanupProperties, openTabStatus },
+        msg: `CleanupService.isSafeToClean:  mainDomain found in openTabsDomain[${storeId}] - not cleaning.`,
+        x: { partialCookieInfo, openTabsInStoreId: openTabDomains[storeId] },
       },
       debug,
     );
-  }
-
-  // Tests if the main domain is open on that specific storeId/container
-  const storeOpenTabs = openTabDomains[storeId];
-  const isDomainOpen =
-    storeOpenTabs instanceof Set
-      ? storeOpenTabs.has(mainDomain)
-      : Array.isArray(storeOpenTabs) && storeOpenTabs.includes(mainDomain);
-  if (isDomainOpen) {
-    if (debug) {
-      cadLog(
-        {
-          msg: `CleanupService.isSafeToClean:  mainDomain found in openTabsDomain[${storeId}] - not cleaning.`,
-          x: { partialCookieInfo, openTabsInStoreId: storeOpenTabs },
-        },
-        debug,
-      );
-    }
     return {
       cached: false,
       cleanCookie: false,
@@ -153,23 +134,12 @@ export const isSafeToClean = (
     };
   }
 
-  // Checks the list for the first available match (cached per storeId+hostname within a cleanup pass)
-  let matchedExpression: Expression | undefined;
-  if (matchedExpressionCache) {
-    const cacheKey = `${storeId}\0${hostname}`;
-    if (matchedExpressionCache.has(cacheKey)) {
-      matchedExpression = matchedExpressionCache.get(cacheKey);
-    } else {
-      matchedExpression = returnMatchedExpressionObject(
-        state,
-        storeId,
-        hostname,
-      );
-      matchedExpressionCache.set(cacheKey, matchedExpression);
-    }
-  } else {
-    matchedExpression = returnMatchedExpressionObject(state, storeId, hostname);
-  }
+  // Checks the list for the first available match
+  const matchedExpression = returnMatchedExpressionObject(
+    state,
+    storeId,
+    hostname,
+  );
 
   // Internal CAD Cookie Checks
   if (
@@ -350,15 +320,13 @@ export const cleanCookies = async (
       url: cookieProperties.preparedCookieDomain,
     };
     // url: "http://domain.com" + cookies[i].path
-    if (debug) {
-      cadLog(
-        {
-          msg: 'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
-          x: cookieRemove,
-        },
-        debug,
-      );
-    }
+    cadLog(
+      {
+        msg: 'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
+        x: cookieRemove,
+      },
+      debug,
+    );
     const promise = browser.cookies.remove(cookieRemove);
     promiseArr.push(promise);
   });
@@ -367,15 +335,14 @@ export const cleanCookies = async (
 
 // Cleanup of all cookies for domain.
 export const clearCookiesForThisDomain = async (
-  state: State,
+  state: SettingsAndCache,
   tab: browser.tabs.Tab,
 ): Promise<boolean> => {
   const hostname = getHostname(tab.url);
-  const partitionFilter =
-    isChrome(state.cache) || isFirefox(state.cache) ? { partitionKey: {} } : {};
   const getCookies = await browser.cookies.getAll(
     returnOptionalCookieAPIAttributes(state, {
-      ...partitionFilter,
+      // Include partitioned cookies (CHIPS, Total Cookie Protection).
+      partitionKey: {},
       domain: hostname,
       storeId: tab.cookieStoreId,
     }),
@@ -390,7 +357,7 @@ export const clearCookiesForThisDomain = async (
           returnOptionalCookieAPIAttributes(state, {
             firstPartyDomain: cookie.firstPartyDomain,
             name: cookie.name,
-            partitionKey: (cookie as CookiePropertiesCleanup).partitionKey,
+            partitionKey: cookie.partitionKey,
             storeId: cookie.storeId,
             url: prepareCookieDomain(cookie),
           }) as {
@@ -441,7 +408,7 @@ export const clearCookiesForThisDomain = async (
 };
 
 export const clearLocalStorageForThisDomain = async (
-  state: State,
+  state: SettingsAndCache,
   tab: browser.tabs.Tab,
 ): Promise<boolean> => {
   try {
@@ -504,7 +471,7 @@ export const clearLocalStorageForThisDomain = async (
 };
 
 export const clearSiteDataForThisDomain = async (
-  state: State,
+  state: SettingsAndCache,
   siteData: SiteDataType | 'All',
   hostname: string,
 ): Promise<boolean> => {
@@ -558,7 +525,7 @@ export const clearSiteDataForThisDomain = async (
 };
 
 export const removeSiteData = async (
-  state: State,
+  state: SettingsAndCache,
   siteData: SiteDataType,
   bName: browserName = detectBrowser(),
   domains: string[],
@@ -826,25 +793,19 @@ export const cleanCookiesOperation = async (
   };
   // Scrub private cookieStores
   const storesIdsToScrub = ['firefox-private', 'private', '1'];
-  const openTabDomainsRaw = await returnContainersOfOpenTabDomains(
+  const openTabDomains = await returnContainersOfOpenTabDomains(
     cleanupProperties.ignoreOpenTabs,
     getSetting(state, SettingID.CLEAN_DISCARDED) as boolean,
   );
-  const openTabDomains: { [k: string]: Set<string> } = {};
-  for (const [k, v] of Object.entries(openTabDomainsRaw)) {
-    openTabDomains[k] = new Set(v);
-  }
   const newCleanupProperties: CleanupPropertiesInternal = {
     ...cleanupProperties,
-    matchedExpressionCache: new Map<string, Expression | undefined>(),
     openTabDomains,
   };
 
   const cookieStoreIds = new Set<string>();
-  const detectedBrowser = state.cache.browserDetect || detectBrowser();
 
   // Manually add default containers.
-  switch (detectedBrowser) {
+  switch (state.cache.browserDetect || detectBrowser()) {
     case browserName.Firefox:
       cookieStoreIds.add('firefox-default');
       if (await browser.extension.isAllowedIncognitoAccess()) {
@@ -882,11 +843,6 @@ export const cleanCookiesOperation = async (
     }
   }
 
-  const partitionFilter =
-    detectedBrowser === browserName.Chrome ||
-    detectedBrowser === browserName.Firefox
-      ? { partitionKey: {} }
-      : {};
   const nonPrivateSafeToCleanObjects: CleanReasonObject[] = [];
 
   // Clean for each cookieStore jar
@@ -895,7 +851,7 @@ export const cleanCookiesOperation = async (
     try {
       cookies = await browser.cookies.getAll(
         returnOptionalCookieAPIAttributes(state, {
-          ...partitionFilter,
+          partitionKey: {},
           storeId: id,
         }),
       );
@@ -945,14 +901,12 @@ export const cleanCookiesOperation = async (
 
     const markedForDeletion = isSafeToCleanObjects.filter((obj) => {
       const r = obj.cleanCookie && obj.cookie.hostname.trim() !== '';
-      if (debug) {
-        cadLog(
-          {
-            msg: `CleanupService.cleanCookiesOperation: Clean Cookies returned ${r} for ${obj.cookie.hostname}`,
-          },
-          debug,
-        );
-      }
+      cadLog(
+        {
+          msg: `CleanupService.cleanCookiesOperation: Clean Cookies returned ${r} for ${obj.cookie.hostname}`,
+        },
+        debug,
+      );
       return r;
     });
 

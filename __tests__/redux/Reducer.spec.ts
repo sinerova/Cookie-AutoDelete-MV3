@@ -533,10 +533,10 @@ describe('Reducer', () => {
       });
       expect(newState).toEqual({});
     });
-    it('should merge multiple entries in one MERGE_CACHE action', () => {
+    it('should merge multiple entries in one ADD_CACHE action', () => {
       const newState = cache(state, {
         payload: { a: '1', b: '2' },
-        type: ReduxConstants.MERGE_CACHE,
+        type: ReduxConstants.ADD_CACHE,
       });
       expect(newState).toEqual({ ...state, a: '1', b: '2' });
     });

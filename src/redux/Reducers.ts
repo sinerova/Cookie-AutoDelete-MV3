@@ -24,19 +24,15 @@ const hasExpression = (
 
 // Creates a new Expression object to be stored in the list
 const newExpressionObject = (
-  state: Expression | Record<string, unknown>,
   action: { payload: Expression },
-  preserveId = false,
+  id: string = crypto.randomUUID(),
 ) => ({
   ...action.payload,
   cookieNames: !action.payload.cookieNames ? [] : action.payload.cookieNames,
   cleanSiteData: !action.payload.cleanSiteData
     ? []
     : action.payload.cleanSiteData,
-  id:
-    preserveId && 'id' in state && typeof state.id === 'string' && state.id
-      ? state.id
-      : crypto.randomUUID(),
+  id,
   listType: !action.payload.listType ? ListType.WHITE : action.payload.listType,
 });
 
@@ -65,7 +61,7 @@ export const expression = (
   switch (action.type) {
     case ReduxConstants.UPDATE_EXPRESSION: {
       if (state.id === action.payload.id) {
-        return newExpressionObject(state, action, true);
+        return newExpressionObject(action, state.id);
       }
       return state;
     }
@@ -83,12 +79,13 @@ export const expressions = (
       if (hasExpression(state, action)) {
         return state;
       }
-      return [...state, newExpressionObject({}, action)].sort(
+      return [...state, newExpressionObject(action)].sort(
         sortExpressionAlgorithm,
       );
     }
 
     case ReduxConstants.UPDATE_EXPRESSION: {
+      // Ignore an edit that would duplicate another expression in the list.
       if (
         state.some(
           (expObj) =>
@@ -236,20 +233,11 @@ export const cache = (
   action: ReduxAction,
 ): Record<string, any> => {
   switch (action.type) {
-    case ReduxConstants.ADD_CACHE: {
-      const newCacheObject = {
-        ...state,
-      };
-      newCacheObject[`${action.payload.key}`] = action.payload.value;
-      return newCacheObject;
-    }
-
-    case ReduxConstants.MERGE_CACHE: {
+    case ReduxConstants.ADD_CACHE:
       return {
         ...state,
         ...action.payload,
       };
-    }
 
     case ReduxConstants.RESET_ALL:
       return {};

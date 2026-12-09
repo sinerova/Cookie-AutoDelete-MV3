@@ -32,10 +32,10 @@ export default class CleanupScheduler extends StoreUser {
   public static async schedule(): Promise<void> {
     if (CleanupScheduler.scheduling) return;
     CleanupScheduler.scheduling = true;
-    const gen = CleanupScheduler.generation;
+    const generation = CleanupScheduler.generation;
     try {
       if (await CleanupScheduler.isPending()) return;
-      if (gen !== CleanupScheduler.generation) return;
+      if (generation !== CleanupScheduler.generation) return;
       const seconds = Number(
         getSetting(StoreUser.store.getState(), SettingID.CLEAN_DELAY),
       );
@@ -45,14 +45,10 @@ export default class CleanupScheduler extends StoreUser {
       );
       const when = Date.now() + delayMs;
       await setSession({ pendingCleanupAt: when });
-      if (gen !== CleanupScheduler.generation) {
-        await removeSession('pendingCleanupAt');
-        return;
-      }
       await browser.alarms.create(CLEANUP_ALARM, { when });
-      if (gen !== CleanupScheduler.generation) {
-        await removeSession('pendingCleanupAt');
-        await browser.alarms.clear(CLEANUP_ALARM);
+      // A cancel() during the two writes above wins: undo them.
+      if (generation !== CleanupScheduler.generation) {
+        await CleanupScheduler.cancel();
         return;
       }
       CleanupScheduler.arm(delayMs);
@@ -123,6 +119,7 @@ export default class CleanupScheduler extends StoreUser {
     }
   }
 
+  // Bumped by cancel(), so a schedule() that was in flight can tell.
   private static generation = 0;
   private static running = false;
   private static scheduling = false;

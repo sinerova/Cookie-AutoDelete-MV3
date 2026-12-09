@@ -40,6 +40,15 @@ export const appendDynamicTimestamp = (): string => {
 };
 
 /**
+ * True for a JSON file to import. Windows often reports no type or text/plain,
+ * so the .json extension is accepted then.
+ */
+export const isJsonFile = (file: File): boolean =>
+  file.type === 'application/json' ||
+  ((file.type === '' || file.type === 'text/plain') &&
+    file.name.toLowerCase().endsWith('.json'));
+
+/**
  * Dynamically generate data to be downloaded and executes the download.
  * https://stackoverflow.com/questions/19721439/download-json-object-as-a-file-from-browser
  */

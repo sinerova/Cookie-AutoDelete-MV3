@@ -45,13 +45,13 @@ export const dispatchFromUI = (
         ? {}
         : rest.payload
       : undefined;
-  const result: unknown = store.dispatch(creator(payload) as ReduxAction);
-  if (result && typeof (result as Promise<unknown>).catch === 'function') {
-    (result as Promise<unknown>).catch((e) => {
+  // A thunk returns a promise: report its failure instead of leaving it unhandled.
+  Promise.resolve(store.dispatch(creator(payload) as ReduxAction)).catch(
+    (e) => {
       // eslint-disable-next-line no-console
       console.error(`Background action "${type}" failed`, e);
-    });
-  }
+    },
+  );
 };
 
 /**
@@ -155,14 +155,11 @@ export const createUIStore = (): Promise<UIStore> =>
     };
 
     const connect = () => {
-      // Stop reconnecting if the extension context has been invalidated (e.g. reload/update).
-      if (browser.runtime && 'id' in browser.runtime && !browser.runtime.id) {
-        return;
-      }
       let current: browser.runtime.Port;
       try {
         current = browser.runtime.connect({ name: CONNECTION_NAME });
       } catch {
+        // The extension was reloaded or updated; this page can no longer reach it.
         return;
       }
       port = current;
@@ -179,9 +176,6 @@ export const createUIStore = (): Promise<UIStore> =>
       });
       current.onDisconnect.addListener(() => {
         if (port === current) port = undefined;
-        if (browser.runtime && 'id' in browser.runtime && !browser.runtime.id) {
-          return;
-        }
         const delay = Math.min(250 * 2 ** attempts, MAX_BACKOFF_MS);
         attempts += 1;
         setTimeout(connect, delay);

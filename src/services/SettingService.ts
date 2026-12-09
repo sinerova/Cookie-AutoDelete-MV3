@@ -32,111 +32,113 @@ export default class SettingService extends StoreUser {
       SettingService.init();
     }
     const previous = SettingService.current;
-    const state = StoreUser.store.getState();
-    const { lists, settings } = state;
+    const { cache, lists, settings } = StoreUser.store.getState();
     const listsChanged = lists !== SettingService.currentLists;
     SettingService.currentLists = lists;
     // Most state changes (cookie counters, activity log, ...) touch neither.
     if (settings === previous) {
+      // A changed list (also by a reset or an import) can change the icon.
       if (!listsChanged) return Promise.resolve();
-      const task = SettingService.queue.then(() =>
+      return SettingService.enqueue(() =>
         checkIfProtected(StoreUser.store.getState()),
       );
-      SettingService.queue = task.catch((e) => {
-        // eslint-disable-next-line no-console
-        console.error('SettingService failed to refresh protection icon', e);
-      });
-      return SettingService.queue;
     }
     SettingService.current = settings;
+    return SettingService.enqueue(() =>
+      SettingService.applyChanges(previous, settings, cache),
+    );
+  }
 
-    const run = async (): Promise<void> => {
-      const debug = Boolean(settings[SettingID.DEBUG_MODE]?.value);
+  /** Runs each change after the previous one, so a slow one is never overtaken. */
+  private static enqueue(task: () => Promise<void>): Promise<void> {
+    SettingService.queue = SettingService.queue.then(task).catch((e) => {
+      // eslint-disable-next-line no-console
+      console.error('SettingService failed to apply a settings change', e);
+    });
+    return SettingService.queue;
+  }
 
-      // Container Mode Changes
-      if (
-        SettingService.hasChanged(
-          previous,
-          settings,
-          SettingID.CONTEXTUAL_IDENTITIES,
-        )
-      ) {
-        if (settings[SettingID.CONTEXTUAL_IDENTITIES]?.value) {
-          await ContextualIdentitiesEvents.init();
-        } else {
-          await ContextualIdentitiesEvents.deInit();
-        }
+  private static async applyChanges(
+    previous: MapToSettingObject,
+    settings: MapToSettingObject,
+    cache: CacheMap,
+  ): Promise<void> {
+    const debug = Boolean(settings[SettingID.DEBUG_MODE]?.value);
+
+    // Container Mode Changes
+    if (
+      SettingService.hasChanged(
+        previous,
+        settings,
+        SettingID.CONTEXTUAL_IDENTITIES,
+      )
+    ) {
+      if (settings[SettingID.CONTEXTUAL_IDENTITIES]?.value) {
+        await ContextualIdentitiesEvents.init();
+      } else {
+        await ContextualIdentitiesEvents.deInit();
       }
+    }
 
-      // BrowsingData Settings Check
-      for (const siteData of getSupportedSiteDataTypes(state.cache)) {
-        const sd = `${siteDataToBrowser(siteData)}Cleanup`;
-        if (
-          (previous[sd] === undefined || !previous[sd].value) &&
-          settings[sd]?.value
-        ) {
-          if (settings[SettingID.SITEDATA_EMPTY_ON_ENABLE]?.value === false) {
-            cadLog(
-              {
-                msg: `${siteData} setting activated, but Empty Site Data on Enable is false. Existing site data kept.`,
-                type: 'info',
-              },
-              debug,
-            );
-            continue;
-          }
-          await browser.browsingData.remove(
-            { since: 0 },
-            { [siteDataToBrowser(siteData)]: true },
-          );
+    // BrowsingData Settings Check
+    for (const siteData of getSupportedSiteDataTypes(cache)) {
+      const sd = `${siteDataToBrowser(siteData)}Cleanup`;
+      if (
+        (previous[sd] === undefined || !previous[sd].value) &&
+        settings[sd]?.value
+      ) {
+        if (settings[SettingID.SITEDATA_EMPTY_ON_ENABLE]?.value === false) {
           cadLog(
             {
-              msg: `${siteData} setting activated.  All previous ${siteData} has been cleared for a clean slate.`,
+              msg: `${siteData} setting activated, but Empty Site Data on Enable is false. Existing site data kept.`,
               type: 'info',
             },
             debug,
           );
+          continue;
         }
-      }
-
-      // Active Mode (Automatic Cleanup) changes
-      if (
-        SettingService.hasChanged(previous, settings, SettingID.ACTIVE_MODE)
-      ) {
-        const active = Boolean(settings[SettingID.ACTIVE_MODE]?.value);
-        if (!active) {
-          await CleanupScheduler.cancel();
-        }
-        await setGlobalIcon(active);
-        ContextMenuEvents.updateMenuItemCheckbox(
-          ContextMenuEvents.MenuID.ACTIVE_MODE,
-          active,
+        await browser.browsingData.remove(
+          { since: 0 },
+          { [siteDataToBrowser(siteData)]: true },
+        );
+        cadLog(
+          {
+            msg: `${siteData} setting activated.  All previous ${siteData} has been cleared for a clean slate.`,
+            type: 'info',
+          },
+          debug,
         );
       }
+    }
 
-      // Context Menu Changes
-      if (
-        SettingService.hasChanged(previous, settings, SettingID.CONTEXT_MENUS)
-      ) {
-        if (settings[SettingID.CONTEXT_MENUS]?.value) {
-          await ContextMenuEvents.menuRebuild();
-        } else {
-          await ContextMenuEvents.menuClear();
-        }
+    // Active Mode (Automatic Cleanup) changes
+    if (SettingService.hasChanged(previous, settings, SettingID.ACTIVE_MODE)) {
+      const active = Boolean(settings[SettingID.ACTIVE_MODE]?.value);
+      if (!active) {
+        await CleanupScheduler.cancel();
       }
+      await setGlobalIcon(active);
+      ContextMenuEvents.updateMenuItemCheckbox(
+        ContextMenuEvents.MenuID.ACTIVE_MODE,
+        active,
+      );
+    }
 
-      await checkIfProtected(StoreUser.store.getState());
+    // Context Menu Changes
+    if (
+      SettingService.hasChanged(previous, settings, SettingID.CONTEXT_MENUS)
+    ) {
+      if (settings[SettingID.CONTEXT_MENUS]?.value) {
+        await ContextMenuEvents.menuRebuild();
+      } else {
+        await ContextMenuEvents.menuClear();
+      }
+    }
 
-      // Validate Settings Again
-      StoreUser.store.dispatch(validateSettings());
-    };
+    await checkIfProtected(StoreUser.store.getState());
 
-    const task = SettingService.queue.then(run);
-    SettingService.queue = task.catch((e) => {
-      // eslint-disable-next-line no-console
-      console.error('SettingService.onSettingsChange failed', e);
-    });
-    return SettingService.queue;
+    // Validate Settings Again
+    StoreUser.store.dispatch(validateSettings());
   }
 
   private static hasChanged(

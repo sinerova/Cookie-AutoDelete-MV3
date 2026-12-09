@@ -55,8 +55,8 @@ export const showNumberOfCookiesInTitle = async (
       }),
     );
     const newData = {
-      cookies: otherInfo.cookieLength ?? (curData && curData[2]) ?? 0,
-      list: otherInfo.listType || (curData && curData[1]) || 'NO LIST',
+      cookies: otherInfo.cookieLength ?? curData?.[2] ?? 0,
+      list: otherInfo.listType || curData?.[1] || 'NO LIST',
     };
 
     await browser.action.setTitle({
@@ -135,6 +135,14 @@ export const setGlobalIcon = async (enabled: boolean): Promise<void> => {
   }
 };
 
+// White listed sites (and unlisted sites without cookies) keep the default
+// color, grey listed sites turn yellow and everything else turns red.
+const listColor = (listType: ListType | undefined, cookieLength?: number) => {
+  if (listType === ListType.WHITE) return 'default';
+  if (listType === ListType.GREY) return 'yellow';
+  return listType === undefined && cookieLength === 0 ? 'default' : 'red';
+};
+
 // Check if the site is protected and adjust the icon and titles appropriately
 export const checkIfProtected = async (
   state: State,
@@ -166,64 +174,22 @@ export const checkIfProtected = async (
 
       await showNumberOfCookiesInTitle(aTab, {
         platformOS: state.cache.platformOs,
-        listType: matchedExpression ? matchedExpression.listType : 'NO LIST',
+        listType: matchedExpression?.listType ?? 'NO LIST',
         cookieLength,
       });
 
       // Can't set icons on Android.
-      if (state.cache.platformOs && state.cache.platformOs === 'android')
-        return;
+      if (state.cache.platformOs === 'android') return;
 
-      if (matchedExpression) {
-        switch (matchedExpression.listType) {
-          case ListType.WHITE:
-            if (active) {
-              setIconColor(aTab);
-            } else {
-              setBadgeColor(aTab);
-            }
-            break;
-          case ListType.GREY:
-            if (active) {
-              setIconColor(
-                aTab,
-                state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
-                'yellow',
-              );
-            } else {
-              setBadgeColor(aTab, 'yellow');
-            }
-            break;
-          default:
-            if (active) {
-              setIconColor(
-                aTab,
-                state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
-                'red',
-              );
-            } else {
-              setBadgeColor(aTab, 'red');
-            }
-            break;
-        }
+      const color = listColor(matchedExpression?.listType, cookieLength);
+      if (active) {
+        setIconColor(
+          aTab,
+          state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
+          color,
+        );
       } else {
-        if (cookieLength !== undefined && cookieLength === 0) {
-          if (active) {
-            setIconColor(aTab);
-          } else {
-            setBadgeColor(aTab);
-          }
-        } else {
-          if (active) {
-            setIconColor(
-              aTab,
-              state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
-              'red',
-            );
-          } else {
-            setBadgeColor(aTab, 'red');
-          }
-        }
+        setBadgeColor(aTab, color);
       }
     }),
   );

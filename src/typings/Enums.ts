@@ -60,7 +60,6 @@ export enum SiteDataType {
 export enum browserName {
   Firefox = 'Firefox',
   Chrome = 'Chrome',
-  Safari = 'Safari',
   Unknown = 'UnknownBrowser',
 }
 
