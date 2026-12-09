@@ -86,34 +86,17 @@ export default class ContextMenuEvents extends StoreUser {
 
   /** The "add expression" menu item with this id, if it is one. */
   protected static expressionRule(menuItemId: string | number) {
-    return ContextMenuEvents.expressionRuleMap.get(String(menuItemId));
-  }
-
-  private static readonly expressionRuleMap = (() => {
-    const map = new Map<
-      string,
-      {
-        list: (typeof EXPRESSION_LISTS)[number];
-        name: string;
-        scope: (typeof EXPRESSION_SCOPES)[number];
-        source: (typeof EXPRESSION_SOURCES)[number];
-      }
-    >();
     for (const source of EXPRESSION_SOURCES) {
       for (const scope of EXPRESSION_SCOPES) {
         for (const list of EXPRESSION_LISTS) {
           const name = `${source.key}_ADD_${list.key}_${scope.key}`;
-          map.set(ContextMenuEvents.menuId(name), {
-            list,
-            name,
-            scope,
-            source,
-          });
+          if (ContextMenuEvents.menuId(name) === menuItemId)
+            return { list, name, scope, source };
         }
       }
     }
-    return map;
-  })();
+    return undefined;
+  }
 
   public static menuInit(): void {
     if (!browser.contextMenus) return;

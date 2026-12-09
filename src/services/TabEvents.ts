@@ -102,7 +102,7 @@ export default class TabEvents extends StoreUser {
     ) as boolean;
     const partialTabInfo = createPartialTabInfo(tab);
     const logChangeInfo = sanitizeChangeInfoForLog(changeInfo, debug);
-    // CookieEvents already coalesces cookie bursts for 250ms; avoid adding another 750ms delay.
+    // CookieEvents already coalesces cookie bursts, so skip the delay below.
     if (changeInfo.cookieChanged) {
       TabEvents.getAllCookieActions(tab).catch((e) => {
         cadLog(
@@ -133,21 +133,15 @@ export default class TabEvents extends StoreUser {
           },
           debug,
         );
-        Promise.resolve(browser.tabs.get(tabId))
-          .then((freshTab) => TabEvents.getAllCookieActions(freshTab ?? tab))
+        // Read the tab again: it may have navigated or closed during the delay.
+        browser.tabs
+          .get(tabId)
+          .then((currentTab) => TabEvents.getAllCookieActions(currentTab))
           .catch((e) => {
             cadLog(
               {
                 msg: `TabEvents.onTabUpdate: skipped or failed for tab ${tabId}: ${e}`,
                 type: 'warn',
-              },
-              debug,
-            );
-          })
-          .finally(() => {
-            cadLog(
-              {
-                msg: 'TabEvents.onTabUpdate: actions have been processed and flag cleared.',
               },
               debug,
             );

@@ -41,7 +41,6 @@ const platformOS: Record<string, string> = {
   cros: 'Chrome OS',
   linux: 'Linux',
   openbsd: 'Open/FreeBSD',
-  ios: 'iOS',
   fuchsia: 'Fuchsia',
 };
 

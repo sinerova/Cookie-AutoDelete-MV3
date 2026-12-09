@@ -10,20 +10,15 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import * as React from 'react';
+import Checkbox from './Checkbox';
+
 interface OwnProps {
   inline?: boolean;
   settingObject: Setting;
   text: string;
   updateSetting: (payload: Setting) => void;
 }
-
-const styles = {
-  checkbox: {
-    marginRight: '5px',
-  },
-};
 
 const CheckboxSetting: React.FunctionComponent<OwnProps> = ({
   inline,
@@ -32,37 +27,14 @@ const CheckboxSetting: React.FunctionComponent<OwnProps> = ({
   updateSetting,
 }) => {
   const { name, value } = settingObject;
-  const inlineElement = inline ? { display: 'inline' } : {};
-  const toggle = () =>
-    updateSetting({
-      name,
-      value: !value,
-    });
   return (
-    <span style={inlineElement} className={'checkbox'}>
-      <span
+    <span style={inline ? { display: 'inline' } : {}} className={'checkbox'}>
+      <Checkbox
         id={name}
-        className={'addHover'}
-        role="checkbox"
-        tabIndex={0}
-        aria-checked={Boolean(value)}
-        aria-labelledby={`${name}-label`}
-        onClick={toggle}
-        onKeyDown={(e) => {
-          if (e.key === ' ' || e.key === 'Enter') {
-            e.preventDefault();
-            toggle();
-          }
-        }}
-      >
-        <FontAwesomeIcon
-          style={styles.checkbox}
-          size={'lg'}
-          icon={['far', value ? 'square-check' : 'square']}
-          aria-hidden="true"
-        />
-        <label id={`${name}-label`}>{text}</label>
-      </span>
+        checked={Boolean(value)}
+        text={text}
+        onToggle={() => updateSetting({ name, value: !value })}
+      />
     </span>
   );
 };

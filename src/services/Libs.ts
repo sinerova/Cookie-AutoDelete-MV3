@@ -60,7 +60,6 @@ const INTERNAL_URL_PREFIXES = [
   'chrome:',
   'chrome-extension:',
   'moz-extension:',
-  'safari-web-extension:',
   'edge:',
   'brave:',
   'devtools:',
@@ -182,7 +181,7 @@ export const extractMainDomain = (domain: string): string => {
  * @param tab The tab to fetch all (first party) cookies for.
  */
 export const getAllCookiesForDomain = async (
-  state: State,
+  state: SettingsAndCache,
   tab: browser.tabs.Tab,
 ): Promise<browser.cookies.Cookie[] | undefined> => {
   if (!tab.url || tab.url === '') return;
@@ -203,14 +202,14 @@ export const getAllCookiesForDomain = async (
   }
   const cookies: browser.cookies.Cookie[] = [];
   const mainDomain = extractMainDomain(hostname);
-  const partitionFilter =
-    isChrome(state.cache) || isFirefox(state.cache) ? { partitionKey: {} } : {};
+  // Every getAll below passes partitionKey: {} so partitioned cookies
+  // (Chrome CHIPS, Firefox Total Cookie Protection) are included.
 
   if (hostname.startsWith('file:')) {
     const allCookies =
       (await browser.cookies.getAll(
         returnOptionalCookieAPIAttributes(state, {
-          ...partitionFilter,
+          partitionKey: {},
           storeId: cookieStoreId,
         }),
       )) ?? [];
@@ -248,7 +247,7 @@ export const getAllCookiesForDomain = async (
         );
         return browser.cookies.getAll(
           returnOptionalCookieAPIAttributes(state, {
-            ...partitionFilter,
+            partitionKey: {},
             domain: hostname,
             firstPartyDomain,
             storeId: cookieStoreId,
@@ -274,7 +273,7 @@ export const getAllCookiesForDomain = async (
     const cookiesDomain =
       (await browser.cookies.getAll(
         returnOptionalCookieAPIAttributes(state, {
-          ...partitionFilter,
+          partitionKey: {},
           domain: hostname,
           storeId: cookieStoreId,
         }),
@@ -485,7 +484,7 @@ export const getSearchResults = (
  * Gets the value of the setting
  */
 export const getSetting = (
-  state: State,
+  state: Pick<State, 'settings'>,
   settingName: SettingID,
 ): string | number | boolean => state.settings[settingName].value;
 
@@ -564,7 +563,6 @@ export const detectBrowser = (): browserName => {
   if (typeof url !== 'string') return browserName.Unknown;
   if (url.startsWith('moz-extension:')) return browserName.Firefox;
   if (url.startsWith('chrome-extension:')) return browserName.Chrome;
-  if (url.startsWith('safari-web-extension:')) return browserName.Safari;
   return browserName.Unknown;
 };
 
@@ -576,29 +574,6 @@ export const isChrome = (cache: CacheMap): boolean => {
   return (
     Object.prototype.hasOwnProperty.call(cache, 'browserDetect') &&
     cache.browserDetect === browserName.Chrome
-  );
-};
-
-/**
- * Test if browser is Safari (macOS or iOS)
- * @param cache Cache containing browserDetect
- */
-export const isSafari = (cache: CacheMap): boolean => {
-  return (
-    Object.prototype.hasOwnProperty.call(cache, 'browserDetect') &&
-    cache.browserDetect === browserName.Safari
-  );
-};
-
-/**
- * Test if browser is Safari on iOS (or iPadOS)
- * @param cache Cache containing browserDetect and platformOs
- */
-export const isSafariIOS = (cache: CacheMap): boolean => {
-  return (
-    isSafari(cache) &&
-    Object.prototype.hasOwnProperty.call(cache, 'platformOs') &&
-    cache.platformOs === 'ios'
   );
 };
 
@@ -637,6 +612,7 @@ export const isFirefoxNotAndroid = (cache: CacheMap): boolean => {
   );
 };
 
+// The probe below returns every cookie in Firefox, so its answer is reused for a minute.
 const FPI_CACHE_TTL_MS = 60_000;
 let fpiCache: { value: boolean; expiresAt: number } | undefined;
 
@@ -651,32 +627,19 @@ export const clearFirstPartyIsolateCache = (): void => {
 export const isFirstPartyIsolate = async (
   cache?: CacheMap,
 ): Promise<boolean> => {
-  // Chrome and Safari have no first party isolation; skip the probe call there.
+  // Chrome has no first party isolation; skip the probe call there.
   // An unknown browser is still probed.
-  if (cache && (isChrome(cache) || isSafari(cache))) return false;
-  if (cache && fpiCache && Date.now() < fpiCache.expiresAt) {
-    return fpiCache.value;
-  }
-  return browser.cookies
-    .getAll({
-      domain: '',
-    })
-    .then(() => {
-      // No error = most likely not enabled.
-      if (cache) {
-        fpiCache = { value: false, expiresAt: Date.now() + FPI_CACHE_TTL_MS };
-      }
-      return false;
-    })
-    .catch((e: unknown) => {
-      // Error usually if firstPartyIsolate is enabled as it requires firstPartyDomain Property.
-      const msg = e instanceof Error ? e.message : String(e ?? '');
-      const result = msg.includes('firstPartyDomain');
-      if (cache) {
-        fpiCache = { value: result, expiresAt: Date.now() + FPI_CACHE_TTL_MS };
-      }
-      return result;
-    });
+  if (cache && isChrome(cache)) return false;
+  if (fpiCache && Date.now() < fpiCache.expiresAt) return fpiCache.value;
+  const value = await browser.cookies.getAll({ domain: '' }).then(
+    // No error = most likely not enabled.
+    () => false,
+    // With first party isolation on, the call fails asking for firstPartyDomain.
+    (e: unknown) =>
+      String(e instanceof Error ? e.message : e).includes('firstPartyDomain'),
+  );
+  fpiCache = { value, expiresAt: Date.now() + FPI_CACHE_TTL_MS };
+  return value;
 };
 
 /*
@@ -843,40 +806,20 @@ export const returnMatchedExpressionObject = (
  * Return optional attributes for the Cookie API calls
  */
 export const returnOptionalCookieAPIAttributes = (
-  state: State | CacheMap,
+  state: Pick<State, 'cache'>,
   cookieAPIAttributes: Partial<CookiePropertiesCleanup> & {
     [x: string]: any;
   },
 ): Partial<CookiePropertiesCleanup> => {
-  let attrs = cookieAPIAttributes;
-  // Drop explicit undefined partitionKey so browsers don't reject it.
-  if (
-    Object.prototype.hasOwnProperty.call(attrs, 'partitionKey') &&
-    attrs.partitionKey === undefined
-  ) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { partitionKey, ...withoutPartitionKey } = attrs;
-    attrs = withoutPartitionKey;
-  }
-  // Firefox only: make sure the firstPartyDomain attribute is part of the
-  // call (set to undefined, i.e. no first party domain) unless the caller
-  // already chose a value for it.
-  if (
-    isFirefox(state.cache) &&
-    !Object.prototype.hasOwnProperty.call(attrs, 'firstPartyDomain')
-  ) {
-    return {
-      ...attrs,
-      firstPartyDomain: undefined,
-    };
-  }
-  // Only remove FPI Property if it is NOT firefox.
-  if (!isFirefox(state.cache)) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { firstPartyDomain, ...rest } = attrs;
-    return rest;
-  }
-  return attrs;
+  const { firstPartyDomain, partitionKey, ...attrs } = cookieAPIAttributes;
+  return {
+    ...attrs,
+    // Browsers reject an explicit undefined partitionKey.
+    ...(partitionKey === undefined ? {} : { partitionKey }),
+    // Firefox needs firstPartyDomain in every call (undefined means none);
+    // other browsers reject it.
+    ...(isFirefox(state.cache) ? { firstPartyDomain } : {}),
+  };
 };
 
 /**
@@ -889,8 +832,6 @@ const notify = (
   options: browser.notifications.CreateNotificationOptions,
   duration: number,
 ): void => {
-  // Not every platform has notifications (Safari may not).
-  if (!browser.notifications) return;
   const id = `${idPrefix}-${crypto.randomUUID()}`;
   browser.notifications.create(id, options);
   setTimeout(() => {

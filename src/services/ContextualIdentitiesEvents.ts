@@ -51,7 +51,7 @@ export default class ContextualIdentitiesEvents extends StoreUser {
       }
       StoreUser.store.dispatch({
         payload: entries,
-        type: ReduxConstants.MERGE_CACHE,
+        type: ReduxConstants.ADD_CACHE,
       });
     }
     cadLog(
@@ -75,8 +75,8 @@ export default class ContextualIdentitiesEvents extends StoreUser {
       return;
     StoreUser.store.dispatch({
       payload: {
-        key: changeInfo.contextualIdentity.cookieStoreId,
-        value: changeInfo.contextualIdentity.name,
+        [changeInfo.contextualIdentity.cookieStoreId]:
+          changeInfo.contextualIdentity.name,
       },
       type: ReduxConstants.ADD_CACHE,
     });
@@ -106,10 +106,7 @@ export default class ContextualIdentitiesEvents extends StoreUser {
     }
 
     StoreUser.store.dispatch({
-      payload: {
-        key: changeInfo.contextualIdentity.cookieStoreId,
-        value: undefined,
-      },
+      payload: { [changeInfo.contextualIdentity.cookieStoreId]: undefined },
       type: ReduxConstants.ADD_CACHE,
     });
   }
@@ -133,8 +130,8 @@ export default class ContextualIdentitiesEvents extends StoreUser {
     ) {
       StoreUser.store.dispatch({
         payload: {
-          key: changeInfo.contextualIdentity.cookieStoreId,
-          value: changeInfo.contextualIdentity.name,
+          [changeInfo.contextualIdentity.cookieStoreId]:
+            changeInfo.contextualIdentity.name,
         },
         type: ReduxConstants.ADD_CACHE,
       });
@@ -155,7 +152,7 @@ export default class ContextualIdentitiesEvents extends StoreUser {
     });
     StoreUser.store.dispatch({
       payload: entries,
-      type: ReduxConstants.MERGE_CACHE,
+      type: ReduxConstants.ADD_CACHE,
     });
   }
 }

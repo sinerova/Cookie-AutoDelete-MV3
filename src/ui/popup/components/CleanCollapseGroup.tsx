@@ -46,7 +46,7 @@ const CleanCollapseGroup: React.FunctionComponent<
   CleanCollapseComponentProps
 > = (props) => {
   const { cache, hostname, open, settings, tab, onCookieCleanup } = props;
-  const minimalState = { cache, settings } as unknown as State;
+  const state = { cache, settings };
   const showPluginData = !isChrome(cache);
   return (
     <div
@@ -89,7 +89,7 @@ const CleanCollapseGroup: React.FunctionComponent<
         />
         <CleanDataButton
           onClick={async () => {
-            return await clearCookiesForThisDomain(minimalState, tab);
+            return await clearCookiesForThisDomain(state, tab);
           }}
           title={browser.i18n.getMessage('manualCleanSiteDataCookiesDomain', [
             hostname,
@@ -103,7 +103,7 @@ const CleanCollapseGroup: React.FunctionComponent<
         />
         <CleanDataButton
           onClick={async () => {
-            return await clearLocalStorageForThisDomain(minimalState, tab);
+            return await clearLocalStorageForThisDomain(state, tab);
           }}
           siteData={SiteDataType.LOCALSTORAGE}
           hostname={hostname}

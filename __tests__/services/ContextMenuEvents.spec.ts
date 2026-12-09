@@ -38,9 +38,9 @@ const store: Store<State, ReduxAction> = createStore(initialState);
 StoreUser.init(store);
 
 class TestStore extends StoreUser {
-  public static addCache(payload: any) {
+  public static addCache({ key, value }: { key: string; value: unknown }) {
     StoreUser.store.dispatch({
-      payload,
+      payload: { [key]: value },
       type: ReduxConstants.ADD_CACHE,
     });
   }

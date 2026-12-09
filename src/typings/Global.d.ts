@@ -39,6 +39,9 @@ type State = Readonly<{
   cache: CacheMap;
 }>;
 
+/** The part of the state that the cookie and manual cleanup helpers read. */
+type SettingsAndCache = Pick<State, 'cache' | 'settings'>;
+
 type Expression = Readonly<{
   expression: string;
   cleanAllCookies?: boolean;

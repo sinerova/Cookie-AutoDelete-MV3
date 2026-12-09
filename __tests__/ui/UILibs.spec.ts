@@ -17,6 +17,7 @@ import { advanceTo, clear } from '../dateMock';
 import {
   appendDynamicTimestamp,
   downloadObjectAsJSON,
+  isJsonFile,
   toggleSiteData,
 } from '../../src/ui/UILibs';
 import { SiteDataType } from '../../src/typings/Enums';
@@ -31,6 +32,21 @@ describe('appendDynamicTimestamp', () => {
     expect(appendDynamicTimestamp()).toEqual('2020-05-01_12.34.56');
     advanceTo(new Date('2345-12-31 23:59:59'));
     expect(appendDynamicTimestamp()).toEqual('2345-12-31_23.59.59');
+  });
+});
+
+describe('isJsonFile', () => {
+  const file = (name: string, type: string) => new File(['{}'], name, { type });
+  it('should accept a file with the JSON type', () => {
+    expect(isJsonFile(file('export', 'application/json'))).toBe(true);
+  });
+  it('should accept a .json file without a type or as plain text (Windows)', () => {
+    expect(isJsonFile(file('export.json', ''))).toBe(true);
+    expect(isJsonFile(file('EXPORT.JSON', 'text/plain'))).toBe(true);
+  });
+  it('should reject other files', () => {
+    expect(isJsonFile(file('export.txt', 'text/plain'))).toBe(false);
+    expect(isJsonFile(file('export.json', 'image/png'))).toBe(false);
   });
 });
 

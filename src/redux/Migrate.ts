@@ -16,6 +16,14 @@ export const OBSOLETE_SETTINGS: readonly string[] = [
 export const isObsoleteSetting = (name: string): boolean =>
   OBSOLETE_SETTINGS.includes(name);
 
+/** Drops the per-expression `cleanLocalStorage` flag of older versions. */
+export const sanitizeExpression = (expression: Expression): Expression => {
+  if (!('cleanLocalStorage' in expression)) return expression;
+  const copy: { [key: string]: unknown } = { ...expression };
+  delete copy.cleanLocalStorage;
+  return copy as unknown as Expression;
+};
+
 /**
  * Cleans up stored state from older versions so the rest of the code can
  * ignore it: the obsolete settings and the per-expression `cleanLocalStorage`
@@ -34,12 +42,7 @@ export const sanitizeState = (raw: Partial<State>): Partial<State> => {
     state.lists = Object.fromEntries(
       Object.entries(state.lists).map(([storeId, expressions]) => [
         storeId,
-        expressions.map((expression) => {
-          if (!('cleanLocalStorage' in expression)) return expression;
-          const copy: { [key: string]: unknown } = { ...expression };
-          delete copy.cleanLocalStorage;
-          return copy as unknown as Expression;
-        }),
+        expressions.map(sanitizeExpression),
       ]),
     );
   }

@@ -31,15 +31,19 @@ const VALID_TABS = new Set([
   'tabAbout',
 ]);
 
+// The sidebar tab named in the URL hash (settings.html#tabAbout), if valid.
+const tabFromHash = (): string => {
+  const hash = window.location.hash.slice(1);
+  return VALID_TABS.has(hash) ? hash : 'tabWelcome';
+};
+
 interface OwnProps {
   sizeSetting: number;
 }
 
 class App extends Component<OwnProps> {
   public state = {
-    activeTab: 'tabWelcome',
-    settingsURL: '',
-    tabId: 0,
+    activeTab: tabFromHash(),
   };
 
   private applyFontSize() {
@@ -48,23 +52,8 @@ class App extends Component<OwnProps> {
     }px`;
   }
 
-  // Gets the url hash and switches to that sidebar tab
-  public async componentDidMount() {
+  public componentDidMount() {
     this.applyFontSize();
-    const tab = await browser.tabs.getCurrent();
-    if (!tab) return;
-    let nextTab = 'tabWelcome';
-    try {
-      const hash = new URL(tab.url || '').hash.slice(1);
-      if (VALID_TABS.has(hash)) nextTab = hash;
-    } catch {
-      // Ignore malformed URL and fall back to welcome tab.
-    }
-    this.setState({
-      activeTab: nextTab,
-      settingsURL: tab.url || '',
-      tabId: tab.id ?? 0,
-    });
   }
 
   public componentDidUpdate(prevProps: OwnProps) {
@@ -73,24 +62,13 @@ class App extends Component<OwnProps> {
     }
   }
 
-  // Switch tabs and appends the hash of the tab name in the url
+  // Switch tabs and keep the tab name in the URL hash, so a reload stays on it.
+  // replaceState adds no history entry (nothing restores a tab on Back) and
+  // does not scroll to the sidebar element with that id.
   public switchTabs(newActiveTab: string) {
-    if (!VALID_TABS.has(newActiveTab)) return;
     this.setState({
       activeTab: newActiveTab,
     });
-    if (this.state.settingsURL && this.state.tabId) {
-      try {
-        const newUrl = new URL(this.state.settingsURL);
-        newUrl.hash = newActiveTab;
-        void browser.tabs.update(this.state.tabId, {
-          url: newUrl.href,
-        });
-        return;
-      } catch {
-        // Fall through to history update.
-      }
-    }
     window.history.replaceState(null, '', `#${newActiveTab}`);
   }
 

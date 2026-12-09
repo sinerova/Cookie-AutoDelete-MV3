@@ -110,7 +110,7 @@ describe('StoreBridge', () => {
       expect(received).toHaveLength(1);
 
       store.dispatch({
-        payload: { key: 'k', value: 'v' },
+        payload: { k: 'v' },
         type: 'ADD_CACHE',
       } as never);
       expect(received).toHaveLength(2);
@@ -124,7 +124,7 @@ describe('StoreBridge', () => {
       background.postMessage.mockClear();
       background.disconnect();
       store.dispatch({
-        payload: { key: 'k', value: 'v' },
+        payload: { k: 'v' },
         type: 'ADD_CACHE',
       } as never);
       expect(background.postMessage).not.toHaveBeenCalled();
@@ -139,13 +139,13 @@ describe('StoreBridge', () => {
       });
       expect(() =>
         store.dispatch({
-          payload: { key: 'k', value: 'v' },
+          payload: { k: 'v' },
           type: 'ADD_CACHE',
         } as never),
       ).not.toThrow();
       background.postMessage.mockClear();
       store.dispatch({
-        payload: { key: 'k', value: 'w' },
+        payload: { k: 'w' },
         type: 'ADD_CACHE',
       } as never);
       expect(background.postMessage).not.toHaveBeenCalled();
@@ -190,14 +190,14 @@ describe('StoreBridge', () => {
       const listener = jest.fn();
       const unsubscribe = uiStore.subscribe(listener);
       store.dispatch({
-        payload: { key: 'k', value: 'v' },
+        payload: { k: 'v' },
         type: 'ADD_CACHE',
       } as never);
       expect(listener).toHaveBeenCalledTimes(1);
       expect(uiStore.getState().cache.k).toBe('v');
       unsubscribe();
       store.dispatch({
-        payload: { key: 'k', value: 'w' },
+        payload: { k: 'w' },
         type: 'ADD_CACHE',
       } as never);
       expect(listener).toHaveBeenCalledTimes(1);

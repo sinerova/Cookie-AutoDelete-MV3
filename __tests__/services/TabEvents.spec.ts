@@ -47,9 +47,9 @@ const store: Store<State, ReduxAction> = createStore(initialState);
 StoreUser.init(store);
 
 class TestStore extends StoreUser {
-  public static addCache(payload: any) {
+  public static addCache({ key, value }: { key: string; value: unknown }) {
     StoreUser.store.dispatch({
-      payload,
+      payload: { [key]: value },
       type: ReduxConstants.ADD_CACHE,
     });
   }
@@ -125,7 +125,11 @@ describe('TabEvents', () => {
         .calledWith({ domain: '' })
         .mockResolvedValue([] as never);
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'domain.com', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'domain.com',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([testCookie] as never);
     });
 
@@ -176,7 +180,11 @@ describe('TabEvents', () => {
 
     it('should create a cookie if clean cache was enabled and no CAD cookie was found', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'cookie.net', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'cookie.net',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([] as never);
       TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
       await TabEvents.getAllCookieActions({
@@ -188,7 +196,11 @@ describe('TabEvents', () => {
 
     it('should create a cookie if clean indexedDB was enabled and no CAD cookie was found', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'cookie.net', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'cookie.net',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([] as never);
       TestStore.changeSetting(SettingID.CLEANUP_INDEXEDDB, true);
       await TabEvents.getAllCookieActions({
@@ -200,7 +212,11 @@ describe('TabEvents', () => {
 
     it('should create a cookie if clean localStorage was enabled and no CAD cookie was found', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'cookie.net', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'cookie.net',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([] as never);
       TestStore.changeSetting(SettingID.CLEANUP_LOCALSTORAGE, true);
       await TabEvents.getAllCookieActions({
@@ -212,7 +228,11 @@ describe('TabEvents', () => {
 
     it('should create a cookie if clean plugin data was enabled and no CAD cookie was found', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'cookie.net', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'cookie.net',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([] as never);
       TestStore.changeSetting(SettingID.CLEANUP_PLUGINDATA, true);
       await TabEvents.getAllCookieActions({
@@ -224,7 +244,11 @@ describe('TabEvents', () => {
 
     it('should create a cookie if clean service workers was enabled and no CAD cookie was found', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'cookie.net', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'cookie.net',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([] as never);
       TestStore.changeSetting(SettingID.CLEANUP_SERVICEWORKERS, true);
       await TabEvents.getAllCookieActions({
@@ -236,15 +260,20 @@ describe('TabEvents', () => {
 
     it('should filter out CAD browsingDataCleanup cookie from total cookie count', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'cookie.net', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'cookie.net',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([
+          testCookie,
           { ...testCookie, name: Lib.CADCOOKIENAME },
         ] as never);
       await TabEvents.getAllCookieActions({
         ...sampleTab,
         url: 'http://cookie.net',
       });
-      expect(spyBrowserActions.checkIfProtected.mock.calls[0][2]).toBe(0);
+      expect(spyBrowserActions.checkIfProtected.mock.calls[0][2]).toBe(1);
     });
 
     it('should not show cookie count in non-existent icon in Firefox Android', async () => {
@@ -333,9 +362,13 @@ describe('TabEvents', () => {
       when(spyTabEvents.getAllCookieActions)
         .calledWith(expect.anything())
         .mockResolvedValue(undefined as any);
+      global.browser.tabs.get.mockImplementation((id: number) =>
+        Promise.resolve({ ...sampleTab, id, status: 'complete' }),
+      );
     });
     afterAll(() => {
       spyTabEvents.getAllCookieActions.mockRestore();
+      global.browser.tabs.get.mockReset();
     });
 
     it('should do nothing if tab status is not "complete"', () => {
@@ -394,6 +427,32 @@ describe('TabEvents', () => {
       await jest.runAllTimersAsync();
       expect(spyTabEvents.getAllCookieActions).toHaveBeenCalledTimes(1);
       expect(TestTabEvents.isTabUpdatePending(0)).toBe(false);
+    });
+
+    it('should skip the update if the tab closed during the delay', async () => {
+      global.browser.tabs.get.mockRejectedValueOnce(new Error('No tab'));
+      TabEvents.onTabUpdate(0, sampleChangeInfo, {
+        ...sampleTab,
+        status: 'complete',
+      });
+      await jest.runAllTimersAsync();
+      expect(spyTabEvents.getAllCookieActions).not.toHaveBeenCalled();
+    });
+
+    it('should use the tab as it is after the delay', async () => {
+      global.browser.tabs.get.mockResolvedValueOnce({
+        ...sampleTab,
+        status: 'complete',
+        url: 'https://navigated.example',
+      });
+      TabEvents.onTabUpdate(0, sampleChangeInfo, {
+        ...sampleTab,
+        status: 'complete',
+      });
+      await jest.runAllTimersAsync();
+      expect(spyTabEvents.getAllCookieActions).toHaveBeenCalledWith(
+        expect.objectContaining({ url: 'https://navigated.example' }),
+      );
     });
 
     it('should not drop the update of another tab while one is pending', async () => {

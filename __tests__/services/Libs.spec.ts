@@ -34,8 +34,6 @@ import {
   isFirefoxAndroid,
   isFirefoxNotAndroid,
   isFirstPartyIsolate,
-  isSafari,
-  isSafariIOS,
   localFileToRegex,
   matchIPInExpression,
   parseCookieStoreId,
@@ -1128,7 +1126,7 @@ describe('Library Functions', () => {
     it.each([
       ['moz-extension://abc-123/', browserName.Firefox],
       ['chrome-extension://abcdef/', browserName.Chrome],
-      ['safari-web-extension://x/', browserName.Safari],
+      ['safari-web-extension://x/', browserName.Unknown],
       ['about:blank', browserName.Unknown],
     ])('should detect %s as %s from the extension URL', (url, expected) => {
       global.browser.runtime.getURL.mockReturnValue(url);
@@ -1161,26 +1159,6 @@ describe('Library Functions', () => {
     });
     it('should return true if browserDetect is Firefox', () => {
       expect(isFirefox({ browserDetect: browserName.Firefox })).toBe(true);
-    });
-  });
-
-  describe('isSafari() and isSafariIOS()', () => {
-    it('should only detect Safari from browserDetect', () => {
-      expect(isSafari({})).toBe(false);
-      expect(isSafari({ browserDetect: browserName.Chrome })).toBe(false);
-      expect(isSafari({ browserDetect: browserName.Safari })).toBe(true);
-    });
-    it('should only detect iOS when Safari reports the ios platform', () => {
-      expect(isSafariIOS({ browserDetect: browserName.Safari })).toBe(false);
-      expect(
-        isSafariIOS({ browserDetect: browserName.Safari, platformOs: 'mac' }),
-      ).toBe(false);
-      expect(
-        isSafariIOS({ browserDetect: browserName.Chrome, platformOs: 'ios' }),
-      ).toBe(false);
-      expect(
-        isSafariIOS({ browserDetect: browserName.Safari, platformOs: 'ios' }),
-      ).toBe(true);
     });
   });
 
@@ -1245,11 +1223,14 @@ describe('Library Functions', () => {
     });
     it('should return true if error was caught and message contained "firstPartyDomain"', async () => {
       await isFirstPartyIsolate(); // consume first mock
+      clearFirstPartyIsolateCache();
       return expect(isFirstPartyIsolate()).resolves.toEqual(true);
     });
     it('should return false if error was caught and message did not contain "firstPartyIsolate"', async () => {
       await isFirstPartyIsolate(); // consume first mock
+      clearFirstPartyIsolateCache();
       await isFirstPartyIsolate(); // consume second mock
+      clearFirstPartyIsolateCache();
       return expect(isFirstPartyIsolate()).resolves.toEqual(false);
     });
   });
@@ -1562,6 +1543,21 @@ describe('Library Functions', () => {
         cookieAPIAttributes,
       );
       expect(results).not.toHaveProperty('firstPartyDomain');
+    });
+
+    it('should drop an undefined partitionKey and keep a given one', () => {
+      const state = { cache: { browserDetect: browserName.Chrome } };
+      expect(
+        returnOptionalCookieAPIAttributes(state, { partitionKey: undefined }),
+      ).not.toHaveProperty('partitionKey');
+      expect(
+        returnOptionalCookieAPIAttributes(state, { partitionKey: {} }),
+      ).toEqual({ partitionKey: {} });
+      expect(
+        returnOptionalCookieAPIAttributes(state, {
+          partitionKey: { topLevelSite: 'https://example.com' },
+        }),
+      ).toEqual({ partitionKey: { topLevelSite: 'https://example.com' } });
     });
   });
 

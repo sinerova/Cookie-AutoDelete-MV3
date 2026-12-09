@@ -645,9 +645,9 @@ describe('CleanupService', () => {
             { id: 'firefox-container-1' },
           ] as never);
         await cleanCookiesOperation(firefoxState, cleanupProperties);
-        expect(global.browser.cookies.getAll).not.toHaveBeenCalledWith({
-          storeId: 'firefox-container-1',
-        });
+        expect(global.browser.cookies.getAll).not.toHaveBeenCalledWith(
+          expect.objectContaining({ storeId: 'firefox-container-1' }),
+        );
       });
 
       it('Regular clean, exclude open tabs with contextualIdentities enabled', async () => {
@@ -944,7 +944,11 @@ describe('CleanupService', () => {
 
     it('should clean all cookies for active tab domain and show notification.', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'google.com', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'google.com',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([googleCookie, googleCookie2] as never);
       when(global.browser.cookies.remove)
         .calledWith(expect.anything())
@@ -984,7 +988,11 @@ describe('CleanupService', () => {
 
     it('should just show notification if active tab domain has only one cookie that for some reason cannot be cleared.', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'google.com', storeId: 'firefox-default' })
+        .calledWith({
+          domain: 'google.com',
+          partitionKey: {},
+          storeId: 'firefox-default',
+        })
         .mockResolvedValue([googleCookie] as never);
       when(global.browser.cookies.remove)
         .calledWith(expect.any(Object))

@@ -2,11 +2,14 @@
  * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
+import { initialState } from '../../src/redux/State';
 import {
+  checkIfProtected,
   iconPath,
   setGlobalIcon,
   showNumberOfCookiesInTitle,
 } from '../../src/services/BrowserActionService';
+import { ListType, SettingID } from '../../src/typings/Enums';
 
 describe('BrowserActionService', () => {
   beforeEach(() => {
@@ -49,6 +52,42 @@ describe('BrowserActionService', () => {
     expect(global.browser.action.setTitle).toHaveBeenCalledWith({
       tabId: 7,
       title: 'Cookie AutoDelete 4.1.0 [NO LIST] (0)',
+    });
+  });
+
+  describe('checkIfProtected() badge color', () => {
+    // Automatic cleaning off, so only the badge color is set.
+    const state: State = {
+      ...initialState,
+      lists: {
+        default: [
+          { expression: 'white.com', listType: ListType.WHITE, storeId: '' },
+          { expression: 'grey.com', listType: ListType.GREY, storeId: '' },
+        ],
+      },
+      settings: {
+        ...initialState.settings,
+        [SettingID.ACTIVE_MODE]: { name: SettingID.ACTIVE_MODE, value: false },
+      },
+    };
+    const badgeColorFor = async (url: string, cookieLength?: number) => {
+      global.browser.action.getTitle.mockResolvedValue('');
+      await checkIfProtected(
+        state,
+        { id: 7, url, cookieStoreId: 'default' } as browser.tabs.Tab,
+        cookieLength,
+      );
+      return global.browser.action.setBadgeBackgroundColor.mock.calls[0][0]
+        .color;
+    };
+
+    it.each([
+      ['a white listed site', 'https://white.com', 3, 'blue'],
+      ['a grey listed site', 'https://grey.com', 3, '#e6a32e'],
+      ['an unlisted site with cookies', 'https://other.com', 3, 'red'],
+      ['an unlisted site without cookies', 'https://other.com', 0, 'blue'],
+    ])('should color %s %s', async (_, url, cookieLength, color) => {
+      expect(await badgeColorFor(url, cookieLength)).toBe(color);
     });
   });
 });

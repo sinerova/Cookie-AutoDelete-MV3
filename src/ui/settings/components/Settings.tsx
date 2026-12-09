@@ -24,8 +24,6 @@ import {
   isChrome,
   isFirefox,
   isFirefoxNotAndroid,
-  isSafari,
-  isSafariIOS,
   siteDataToBrowser,
 } from '../../../services/Libs';
 import { ReduxAction } from '../../../typings/ReduxConstants';
@@ -33,7 +31,7 @@ import CheckboxSetting from '../../common_components/CheckboxSetting';
 import IconButton from '../../common_components/IconButton';
 import SelectInput from '../../common_components/SelectInput';
 import { normalizeTheme } from '../../theme';
-import { downloadObjectAsJSON } from '../../UILibs';
+import { downloadObjectAsJSON, isJsonFile } from '../../UILibs';
 import SettingsTooltip from './SettingsTooltip';
 
 const styles = {
@@ -95,12 +93,8 @@ class Settings extends React.Component<SettingProps> {
       },
       debug,
     );
-    // Do check for import first! Accept empty/text MIME types when the filename ends in .json (common on Windows).
-    const isJsonFile =
-      importFile.type === 'application/json' ||
-      ((importFile.type === '' || importFile.type === 'text/plain') &&
-        importFile.name.toLowerCase().endsWith('.json'));
-    if (!isJsonFile) {
+    // Do check for import first!
+    if (!isJsonFile(importFile)) {
       this.setError(
         new Error(
           `${browser.i18n.getMessage('importFileTypeInvalid')}:  ${
@@ -650,9 +644,7 @@ class Settings extends React.Component<SettingProps> {
             />
             <SettingsTooltip hrefURL={'#size-of-setting'} />
           </div>
-          {(isFirefoxNotAndroid(cache) ||
-            isChrome(cache) ||
-            (isSafari(cache) && !isSafariIOS(cache))) && (
+          {(isFirefoxNotAndroid(cache) || isChrome(cache)) && (
             <div className="mb-2">
               <CheckboxSetting
                 text={browser.i18n.getMessage('enableContextMenus')}

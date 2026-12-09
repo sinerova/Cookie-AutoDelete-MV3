@@ -20,6 +20,7 @@ import {
   clearExpressionsUI,
   removeListUI,
 } from '../../../redux/Actions';
+import { sanitizeExpression } from '../../../redux/Migrate';
 import {
   cadLog,
   detectBrowser,
@@ -30,7 +31,7 @@ import {
 import { ReduxAction } from '../../../typings/ReduxConstants';
 import ExpressionTable from '../../common_components/ExpressionTable';
 import IconButton from '../../common_components/IconButton';
-import { downloadObjectAsJSON } from '../../UILibs';
+import { downloadObjectAsJSON, isJsonFile } from '../../UILibs';
 import SettingsTooltip from './SettingsTooltip';
 const styles = {
   buttonStyle: {
@@ -79,12 +80,8 @@ class Expressions extends React.Component<ExpressionProps> {
   public importExpressions(importFile: File | undefined) {
     if (!importFile) return;
     const { onNewExpression } = this.props;
-    // Do check for import first! Accept empty/text MIME types when the filename ends in .json (common on Windows).
-    const isJsonFile =
-      importFile.type === 'application/json' ||
-      ((importFile.type === '' || importFile.type === 'text/plain') &&
-        importFile.name.toLowerCase().endsWith('.json'));
-    if (!isJsonFile) {
+    // Do check for import first!
+    if (!isJsonFile(importFile)) {
       this.setError(
         new Error(
           `${browser.i18n.getMessage('importFileTypeInvalid')}:  ${
@@ -119,8 +116,6 @@ class Expressions extends React.Component<ExpressionProps> {
             return;
           }
           newExpressions[storeId].forEach((expression) => {
-            const cleaned: { [key: string]: unknown } = { ...expression };
-            delete cleaned.cleanLocalStorage;
             const exps = this.parseRawExpression(expression);
             exps.forEach((exp) => {
               const e = exp.trim();
@@ -133,7 +128,7 @@ class Expressions extends React.Component<ExpressionProps> {
                 // valid
                 validExps += 1;
                 onNewExpression({
-                  ...(cleaned as unknown as Expression),
+                  ...sanitizeExpression(expression),
                   expression: e,
                   storeId: expression.storeId || storeId,
                 });
