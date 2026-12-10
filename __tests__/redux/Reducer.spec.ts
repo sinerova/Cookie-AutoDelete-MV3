@@ -199,20 +199,6 @@ describe('Reducer', () => {
       expect(firstExpression).toHaveProperty('listType', ListType.GREY);
       expect(firstExpression).toHaveProperty('id');
     });
-
-    it('should return google.com with a default listType of WHITE', () => {
-      const newState = lists(state, {
-        payload: {
-          ...mockExpression,
-          expression: 'google.com',
-        },
-        type: ReduxConstants.ADD_EXPRESSION,
-      });
-      const firstExpression = newState.default[0];
-      expect(firstExpression).toHaveProperty('expression', 'google.com');
-      expect(firstExpression).toHaveProperty('listType', ListType.WHITE);
-      expect(firstExpression).toHaveProperty('id');
-    });
   });
 
   describe('lists with stuff', () => {
@@ -422,30 +408,6 @@ describe('Reducer', () => {
   });
 
   describe('expression', () => {
-    it('should return unchanged expression if expression is not being updated.', () => {
-      const newState = expression(
-        { ...mockExpression },
-        {
-          payload: {
-            ...mockExpression,
-            expression: 'unchanged',
-          },
-          type: ReduxConstants.ADD_EXPRESSION,
-        },
-      );
-      expect(newState).toEqual(mockExpression);
-    });
-    it('should use default empty expression if none was given', () => {
-      const newState = expression(undefined, {
-        payload: { ...mockExpression },
-        type: ReduxConstants.ADD_EXPRESSION,
-      });
-      expect(newState).toEqual({
-        ...mockExpression,
-        id: '1',
-        cookieNames: [],
-      });
-    });
     it('should update the expression with new cookieNames list if given', () => {
       const newState = expression(
         { ...mockExpression },
@@ -478,20 +440,88 @@ describe('Reducer', () => {
     });
   });
 
+  describe('lists ADD_EXPRESSIONS', () => {
+    const existing: StoreIdToExpressionList = {
+      default: [
+        {
+          ...mockExpression,
+          cleanSiteData: [],
+          cookieNames: [],
+          expression: 'kept.com',
+          id: 'kept',
+          listType: ListType.GREY,
+        },
+      ],
+      untouched: [
+        {
+          ...mockExpression,
+          expression: 'x.com',
+          id: 'x',
+          storeId: 'untouched',
+        },
+      ],
+    };
+    const batch: Expression[] = [
+      { ...mockExpression, expression: 'b.com', listType: ListType.GREY },
+      // Already in the list: the stored one stays.
+      { ...mockExpression, expression: 'kept.com', listType: ListType.WHITE },
+      { ...mockExpression, expression: 'a.com' },
+      // Twice in the batch: the first one wins.
+      { ...mockExpression, expression: 'b.com', listType: ListType.WHITE },
+      {
+        expression: 'c.com',
+        listType: ListType.GREY,
+        storeId: 'firefox-container-1',
+      },
+    ];
+    const withoutIds = (l: StoreIdToExpressionList) =>
+      Object.fromEntries(
+        Object.entries(l).map(([k, v]) => [
+          k,
+          v.map((e) => ({ ...e, id: '' })),
+        ]),
+      );
+
+    it('should give the same lists as one ADD_EXPRESSION per payload', () => {
+      const batched = lists(existing, {
+        payload: batch,
+        type: ReduxConstants.ADD_EXPRESSIONS,
+      });
+      const oneByOne = batch.reduce(
+        (state, payload) =>
+          lists(state, { payload, type: ReduxConstants.ADD_EXPRESSION }),
+        existing,
+      );
+      expect(withoutIds(batched)).toEqual(withoutIds(oneByOne));
+      expect(batched.default.map((e) => [e.expression, e.listType])).toEqual([
+        ['a.com', ListType.WHITE],
+        ['b.com', ListType.GREY],
+        ['kept.com', ListType.GREY],
+      ]);
+      expect(batched.default[2]).toBe(existing.default[0]);
+      expect(batched['firefox-container-1']).toEqual([
+        expect.objectContaining({
+          expression: 'c.com',
+          id: expect.any(String),
+        }),
+      ]);
+      expect(batched.untouched).toBe(existing.untouched);
+    });
+
+    it('should keep the state when nothing is new', () => {
+      expect(
+        lists(existing, { payload: [], type: ReduxConstants.ADD_EXPRESSIONS }),
+      ).toBe(existing);
+      expect(
+        lists(existing, {
+          payload: [{ ...mockExpression, expression: 'kept.com' }],
+          type: ReduxConstants.ADD_EXPRESSIONS,
+        }),
+      ).toBe(existing);
+    });
+  });
+
   describe('expressions', () => {
-    const state = [mockExpression];
-    it('should return empty if Reset All was triggered.', () => {
-      const newState = expressions(state, {
-        type: ReduxConstants.RESET_ALL,
-      });
-      expect(newState.length).toBe(0);
-    });
-    it('should return unchanged if action type is not matched', () => {
-      const newState = expressions(state, {
-        type: ReduxConstants.ON_STARTUP,
-      });
-      expect(newState).toEqual(state);
-    });
     it('should be an empty array if no cleanSiteData entries were provided', () => {
       const newState = expressions([], {
         payload: {

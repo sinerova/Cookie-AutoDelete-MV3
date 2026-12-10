@@ -30,20 +30,18 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-fund
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Format
-        run: npm run format:check
-      - name: Lint
-        run: npm run lint
-      - name: Test
-        run: npm test -- --verbose
-      - name: Build
-        run: npm run build
+      # Caches of tsc, ESLint, Prettier and Jest. Restored after `npm ci`, which deletes node_modules.
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache
+          key: tools-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: tools-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      - name: Typecheck, Format, Lint, Test, Build
+        run: node tools/run-parallel.mjs typecheck:src typecheck:tests format:check lint test zip
         env:
           GITSHA: ${{ github.sha }}
       - name: Lint the Firefox build
-        run: npx --yes web-ext lint --source-dir dist/firefox
+        run: npx --no-install web-ext lint --source-dir dist/firefox
       - uses: actions/upload-artifact@v7
         with:
           name: coverage

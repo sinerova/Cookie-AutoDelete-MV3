@@ -17,16 +17,19 @@ import { Provider } from 'react-redux';
 import type { Store } from 'redux';
 import { createUIStore } from '../../redux/StoreBridge';
 import ErrorBoundary from '../common_components/ErrorBoundary';
-import fontAwesomeImports from '../font-awesome-imports';
 import { followStoreTheme, initTheme } from '../theme';
 import App from './App';
 
-fontAwesomeImports();
 initTheme();
 
 async function initApp() {
-  // Resolves once the background has sent the state (and reconnects if it sleeps).
-  const store = (await createUIStore()) as unknown as Store;
+  // The store resolves once the background has sent the state (and reconnects if
+  // it sleeps). The active tab is looked up meanwhile.
+  const [uiStore, tabs] = await Promise.all([
+    createUIStore(),
+    browser.tabs.query({ active: true, currentWindow: true }).catch(() => []),
+  ]);
+  const store = uiStore as unknown as Store;
   followStoreTheme(store);
   const mountNode = document.createElement('div');
   document.body.appendChild(mountNode);
@@ -34,7 +37,7 @@ async function initApp() {
   createRoot(mountNode).render(
     <Provider store={store}>
       <ErrorBoundary>
-        <App />
+        <App initialTab={tabs[0]} />
       </ErrorBoundary>
     </Provider>,
   );

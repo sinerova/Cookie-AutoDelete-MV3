@@ -18,6 +18,7 @@ import type { AppStore } from '../services/StoreUser';
 import { ReduxConstants } from '../typings/ReduxConstants';
 import {
   addExpression,
+  addExpressions,
   clearActivities,
   clearExpressions,
   cookieCleanup,
@@ -36,6 +37,7 @@ import reducer from './Reducers';
 // A new action that the UI dispatches must be added here.
 export const actions: { [key in ReduxConstants]?: any } = {
   ADD_EXPRESSION: addExpression,
+  ADD_EXPRESSIONS: addExpressions,
   CLEAR_ACTIVITY_LOG: clearActivities,
   CLEAR_EXPRESSIONS: clearExpressions,
   COOKIE_CLEANUP: cookieCleanup,

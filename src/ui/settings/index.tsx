@@ -15,11 +15,9 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import type { Store } from 'redux';
 import { createUIStore } from '../../redux/StoreBridge';
-import fontAwesomeImports from '../font-awesome-imports';
 import { followStoreTheme, initTheme } from '../theme';
 import App from './App';
 
-fontAwesomeImports();
 initTheme();
 
 async function initApp() {

@@ -2,10 +2,20 @@
  * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
-import { validateSettings } from '../../src/redux/Actions';
+import {
+  addExpression,
+  addExpressions,
+  validateSettings,
+} from '../../src/redux/Actions';
 import { initialState } from '../../src/redux/State';
 import createStore from '../../src/redux/Store';
-import { browserName, SettingID } from '../../src/typings/Enums';
+import * as BrowserActionService from '../../src/services/BrowserActionService';
+import {
+  browserName,
+  ListType,
+  SettingID,
+  SiteDataType,
+} from '../../src/typings/Enums';
 
 const settingsAfterValidation = (
   changes: { [id: string]: Setting['value'] },
@@ -70,5 +80,102 @@ describe('validateSettings', () => {
     expect(settings[SettingID.CONTEXT_MENUS].value).toBe(false);
     expect(settings[SettingID.CONTEXTUAL_IDENTITIES].value).toBe(false);
     expect(settings[SettingID.NUM_COOKIES_ICON].value).toBe(false);
+  });
+});
+
+describe('addExpressions', () => {
+  // Firefox with containers: firefox-default is stored as default, and a
+  // container without its own defaults uses those of the default list.
+  const state: State = {
+    ...initialState,
+    cache: { browserDetect: browserName.Firefox },
+    lists: {
+      default: [
+        {
+          cleanAllCookies: true,
+          cleanSiteData: [SiteDataType.INDEXEDDB],
+          expression: '_Default:GREY',
+          id: 'grey-default',
+          listType: ListType.GREY,
+          storeId: 'default',
+        },
+      ],
+    },
+    settings: {
+      ...initialState.settings,
+      [SettingID.CONTEXTUAL_IDENTITIES]: {
+        name: SettingID.CONTEXTUAL_IDENTITIES,
+        value: true,
+      },
+    },
+  };
+  const white = ListType.WHITE;
+  const grey = ListType.GREY;
+  const payloads: Expression[] = [
+    {
+      cleanAllCookies: false,
+      cleanSiteData: [SiteDataType.CACHE],
+      expression: '_Default:WHITE',
+      listType: white,
+      storeId: 'firefox-default',
+    },
+    // Uses the _Default:WHITE added just before it.
+    { expression: 'a.com', listType: white, storeId: 'firefox-default' },
+    // Uses the stored _Default:GREY, not the one later in this batch.
+    { expression: 'b.com', listType: grey, storeId: 'default' },
+    {
+      cleanAllCookies: false,
+      expression: '_Default:GREY',
+      listType: grey,
+      storeId: 'default',
+    },
+    // A container falls back to the defaults of the default list.
+    { expression: 'c.com', listType: white, storeId: 'firefox-container-1' },
+    // Already added above.
+    { expression: 'a.com', listType: grey, storeId: 'default' },
+  ];
+  const withoutIds = (l: StoreIdToExpressionList) =>
+    Object.fromEntries(
+      Object.entries(l).map(([k, v]) => [k, v.map((e) => ({ ...e, id: '' }))]),
+    );
+
+  it('should store the same lists as one addExpression per payload', () => {
+    const batched = createStore(state);
+    batched.dispatch(addExpressions(payloads));
+    const oneByOne = createStore(state);
+    payloads.forEach((p) => oneByOne.dispatch(addExpression(p)));
+    const { lists } = batched.getState();
+    expect(withoutIds(lists)).toEqual(withoutIds(oneByOne.getState().lists));
+    const find = (storeId: string, expression: string) =>
+      lists[storeId].find((e) => e.expression === expression);
+    expect(find('default', 'a.com')).toMatchObject({
+      cleanAllCookies: false,
+      cleanSiteData: [SiteDataType.CACHE],
+      listType: white,
+    });
+    expect(find('default', 'b.com')).toMatchObject({
+      cleanAllCookies: true,
+      cleanSiteData: [SiteDataType.INDEXEDDB],
+    });
+    expect(find('default', '_Default:GREY')?.id).toBe('grey-default');
+    expect(find('firefox-container-1', 'c.com')).toMatchObject({
+      cleanAllCookies: false,
+      cleanSiteData: [SiteDataType.CACHE],
+    });
+    expect(lists['firefox-default']).toBeUndefined();
+  });
+
+  it('should update the icons once for the whole batch', () => {
+    const spy = jest
+      .spyOn(BrowserActionService, 'checkIfProtected')
+      .mockResolvedValue();
+    const store = createStore(state);
+    const listener = jest.fn();
+    store.subscribe(listener);
+    store.dispatch(addExpressions(payloads));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy).toHaveBeenCalledWith(store.getState());
+    spy.mockRestore();
   });
 });

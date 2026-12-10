@@ -178,85 +178,30 @@ describe('TabEvents', () => {
       expect(spyBrowserActions.checkIfProtected.mock.calls[0][2]).toBe(1);
     });
 
-    it('should create a cookie if clean cache was enabled and no CAD cookie was found', async () => {
-      when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: 'cookie.net',
-          partitionKey: {},
-          storeId: 'firefox-default',
-        })
-        .mockResolvedValue([] as never);
-      TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
-      await TabEvents.getAllCookieActions({
-        ...sampleTab,
-        url: 'http://cookie.net',
-      });
-      expect(global.browser.cookies.set).toHaveBeenCalledTimes(1);
-    });
-
-    it('should create a cookie if clean indexedDB was enabled and no CAD cookie was found', async () => {
-      when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: 'cookie.net',
-          partitionKey: {},
-          storeId: 'firefox-default',
-        })
-        .mockResolvedValue([] as never);
-      TestStore.changeSetting(SettingID.CLEANUP_INDEXEDDB, true);
-      await TabEvents.getAllCookieActions({
-        ...sampleTab,
-        url: 'http://cookie.net',
-      });
-      expect(global.browser.cookies.set).toHaveBeenCalledTimes(1);
-    });
-
-    it('should create a cookie if clean localStorage was enabled and no CAD cookie was found', async () => {
-      when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: 'cookie.net',
-          partitionKey: {},
-          storeId: 'firefox-default',
-        })
-        .mockResolvedValue([] as never);
-      TestStore.changeSetting(SettingID.CLEANUP_LOCALSTORAGE, true);
-      await TabEvents.getAllCookieActions({
-        ...sampleTab,
-        url: 'http://cookie.net',
-      });
-      expect(global.browser.cookies.set).toHaveBeenCalledTimes(1);
-    });
-
-    it('should create a cookie if clean plugin data was enabled and no CAD cookie was found', async () => {
-      when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: 'cookie.net',
-          partitionKey: {},
-          storeId: 'firefox-default',
-        })
-        .mockResolvedValue([] as never);
-      TestStore.changeSetting(SettingID.CLEANUP_PLUGINDATA, true);
-      await TabEvents.getAllCookieActions({
-        ...sampleTab,
-        url: 'http://cookie.net',
-      });
-      expect(global.browser.cookies.set).toHaveBeenCalledTimes(1);
-    });
-
-    it('should create a cookie if clean service workers was enabled and no CAD cookie was found', async () => {
-      when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: 'cookie.net',
-          partitionKey: {},
-          storeId: 'firefox-default',
-        })
-        .mockResolvedValue([] as never);
-      TestStore.changeSetting(SettingID.CLEANUP_SERVICEWORKERS, true);
-      await TabEvents.getAllCookieActions({
-        ...sampleTab,
-        url: 'http://cookie.net',
-      });
-      expect(global.browser.cookies.set).toHaveBeenCalledTimes(1);
-    });
+    it.each([
+      SettingID.CLEANUP_CACHE,
+      SettingID.CLEANUP_INDEXEDDB,
+      SettingID.CLEANUP_LOCALSTORAGE,
+      SettingID.CLEANUP_PLUGINDATA,
+      SettingID.CLEANUP_SERVICEWORKERS,
+    ])(
+      'should create a cookie if %s was enabled and no CAD cookie was found',
+      async (setting) => {
+        when(global.browser.cookies.getAll)
+          .calledWith({
+            domain: 'cookie.net',
+            partitionKey: {},
+            storeId: 'firefox-default',
+          })
+          .mockResolvedValue([] as never);
+        TestStore.changeSetting(setting, true);
+        await TabEvents.getAllCookieActions({
+          ...sampleTab,
+          url: 'http://cookie.net',
+        });
+        expect(global.browser.cookies.set).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('should filter out CAD browsingDataCleanup cookie from total cookie count', async () => {
       when(global.browser.cookies.getAll)

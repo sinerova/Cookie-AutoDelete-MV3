@@ -486,18 +486,21 @@ export const clearSiteDataForThisDomain = async (
   const domains = prepareCleanupDomains(hostname, state.cache.browserDetect);
   const supportedSiteDataTypes = getSupportedSiteDataTypes(state.cache);
   if (siteData === 'All') {
-    const siteDataAll: string[] = [];
-    for (const sd of supportedSiteDataTypes) {
-      await removeSiteData(
-        state,
-        sd,
-        state.cache.browserDetect,
-        domains,
-        debug,
-        false,
-      );
-      siteDataAll.push(browser.i18n.getMessage(`${siteDataToBrowser(sd)}Text`));
-    }
+    await Promise.all(
+      supportedSiteDataTypes.map((sd) =>
+        removeSiteData(
+          state,
+          sd,
+          state.cache.browserDetect,
+          domains,
+          debug,
+          false,
+        ),
+      ),
+    );
+    const siteDataAll = supportedSiteDataTypes.map((sd) =>
+      browser.i18n.getMessage(`${siteDataToBrowser(sd)}Text`),
+    );
     // To consolidate the notification shown, we do it out here.
     showNotification(
       {
@@ -645,17 +648,18 @@ export const cleanSiteData = async (
     .map((o) => o.cookie.domain)
     .filter((domain) => domain.trim() !== '');
 
-  const cleanList: string[] = [];
-  for (const domain of domains) {
-    cleanList.push(...prepareCleanupDomains(domain, bName));
+  // Many cookies share a domain: prepare each domain once.
+  const cleanList = new Set<string>();
+  for (const domain of new Set(domains)) {
+    for (const d of prepareCleanupDomains(domain, bName)) cleanList.add(d);
   }
 
-  if (cleanList.length > 0) {
+  if (cleanList.size > 0) {
     const r = await removeSiteData(
       state,
       siteData,
       bName,
-      [...new Set(cleanList)],
+      [...cleanList],
       debug,
       false,
     );
@@ -793,10 +797,27 @@ export const cleanCookiesOperation = async (
   };
   // Scrub private cookieStores
   const storesIdsToScrub = ['firefox-private', 'private', '1'];
-  const openTabDomains = await returnContainersOfOpenTabDomains(
-    cleanupProperties.ignoreOpenTabs,
-    getSetting(state, SettingID.CLEAN_DISCARDED) as boolean,
+  const bName = state.cache.browserDetect || detectBrowser();
+  const knownBrowser =
+    bName === browserName.Firefox || bName === browserName.Chrome;
+  const contextualIdentities = Boolean(
+    getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
   );
+  // These do not depend on each other, so ask the browser for all at once.
+  const [
+    openTabDomains,
+    incognitoAccess,
+    contextualIdentitiesObjects,
+    cookieStores,
+  ] = await Promise.all([
+    returnContainersOfOpenTabDomains(
+      cleanupProperties.ignoreOpenTabs,
+      getSetting(state, SettingID.CLEAN_DISCARDED) as boolean,
+    ),
+    knownBrowser && browser.extension.isAllowedIncognitoAccess(),
+    contextualIdentities ? browser.contextualIdentities.query({}) : [],
+    browser.cookies.getAllCookieStores(),
+  ]);
   const newCleanupProperties: CleanupPropertiesInternal = {
     ...cleanupProperties,
     openTabDomains,
@@ -805,16 +826,16 @@ export const cleanCookiesOperation = async (
   const cookieStoreIds = new Set<string>();
 
   // Manually add default containers.
-  switch (state.cache.browserDetect || detectBrowser()) {
+  switch (bName) {
     case browserName.Firefox:
       cookieStoreIds.add('firefox-default');
-      if (await browser.extension.isAllowedIncognitoAccess()) {
+      if (incognitoAccess) {
         cookieStoreIds.add('firefox-private');
       }
       break;
     case browserName.Chrome:
       cookieStoreIds.add('0');
-      if (await browser.extension.isAllowedIncognitoAccess()) {
+      if (incognitoAccess) {
         cookieStoreIds.add('1');
       }
       break;
@@ -822,22 +843,13 @@ export const cleanCookiesOperation = async (
       break;
   }
 
-  const contextualIdentities = Boolean(
-    getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
-  );
   // Store cookieStoreIds from the contextualIdentities API
-  if (contextualIdentities) {
-    const contextualIdentitiesObjects =
-      await browser.contextualIdentities.query({});
-
-    for (const cio of contextualIdentitiesObjects) {
-      cookieStoreIds.add(cio.cookieStoreId);
-    }
+  for (const cio of contextualIdentitiesObjects) {
+    cookieStoreIds.add(cio.cookieStoreId);
   }
 
   // Store cookieStoreIds from the cookies API
-  const cookieStores = (await browser.cookies.getAllCookieStores()) || [];
-  for (const store of cookieStores) {
+  for (const store of cookieStores || []) {
     if (contextualIdentities || !store.id.startsWith('firefox-container')) {
       cookieStoreIds.add(store.id);
     }
@@ -845,28 +857,36 @@ export const cleanCookiesOperation = async (
 
   const nonPrivateSafeToCleanObjects: CleanReasonObject[] = [];
 
-  // Clean for each cookieStore jar
-  for (const id of cookieStoreIds) {
-    let cookies: browser.cookies.Cookie[] = [];
-    try {
-      cookies = await browser.cookies.getAll(
-        returnOptionalCookieAPIAttributes(state, {
-          partitionKey: {},
-          storeId: id,
-        }),
-      );
-    } catch (e: unknown) {
-      if (e instanceof Error) {
-        cadLog(
-          {
-            msg: `CleanupService.cleanCookiesOperation:  browser.cookies.getAll for id: ${id} threw an error.`,
-            type: 'error',
-            x: e.message,
-          },
-          true,
+  // Read every cookie jar at once, then clean them one by one in a fixed order.
+  const storeIds = [...cookieStoreIds];
+  const cookiesOfStores = await Promise.all(
+    storeIds.map(async (id) => {
+      try {
+        return await browser.cookies.getAll(
+          returnOptionalCookieAPIAttributes(state, {
+            partitionKey: {},
+            storeId: id,
+          }),
         );
+      } catch (e: unknown) {
+        if (e instanceof Error) {
+          cadLog(
+            {
+              msg: `CleanupService.cleanCookiesOperation:  browser.cookies.getAll for id: ${id} threw an error.`,
+              type: 'error',
+              x: e.message,
+            },
+            true,
+          );
+        }
+        return [];
       }
-    }
+    }),
+  );
+
+  // Clean for each cookieStore jar
+  for (const [index, id] of storeIds.entries()) {
+    const cookies = cookiesOfStores[index];
 
     // No cookies from specified container.  Skip rest of cleanup.
     if (!cookies || cookies.length === 0) continue;

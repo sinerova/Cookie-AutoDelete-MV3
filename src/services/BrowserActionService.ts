@@ -49,11 +49,15 @@ export const showNumberOfCookiesInTitle = async (
   }`;
 
   try {
-    const curData = /\[(.*)] \((\d*)\)/.exec(
-      await browser.action.getTitle({
-        tabId: tab.id,
-      }),
-    );
+    // Only read the current title when it has to fill in something missing.
+    const curData =
+      otherInfo.cookieLength != null && otherInfo.listType
+        ? null
+        : /\[(.*)] \((\d*)\)/.exec(
+            await browser.action.getTitle({
+              tabId: tab.id,
+            }),
+          );
     const newData = {
       cookies: otherInfo.cookieLength ?? curData?.[2] ?? 0,
       list: otherInfo.listType || curData?.[1] || 'NO LIST',

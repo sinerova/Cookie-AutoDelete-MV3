@@ -97,17 +97,35 @@ const manifestFor = (browserName) => {
         strict_min_version: '140.0',
         data_collection_permissions: { required: ['none'] },
       },
-      gecko_android: { strict_min_version: '140.0' },
+      gecko_android: { strict_min_version: '142.0' },
     };
   }
   return JSON.stringify(m, null, 2) + '\n';
 };
 
 // -------------------------------------------------------------- static files
-const EXCLUDED_TOP_LEVEL = new Set(['manifest.json', 'bundles']);
+// _locales is written by prepareStatic() with the translator-only fields removed.
+const EXCLUDED_TOP_LEVEL = new Set(['manifest.json', 'bundles', '_locales']);
+
+// Browsers read only each message and its placeholders' content. Descriptions and
+// examples are for translators, so they stay in extension/_locales (synced with Crowdin).
+const browserMessages = (file) => {
+  const messages = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const msg of Object.values(messages)) {
+    delete msg.description;
+    for (const [name, { content }] of Object.entries(msg.placeholders ?? {})) {
+      msg.placeholders[name] = { content };
+    }
+  }
+  return JSON.stringify(messages);
+};
 
 const prepareStatic = () => {
   fs.rmSync(DIST, { recursive: true, force: true });
+  const messages = fs.readdirSync(path.join(EXT, '_locales')).map((locale) => {
+    const file = path.join('_locales', locale, 'messages.json');
+    return [file, browserMessages(path.join(EXT, file))];
+  });
   for (const [name, dir] of Object.entries(OUT)) {
     fs.mkdirSync(dir, { recursive: true });
     for (const entry of fs.readdirSync(EXT)) {
@@ -115,6 +133,10 @@ const prepareStatic = () => {
       fs.cpSync(path.join(EXT, entry), path.join(dir, entry), {
         recursive: true,
       });
+    }
+    for (const [file, json] of messages) {
+      fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
+      fs.writeFileSync(path.join(dir, file), json);
     }
     fs.writeFileSync(path.join(dir, 'manifest.json'), manifestFor(name));
   }
@@ -175,7 +197,7 @@ const uiOptions = {
 
 // The background must stay free of UI code: it is a service worker without a DOM.
 const FORBIDDEN_IN_BACKGROUND =
-  /(^|\/)(node_modules\/(react|react-dom|react-redux|@fortawesome|bootstrap)\/|src\/ui\/)/;
+  /(^|\/)(node_modules\/(react|react-dom|react-redux|bootstrap)\/|src\/ui\/)/;
 const assertBackgroundIsLean = (metafile) => {
   const offenders = Object.keys(metafile.inputs).filter((i) =>
     FORBIDDEN_IN_BACKGROUND.test(i.replaceAll('\\', '/')),
@@ -193,7 +215,7 @@ const purgeCss = async () => {
   const before = fs.statSync(cssFile).size;
   const [result] = await new PurgeCSS().purge({
     // Globs need forward slashes, also on Windows.
-    content: [`${SRC}/**/*.{ts,tsx}`, `${EXT}/**/*.html`].map((g) =>
+    content: [`${SRC}/ui/**/*.{ts,tsx}`, `${EXT}/**/*.html`].map((g) =>
       g.replaceAll('\\', '/'),
     ),
     css: [{ raw: fs.readFileSync(cssFile, 'utf8') }],
@@ -248,8 +270,10 @@ const zipDir = (dir, file) =>
 const makeZips = async () => {
   fs.mkdirSync(BUILDS, { recursive: true });
   const base = path.join(BUILDS, `Cookie-AutoDelete_${buildLabel}`);
-  await zipDir(OUT.chrome, `${base}_Chrome.zip`);
-  await zipDir(OUT.firefox, `${base}_Firefox.zip`);
+  await Promise.all([
+    zipDir(OUT.chrome, `${base}_Chrome.zip`),
+    zipDir(OUT.firefox, `${base}_Firefox.zip`),
+  ]);
   fs.copyFileSync(`${base}_Firefox.zip`, `${base}_Firefox.xpi`);
   log(
     `wrote ${path.relative(ROOT, base)}_{Chrome.zip,Firefox.zip,Firefox.xpi}`,
@@ -271,9 +295,11 @@ const main = async () => {
     return;
   }
 
-  const bg = await build(backgroundOptions);
+  const [bg, ui] = await Promise.all([
+    build(backgroundOptions),
+    build(uiOptions),
+  ]);
   assertBackgroundIsLean(bg.metafile);
-  const ui = await build(uiOptions);
   await purgeCss();
   await mirrorBundles();
   await report('background', bg.metafile);

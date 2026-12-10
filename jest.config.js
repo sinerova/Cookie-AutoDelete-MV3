@@ -1,5 +1,6 @@
 /** @type {import('jest').Config} */
 module.exports = {
+  cacheDirectory: '<rootDir>/node_modules/.cache/jest',
   clearMocks: true,
   collectCoverage: true,
   collectCoverageFrom: ['src/**/*.{ts,tsx}'],
@@ -7,6 +8,8 @@ module.exports = {
   errorOnDeprecated: true,
   moduleFileExtensions: ['ts', 'tsx', 'js', 'json'],
   setupFilesAfterEnv: ['<rootDir>/__tests__/setup.js'],
+  // Only these hold modules and tests. Keeps Jest out of dist/ while a build rewrites it.
+  roots: ['<rootDir>/src', '<rootDir>/__tests__'],
   testEnvironment: 'node',
   testMatch: ['**/__tests__/*/**.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
   transform: {

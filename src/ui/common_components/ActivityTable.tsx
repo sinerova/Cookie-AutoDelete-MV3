@@ -78,6 +78,51 @@ const createDetailedSummary = (cleanReasonObjects: CleanReasonObject[]) => {
   });
 };
 
+/** The open entry's details. Only built for the entry that is open. */
+const createDetails = (
+  log: ActivityLog,
+  cache: CacheMap,
+  contextualIdentities: boolean,
+) => {
+  const browsingDataEntries = Object.entries(log.browsingDataCleanup || {});
+  const storeIdEntries = Object.entries(log.storeIds);
+  return (
+    <div className="card-body">
+      {browsingDataEntries.map(([siteData, domains]) => {
+        if (!domains || domains.length === 0) return '';
+        return (
+          <div
+            key={`${siteData}-${log.dateTime}`}
+            style={{
+              marginLeft: '10px',
+            }}
+            className={`alert alert-info`}
+            role="alert"
+          >
+            {browser.i18n.getMessage('activityLogSiteDataDomainsText', [
+              browser.i18n.getMessage(
+                `${siteDataToBrowser(siteData as SiteDataType)}Text`,
+              ),
+              domains.join(', '),
+            ])}
+          </div>
+        );
+      })}
+      {storeIdEntries.map(([storeId, cleanReasonObjects]) => {
+        const name = cache[storeId] !== undefined ? `${cache[storeId]} ` : '';
+        return (
+          <div key={`${storeId}-${log.dateTime}`}>
+            {(storeIdEntries.length > 1 || contextualIdentities) && (
+              <h6>{`${name}(${storeId})`}</h6>
+            )}
+            {createDetailedSummary(cleanReasonObjects)}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 export const returnReasonMessages = (cleanReasonObject: CleanReasonObject) => {
   const { reason } = cleanReasonObject;
   const { hostname, mainDomain } = cleanReasonObject.cookie;
@@ -299,10 +344,6 @@ const ActivityTable: React.FunctionComponent<ActivityTableProps> = (props) => {
           summary.total,
           summary.domains !== '' ? summary.domains : '(Private)',
         ]);
-        const browsingDataEntries = Object.entries(
-          log.browsingDataCleanup || {},
-        );
-        const storeIdEntries = Object.entries(log.storeIds);
         return (
           <div key={logKey} className="card">
             <div
@@ -356,48 +397,7 @@ const ActivityTable: React.FunctionComponent<ActivityTableProps> = (props) => {
               className={`collapse${isOpen ? ' show' : ''}`}
               aria-labelledby={`heading${index}`}
             >
-              <div className="card-body">
-                {browsingDataEntries.map(([siteData, domains]) => {
-                  if (!domains || domains.length === 0) return '';
-                  return (
-                    <div
-                      key={`${siteData}-${log.dateTime}`}
-                      style={{
-                        marginLeft: '10px',
-                      }}
-                      className={`alert alert-info`}
-                      role="alert"
-                    >
-                      {browser.i18n.getMessage(
-                        'activityLogSiteDataDomainsText',
-                        [
-                          browser.i18n.getMessage(
-                            `${siteDataToBrowser(
-                              siteData as SiteDataType,
-                            )}Text`,
-                          ),
-                          domains.join(', '),
-                        ],
-                      )}
-                    </div>
-                  );
-                })}
-                {storeIdEntries.map(([storeId, cleanReasonObjects]) => {
-                  return (
-                    <div key={`${storeId}-${log.dateTime}`}>
-                      {(storeIdEntries.length > 1 || contextualIdentities) && (
-                        <h6>
-                          {cache[storeId] !== undefined
-                            ? `${cache[storeId]} `
-                            : ''}
-                          ({storeId})
-                        </h6>
-                      )}
-                      {createDetailedSummary(cleanReasonObjects)}
-                    </div>
-                  );
-                })}
-              </div>
+              {isOpen && createDetails(log, cache, contextualIdentities)}
             </div>
           </div>
         );

@@ -62,13 +62,7 @@ export default defineConfig(
         {
           patterns: [
             {
-              group: [
-                'react',
-                'react-*',
-                '**/ui/**',
-                '@fortawesome/*',
-                'bootstrap*',
-              ],
+              group: ['react', 'react-*', '**/ui/**', 'bootstrap*'],
               message: 'The background bundle must not import UI code.',
             },
           ],

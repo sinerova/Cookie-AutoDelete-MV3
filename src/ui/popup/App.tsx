@@ -54,17 +54,23 @@ interface StateProps {
   sizePopup: number;
 }
 
+interface OwnProps {
+  /** The active tab, looked up before the popup renders. */
+  initialTab: browser.tabs.Tab | undefined;
+}
+
 class InitialState {
   public cleanOpen = false;
   public cookieCount = 0;
-  public tab: browser.tabs.Tab | undefined = undefined;
-  public storeId = 'default';
 }
 
-type PopupAppComponentProps = DispatchProps & StateProps;
+type PopupAppComponentProps = DispatchProps & StateProps & OwnProps;
 
 class App extends Component<PopupAppComponentProps, InitialState> {
   public state = new InitialState();
+  // The popup lives for one tab, so these never change.
+  private readonly tab = this.props.initialTab;
+  private readonly storeId = this.tabStoreId();
   public port: browser.runtime.Port | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private unmounted = false;
@@ -78,38 +84,22 @@ class App extends Component<PopupAppComponentProps, InitialState> {
     }
   }
 
-  public async componentDidMount() {
-    this.applyPopupSize();
-    const tabs = await browser.tabs.query({
-      active: true,
-      currentWindow: true,
-    });
-    if (!tabs || tabs.length === 0 || this.unmounted) return;
-    const currentTab = tabs[0];
-    const rawStoreId =
-      currentTab.cookieStoreId || (currentTab.incognito ? '1' : undefined);
-    this.setState({
-      storeId:
-        rawStoreId === '1' && isChrome(this.props.cache)
-          ? 'private'
-          : parseCookieStoreId(this.props.contextualIdentities, rawStoreId),
-      tab: currentTab,
-    });
+  private tabStoreId() {
+    const { cache, contextualIdentities, initialTab: tab } = this.props;
+    const rawStoreId = tab?.cookieStoreId || (tab?.incognito ? '1' : undefined);
+    return rawStoreId === '1' && isChrome(cache)
+      ? 'private'
+      : parseCookieStoreId(contextualIdentities, rawStoreId);
   }
 
-  public componentDidUpdate(
-    prevProps: PopupAppComponentProps,
-    prevState: InitialState,
-  ) {
+  public componentDidMount() {
+    this.applyPopupSize();
+    this.connectPort();
+  }
+
+  public componentDidUpdate(prevProps: PopupAppComponentProps) {
     if (prevProps.sizePopup !== this.props.sizePopup) {
       this.applyPopupSize();
-    }
-    if (
-      prevState.tab !== this.state.tab ||
-      prevState.storeId !== this.state.storeId
-    ) {
-      this.disconnectPort();
-      this.connectPort();
     }
   }
 
@@ -124,7 +114,7 @@ class App extends Component<PopupAppComponentProps, InitialState> {
    * we reconnect, which wakes it up again.
    */
   public connectPort() {
-    const { tab, storeId } = this.state;
+    const { tab, storeId } = this;
     const hostname = getHostname(tab?.url);
     if (this.port || this.unmounted || !tab || !hostname) return;
     const port = browser.runtime.connect({
@@ -154,7 +144,7 @@ class App extends Component<PopupAppComponentProps, InitialState> {
 
   public async setPopupCookieCount() {
     const { cache, settings } = this.props;
-    const { tab } = this.state;
+    const { tab } = this;
     if (!tab || !tab.url) return;
     const cookies = await getAllCookiesForDomain({ cache, settings }, tab);
 
@@ -168,7 +158,7 @@ class App extends Component<PopupAppComponentProps, InitialState> {
   }
 
   public render() {
-    const { tab, storeId } = this.state;
+    const { tab, storeId } = this;
     if (!tab) {
       return 'Loading';
     }

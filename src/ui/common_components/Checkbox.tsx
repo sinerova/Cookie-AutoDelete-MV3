@@ -10,8 +10,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import * as React from 'react';
+import Icon from './Icon';
 
 interface CheckboxProps {
   checked: boolean;
@@ -42,11 +42,10 @@ const Checkbox: React.FunctionComponent<CheckboxProps> = ({
       }
     }}
   >
-    <FontAwesomeIcon
+    <Icon
+      icon={checked ? 'square-check' : 'square'}
+      size="lg"
       style={{ marginRight: '5px' }}
-      size={'lg'}
-      icon={['far', checked ? 'square-check' : 'square']}
-      aria-hidden="true"
     />
     <label id={`${id}-label`}>{text}</label>
   </span>
