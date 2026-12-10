@@ -4,5 +4,5 @@
     "types": ["firefox-webext-browser", "jest", "node"],
     "tsBuildInfoFile": "../node_modules/.cache/tsc/tests.tsbuildinfo"
   },
-  "include": ["../src", "./**/*.ts"]
+  "include": ["../src", "./**/*.ts", "./**/*.tsx"]
 }

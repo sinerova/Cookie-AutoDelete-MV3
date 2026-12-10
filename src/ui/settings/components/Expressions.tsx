@@ -415,14 +415,18 @@ class Expressions extends React.Component<ExpressionProps> {
           />
         </div>
         <div className="row">
-          <a
-            target="_blank"
-            rel="help noreferrer noopener"
-            href="https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/wiki/Documentation#enter-expression"
-          >
-            {browser.i18n.getMessage('questionExpression')}
+          {/* One row item, so the icon stays on the line. SettingsTooltip is
+              itself a link and must not be nested in another one. */}
+          <div>
+            <a
+              target="_blank"
+              rel="help noreferrer noopener"
+              href="https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/wiki/Documentation#enter-expression"
+            >
+              {browser.i18n.getMessage('questionExpression')}
+            </a>
             <SettingsTooltip hrefURL="#enter-expression" />
-          </a>
+          </div>
         </div>
         <div
           className="row"

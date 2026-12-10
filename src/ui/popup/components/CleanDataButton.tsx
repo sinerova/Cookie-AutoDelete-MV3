@@ -71,7 +71,6 @@ const CleanDataButton: React.FunctionComponent<OwnProps & StateProps> = (
     tab,
     title,
     text,
-    ...nativeProps
   } = props;
   return (
     <button
@@ -102,7 +101,6 @@ const CleanDataButton: React.FunctionComponent<OwnProps & StateProps> = (
         ''
       }
       type="button"
-      {...nativeProps}
     >
       {text || browser.i18n.getMessage(`manualCleanSiteData${siteData}`)}
     </button>
