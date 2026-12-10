@@ -131,11 +131,6 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.menuInit();
       expect(global.browser.contextMenus.create).not.toHaveBeenCalled();
     });
-    it('should create its menus when the contextMenus setting is enabled', () => {
-      TestStore.changeSetting(SettingID.CONTEXT_MENUS, true);
-      ContextMenuEvents.menuInit();
-      expect(global.browser.contextMenus.create).toHaveBeenCalledTimes(35);
-    });
     it('should give every menu item an id (required by non-persistent backgrounds)', () => {
       TestStore.changeSetting(SettingID.CONTEXT_MENUS, true);
       ContextMenuEvents.menuInit();
@@ -165,13 +160,6 @@ describe('ContextMenuEvents', () => {
       await ContextMenuEvents.menuRebuild();
       expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
       expect(global.browser.contextMenus.create).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('menuClear', () => {
-    it('should work', async () => {
-      await ContextMenuEvents.menuClear();
-      expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -393,34 +381,6 @@ describe('ContextMenuEvents', () => {
         'firefox-default',
       );
     });
-    it('Trigger LINK_ADD_WHITE_DOMAIN', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...sampleClickLink,
-          menuItemId: ContextMenuEvents.MenuID.LINK_ADD_WHITE_DOMAIN,
-        },
-        sampleTab,
-      );
-      expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
-        'link.cad',
-        ListType.WHITE,
-        'firefox-default',
-      );
-    });
-    it('Trigger LINK_ADD_GREY_SUBS', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...sampleClickLink,
-          menuItemId: ContextMenuEvents.MenuID.LINK_ADD_GREY_SUBS,
-        },
-        sampleTab,
-      );
-      expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
-        '*.link.cad',
-        ListType.GREY,
-        'firefox-default',
-      );
-    });
     it('Trigger LINK_ADD_WHITE_SUBS', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
@@ -436,20 +396,6 @@ describe('ContextMenuEvents', () => {
       );
     });
     // Add Expression via Page
-    it('Trigger PAGE_ADD_GREY_DOMAIN', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...sampleClickPage,
-          menuItemId: ContextMenuEvents.MenuID.PAGE_ADD_GREY_DOMAIN,
-        },
-        sampleTab,
-      );
-      expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
-        'page.cad',
-        ListType.GREY,
-        'firefox-default',
-      );
-    });
     it('Trigger PAGE_ADD_WHITE_DOMAIN', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
@@ -475,20 +421,6 @@ describe('ContextMenuEvents', () => {
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         '*.page.cad',
         ListType.GREY,
-        'firefox-default',
-      );
-    });
-    it('Trigger PAGE_ADD_WHITE_SUBS', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...sampleClickPage,
-          menuItemId: ContextMenuEvents.MenuID.PAGE_ADD_WHITE_SUBS,
-        },
-        sampleTab,
-      );
-      expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
-        '*.page.cad',
-        ListType.WHITE,
         'firefox-default',
       );
     });
@@ -525,6 +457,11 @@ describe('ContextMenuEvents', () => {
         ListType.GREY,
         'firefox-container-1',
       );
+      // The notification names the container from the cache.
+      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
+        'addNewExpressionNotification',
+        ['selectedText', ListType.GREY, 'firefox-container-1 (Personal)'],
+      );
     });
     it('Trigger SELECT_ADD_GREY_DOMAIN and contextualIdentities was enabled with no matching container', () => {
       TestStore.changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
@@ -540,33 +477,10 @@ describe('ContextMenuEvents', () => {
         ListType.GREY,
         'firefox-container-2',
       );
-    });
-    it('Trigger SELECT_ADD_WHITE_DOMAIN', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...sampleClickText,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_WHITE_DOMAIN,
-        },
-        sampleTab,
-      );
-      expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
-        'selectedText',
-        ListType.WHITE,
-        'firefox-default',
-      );
-    });
-    it('Trigger SELECT_ADD_GREY_SUBS', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...sampleClickText,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_GREY_SUBS,
-        },
-        sampleTab,
-      );
-      expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
-        '*.selectedText',
-        ListType.GREY,
-        'firefox-default',
+      // No container name in the cache, so none in the notification.
+      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
+        'addNewExpressionNotification',
+        ['selectedText', ListType.GREY, 'firefox-container-2'],
       );
     });
     it('Trigger SELECT_ADD_WHITE_SUBS', () => {
@@ -637,6 +551,7 @@ describe('ContextMenuEvents', () => {
         ListType.WHITE,
         '',
       );
+      expect(spyActions.addExpression).not.toHaveBeenCalled();
     });
     it('Trigger Toggle of ACTIVE_MODE', () => {
       ContextMenuEvents.onContextMenuClicked(

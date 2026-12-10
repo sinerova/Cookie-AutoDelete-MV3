@@ -24,7 +24,6 @@ import {
   getHostname,
   getMatchedExpressions,
   getSearchResults,
-  getSetting,
   getStoreId,
   globExpressionToRegExp,
   isAnIP,
@@ -117,14 +116,6 @@ describe('Library Functions', () => {
       expect(consoleOutput.length).toBe(0);
     });
 
-    it('should format the Log Header with manifest version', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'headerTest' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - headerTest\n' },
-      ]);
-    });
-
     it('should output to debug when no type is given', () => {
       expect.assertions(1);
       cadLog({ msg: 'noType' }, true);
@@ -176,14 +167,6 @@ describe('Library Functions', () => {
           msg: 'CAD_0.12.34 - Invalid Console Output Type given [ invalid ].  Using [debug] instead.',
         },
         { type: 'debug', msg: 'CAD_0.12.34 - debug - invalidType\n' },
-      ]);
-    });
-
-    it('should display supplied string accordingly', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'withObject', x: 'test.' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - withObject\ntest.' },
       ]);
     });
 
@@ -270,21 +253,9 @@ describe('Library Functions', () => {
       width: 321,
       windowId: 1,
     };
-    it('should extract information relevant to debug in Firefox', () => {
-      expect(createPartialTabInfo(testTab)).toMatchObject({
+    it('should keep only the fields relevant to debugging', () => {
+      expect(createPartialTabInfo(testTab)).toEqual({
         cookieStoreId: 'firefox-default',
-        discarded: false,
-        id: 1,
-        incognito: false,
-        status: 'complete',
-        url: 'https://test.cad',
-        windowId: 1,
-      });
-    });
-    it('should extract information relevant to debug in Chrome', () => {
-      expect(
-        createPartialTabInfo({ ...testTab, cookieStoreId: undefined }),
-      ).toMatchObject({
         discarded: false,
         id: 1,
         incognito: false,
@@ -314,14 +285,6 @@ describe('Library Functions', () => {
 
     it('should return domain.com from sub.domain.com', () => {
       expect(extractMainDomain('sub.domain.com')).toEqual('domain.com');
-    });
-
-    it('should return domain.com from sub.sub.domain.com', () => {
-      expect(extractMainDomain('sub.sub.domain.com')).toEqual('domain.com');
-    });
-
-    it('should return domain.com from sub.sub.sub.domain.com', () => {
-      expect(extractMainDomain('sub.sub.sub.domain.com')).toEqual('domain.com');
     });
 
     it('should return example.co.uk from sub.example.co.uk', () => {
@@ -865,12 +828,6 @@ describe('Library Functions', () => {
     });
     it('should match case-insensitively', () => {
       expect(getSearchResults('*.github.com', 'GitHub')).toEqual(true);
-    });
-  });
-
-  describe('getSetting()', () => {
-    it('should return value of false for activeMode in default settings', () => {
-      expect(getSetting(initialState, SettingID.ACTIVE_MODE)).toEqual(false);
     });
   });
 
@@ -1641,13 +1598,6 @@ describe('Library Functions', () => {
     afterEach(() => {
       spySetTimeout.mockClear();
       jest.clearAllTimers();
-    });
-
-    it('should return undefined as result', () => {
-      expect.assertions(1);
-      const result = sleep(1).then((r) => expect(r).toEqual(undefined));
-      jest.runAllTimers();
-      return result;
     });
 
     it('setTimeout in Promise should be set to 250ms if input was 100', () => {

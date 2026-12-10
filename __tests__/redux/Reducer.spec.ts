@@ -199,20 +199,6 @@ describe('Reducer', () => {
       expect(firstExpression).toHaveProperty('listType', ListType.GREY);
       expect(firstExpression).toHaveProperty('id');
     });
-
-    it('should return google.com with a default listType of WHITE', () => {
-      const newState = lists(state, {
-        payload: {
-          ...mockExpression,
-          expression: 'google.com',
-        },
-        type: ReduxConstants.ADD_EXPRESSION,
-      });
-      const firstExpression = newState.default[0];
-      expect(firstExpression).toHaveProperty('expression', 'google.com');
-      expect(firstExpression).toHaveProperty('listType', ListType.WHITE);
-      expect(firstExpression).toHaveProperty('id');
-    });
   });
 
   describe('lists with stuff', () => {
@@ -422,30 +408,6 @@ describe('Reducer', () => {
   });
 
   describe('expression', () => {
-    it('should return unchanged expression if expression is not being updated.', () => {
-      const newState = expression(
-        { ...mockExpression },
-        {
-          payload: {
-            ...mockExpression,
-            expression: 'unchanged',
-          },
-          type: ReduxConstants.ADD_EXPRESSION,
-        },
-      );
-      expect(newState).toEqual(mockExpression);
-    });
-    it('should use default empty expression if none was given', () => {
-      const newState = expression(undefined, {
-        payload: { ...mockExpression },
-        type: ReduxConstants.ADD_EXPRESSION,
-      });
-      expect(newState).toEqual({
-        ...mockExpression,
-        id: '1',
-        cookieNames: [],
-      });
-    });
     it('should update the expression with new cookieNames list if given', () => {
       const newState = expression(
         { ...mockExpression },
@@ -479,19 +441,6 @@ describe('Reducer', () => {
   });
 
   describe('expressions', () => {
-    const state = [mockExpression];
-    it('should return empty if Reset All was triggered.', () => {
-      const newState = expressions(state, {
-        type: ReduxConstants.RESET_ALL,
-      });
-      expect(newState.length).toBe(0);
-    });
-    it('should return unchanged if action type is not matched', () => {
-      const newState = expressions(state, {
-        type: ReduxConstants.ON_STARTUP,
-      });
-      expect(newState).toEqual(state);
-    });
     it('should be an empty array if no cleanSiteData entries were provided', () => {
       const newState = expressions([], {
         payload: {

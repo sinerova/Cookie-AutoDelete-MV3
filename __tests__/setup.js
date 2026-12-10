@@ -59,15 +59,7 @@ const apis = {
     events: ['onAlarm'],
   },
   browsingData: {
-    fn: [
-      'remove',
-      'removeCache',
-      'removeCookies',
-      'removeDownloads',
-      'removeFormData',
-      'removeLocalStorage',
-      'removePluginData',
-    ],
+    fn: ['remove'],
   },
   contextualIdentities: {
     fn: ['create', 'get', 'query', 'remove', 'update'],
@@ -115,7 +107,7 @@ const apis = {
       'sendMessage',
       'update',
     ],
-    events: ['onDetached', 'onRemoved', 'onSelectionChanged', 'onUpdated'],
+    events: ['onDetached', 'onRemoved', 'onUpdated'],
   },
   scripting: {
     fn: ['executeScript'],
@@ -125,12 +117,6 @@ const apis = {
 const browser = {
   extension: {
     isAllowedIncognitoAccess: jest.fn(),
-    lastError: undefined,
-  },
-  privacy: {
-    websites: {
-      firstPartyIsolate: jest.fn(),
-    },
   },
   storage: {
     local: createStorageArea(),
