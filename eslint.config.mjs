@@ -87,7 +87,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['__tests__/**/*.{js,ts}', 'jest.config.js'],
+    files: ['__tests__/**/*.{js,ts,tsx}', 'jest.config.js'],
     languageOptions: {
       globals: { ...globals.node, ...globals.jest },
     },

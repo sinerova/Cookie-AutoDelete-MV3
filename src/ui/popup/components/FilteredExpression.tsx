@@ -43,7 +43,7 @@ const FilteredExpression: React.FunctionComponent<OwnProps & ReduxState> = (
       expressionColumnTitle={browser.i18n.getMessage(
         'matchedDomainExpressionText',
       )}
-      expressions={expressions}
+      expressions={url ? expressions : []}
       storeId={storeId}
       emptyElement={
         <span

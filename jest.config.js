@@ -11,7 +11,7 @@ module.exports = {
   // Only these hold modules and tests. Keeps Jest out of dist/ while a build rewrites it.
   roots: ['<rootDir>/src', '<rootDir>/__tests__'],
   testEnvironment: 'node',
-  testMatch: ['**/__tests__/*/**.[jt]s?(x)', '**/?(*.)+(spec|test).[jt]s?(x)'],
+  testMatch: ['**/?(*.)+(spec|test).[jt]s?(x)'],
   transform: {
     '^.+\\.tsx?$': [
       'ts-jest',
