@@ -15,10 +15,6 @@
   "private": true,
   "type": "commonjs",
   "dependencies": {
-    "@fortawesome/fontawesome-svg-core": "^7.3.1",
-    "@fortawesome/free-regular-svg-icons": "^7.3.1",
-    "@fortawesome/free-solid-svg-icons": "^7.3.1",
-    "@fortawesome/react-fontawesome": "^3.5.0",
     "bootstrap": "^5.3.9",
     "ipaddr.js": "^2.5.0",
     "react": "^19.3.1",
@@ -48,19 +44,23 @@
     "purgecss": "^9.1.0",
     "ts-jest": "^29.4.15",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "web-ext": "10.9.0"
   },
   "scripts": {
     "build": "npm run typecheck && node tools/build.mjs --zip",
     "compile": "node tools/build.mjs",
+    "zip": "node tools/build.mjs --zip",
     "dev": "node tools/build.mjs --watch",
     "analyze": "node tools/build.mjs --analyze",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p __tests__",
-    "lint": "eslint .",
+    "typecheck": "node tools/run-parallel.mjs typecheck:src typecheck:tests",
+    "typecheck:src": "tsc --noEmit",
+    "typecheck:tests": "tsc --noEmit -p __tests__",
+    "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "format": "prettier --write .",
-    "format:check": "prettier --check src __tests__ tools eslint.config.mjs jest.config.js",
+    "format:check": "prettier --check --cache src __tests__ tools eslint.config.mjs jest.config.js",
     "test": "jest --coverage",
-    "test-all": "npm run typecheck && npm run format:check && npm run test && npm run lint"
+    "test-all": "node tools/run-parallel.mjs typecheck:src typecheck:tests format:check lint test"
   },
   "repository": {
     "type": "git",

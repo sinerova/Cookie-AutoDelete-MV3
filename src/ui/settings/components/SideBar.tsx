@@ -10,8 +10,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import * as React from 'react';
+import Icon from '../../common_components/Icon';
 const styles = {
   hamburger: {
     color: 'white',
@@ -86,7 +86,7 @@ class SideBar extends React.Component<OwnProps> {
           id="menuLink"
           className="menu-link"
         >
-          <FontAwesomeIcon size={'lg'} style={styles.hamburger} icon="bars" />
+          <Icon icon="bars" size="lg" style={styles.hamburger} />
           <br />
           <div id="menuLinkText" className="menuLinkText">
             {browser.i18n.getMessage('menuText')}

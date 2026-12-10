@@ -74,6 +74,17 @@ export const isInternalURL = (url: string): boolean =>
 const escapeRegExp = (str: string): string =>
   str.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
+/**
+ * Cheap pre-check before the ipaddr.js validators, which throw and catch
+ * internally for every ordinary hostname (about 18 µs per call). Every IPv4
+ * form ipaddr.js accepts starts with an ASCII digit and every IPv6 form
+ * contains ':', so anything else can be skipped.
+ */
+const mayBeIP = (s: string): boolean => {
+  const c = s.charCodeAt(0);
+  return (c >= 48 && c <= 57) || s.includes(':');
+};
+
 /* --- FUNCTIONS --- */
 /**
  * Console Log Outputs - Mostly For Debugging
@@ -154,7 +165,11 @@ export const createPartialTabInfo = (
 export const extractMainDomain = (domain: string): string => {
   if (domain === '') return '';
   // return itself if it is a local html file or IP Address.
-  if (domain.startsWith('file://') || ipaddr.isValid(domain)) return domain;
+  if (
+    domain.startsWith('file://') ||
+    (mayBeIP(domain) && ipaddr.isValid(domain))
+  )
+    return domain;
 
   // Delete a '.' if domain contains it at the end
   const eDot = domain.endsWith('.');
@@ -366,27 +381,30 @@ export const getHostname = (urlToGetHostName: string | undefined): string => {
   }
 };
 
-// Compiling a RegExp for every expression on every cookie is the hot spot of a cleanup.
-const expressionRegExps = new Map<string, RegExp>();
-const MAX_CACHED_REGEXPS = 2000;
-const getExpressionRegExp = (exp: string): RegExp => {
-  let regExp = expressionRegExps.get(exp);
-  if (!regExp) {
-    try {
-      regExp = new RegExp(globExpressionToRegExp(exp));
-    } catch {
-      regExp = NON_MATCHING_REGEXP;
-    }
-    if (expressionRegExps.size >= MAX_CACHED_REGEXPS) expressionRegExps.clear();
-    expressionRegExps.set(exp, regExp);
+// Matching every cookie against every expression is the hot spot of a cleanup.
+// Redux never changes a list array in place, so the patterns compiled for a list
+// and the results found in it stay valid for as long as that array is in use.
+interface CompiledList {
+  regExps: (RegExp | undefined)[];
+  matches: Map<string, Expression | undefined>;
+}
+const compiledLists = new WeakMap<ReadonlyArray<Expression>, CompiledList>();
+const MAX_CACHED_MATCHES = 1000;
+
+const compiledList = (list: ReadonlyArray<Expression>): CompiledList => {
+  let compiled = compiledLists.get(list);
+  if (!compiled) {
+    compiled = { regExps: [], matches: new Map() };
+    compiledLists.set(list, compiled);
   }
-  return regExp;
+  return compiled;
 };
 
 const parseInputIP = (input: string): ipaddr.IPv4 | ipaddr.IPv6 | undefined => {
   // Check if input is a valid IP Address (IPv4 or IPv6) (non-CIDR)
   // This takes care of IPv4-mapped IPv6 address (converts to IPv4 counterpart)
-  let iip = ipaddr.isValid(input) ? ipaddr.process(input) : undefined;
+  let iip =
+    mayBeIP(input) && ipaddr.isValid(input) ? ipaddr.process(input) : undefined;
   // Make sure the IP Address is a full four part decimal.
   if (
     iip &&
@@ -398,20 +416,32 @@ const parseInputIP = (input: string): ipaddr.IPv4 | ipaddr.IPv6 | undefined => {
   return iip;
 };
 
-const matchesExpression = (
-  expression: Expression,
+/** Returns a filter()/find() callback that tests each expression of `list` against `input`. */
+const expressionMatcher = (
+  list: ReadonlyArray<Expression>,
   input: string,
-  iip: ipaddr.IPv4 | ipaddr.IPv6 | undefined,
   search: boolean,
-): boolean => {
-  const exp = expression.expression;
-  if (iip) {
-    const ipResult = matchIPInExpression(exp, iip);
-    if (ipResult !== undefined) return ipResult;
-  }
-  return search
-    ? getSearchResults(exp, input)
-    : getExpressionRegExp(exp).test(input);
+): ((expression: Expression, index: number) => boolean) => {
+  const iip = parseInputIP(input);
+  const { regExps } = compiledList(list);
+  return (expression, index) => {
+    const exp = expression.expression;
+    if (iip) {
+      const ipResult = matchIPInExpression(exp, iip);
+      if (ipResult !== undefined) return ipResult;
+    }
+    if (search) return getSearchResults(exp, input);
+    let regExp = regExps[index];
+    if (!regExp) {
+      try {
+        regExp = new RegExp(globExpressionToRegExp(exp));
+      } catch {
+        regExp = NON_MATCHING_REGEXP;
+      }
+      regExps[index] = regExp;
+    }
+    return regExp.test(input);
+  };
 };
 
 /**
@@ -433,10 +463,7 @@ export const getMatchedExpressions = (
   const expressions = lists[storeId] || [];
   if (expressions.length === 0 || !input || input.trim().length == 0)
     return expressions;
-  const iip = parseInputIP(input);
-  return expressions.filter((expression) =>
-    matchesExpression(expression, input, iip, search),
-  );
+  return expressions.filter(expressionMatcher(expressions, input, search));
 };
 
 /**
@@ -539,7 +566,7 @@ export const isAnIP = (url: string | undefined): boolean => {
   }
   const hostname = getHostname(url);
   return (
-    ipaddr.IPv4.isValidFourPartDecimal(hostname) ||
+    (mayBeIP(hostname) && ipaddr.IPv4.isValidFourPartDecimal(hostname)) ||
     ipaddr.IPv6.isValid(hostname)
   );
 };
@@ -551,7 +578,11 @@ export const isAWebpage = (URL: string | undefined): boolean => {
   if (!URL) {
     return false;
   }
-  return !!(URL.match(/^http:/) || URL.match(/^https:/) || URL.match(/^file:/));
+  return (
+    URL.startsWith('http:') ||
+    URL.startsWith('https:') ||
+    URL.startsWith('file:')
+  );
 };
 
 /**
@@ -665,7 +696,7 @@ export const matchIPInExpression = (
   iip: ipaddr.IPv4 | ipaddr.IPv6,
 ): boolean | undefined => {
   // Check if expression is a single IP Address (IPv4 or IPv6), non CIDR
-  if (ipaddr.isValid(exp)) {
+  if (mayBeIP(exp) && ipaddr.isValid(exp)) {
     // This takes care of IPv4-mapped IPv6 address (converts to IPv4 counterpart)
     const eip = ipaddr.process(exp);
     // Returns false if trying to match IPv4 and IPv6 together.
@@ -689,7 +720,7 @@ export const matchIPInExpression = (
   const cidrNotation = exp.split('/');
   // [0] should be IP, [1] should be CIDR range number
   if (cidrNotation.length === 2) {
-    if (ipaddr.isValid(cidrNotation[0])) {
+    if (mayBeIP(cidrNotation[0]) && ipaddr.isValid(cidrNotation[0])) {
       try {
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore Needed otherwise TS complains about no compatibility in union signatures.
@@ -727,7 +758,7 @@ export const prepareCleanupDomains = (
   if (domain.trim() === '') return [];
   let d: string = domain.trim();
   const domains = new Set<string>();
-  if (ipaddr.IPv4.isValidFourPartDecimal(d)) {
+  if (mayBeIP(d) && ipaddr.IPv4.isValidFourPartDecimal(d)) {
     domains.add(d);
   } else if (ipaddr.IPv6.isValid(d)) {
     domains.add(`[${d}]`);
@@ -796,10 +827,17 @@ export const returnMatchedExpressionObject = (
   if (expressions.length === 0 || !hostname || hostname.trim().length === 0) {
     return expressions[0];
   }
-  const iip = parseInputIP(hostname);
-  return expressions.find((expression) =>
-    matchesExpression(expression, hostname, iip, false),
+  // A site sets many cookies, so the same hostname comes up again and again.
+  const { matches } = compiledList(expressions);
+  if (matches.has(hostname)) return matches.get(hostname);
+  const matched = expressions.find(
+    expressionMatcher(expressions, hostname, false),
   );
+  if (matches.size >= MAX_CACHED_MATCHES) {
+    matches.delete(matches.keys().next().value as string);
+  }
+  matches.set(hostname, matched);
+  return matched;
 };
 
 /**

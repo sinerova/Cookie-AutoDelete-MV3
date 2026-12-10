@@ -91,14 +91,18 @@ const startSessionCache = async (store: AppStore) => {
   const cacheEntries: Record<string, unknown> = {
     browserDetect: detectBrowser(),
   };
+  const [browserInfo, platformInfo] = await Promise.all([
+    detectBrowser() === browserName.Firefox
+      ? browser.runtime.getBrowserInfo()
+      : undefined,
+    browser.runtime.getPlatformInfo(),
+  ]);
   // Store the FF version in cache
-  if (detectBrowser() === browserName.Firefox) {
-    const browserInfo = await browser.runtime.getBrowserInfo();
+  if (browserInfo) {
     cacheEntries.browserVersion = Number.parseInt(browserInfo.version, 10);
     cacheEntries.browserInfo = browserInfo;
   }
   // Store platform in cache
-  const platformInfo = await browser.runtime.getPlatformInfo();
   cacheEntries.platformInfo = platformInfo;
   cacheEntries.platformOs = platformInfo.os;
   store.dispatch({
@@ -126,6 +130,8 @@ const initialize = async (): Promise<AppStore> => {
   const [{ state: rawState }, sessionStarted] = await Promise.all([
     browser.storage.local.get('state'),
     getSession('cadSessionStarted'),
+    // Does not need the store.
+    TabEvents.restore(),
   ]);
   const store = createStore(parseState(rawState));
   const isNewSession = !sessionStarted;
@@ -139,7 +145,6 @@ const initialize = async (): Promise<AppStore> => {
   store.subscribe(SettingService.onSettingsChange);
   store.subscribe(saveToStorage);
 
-  await TabEvents.restore();
   if (isNewSession) {
     await startSessionUI(store);
     // Persist the start-up state (ON_STARTUP counter reset + cache) before marking

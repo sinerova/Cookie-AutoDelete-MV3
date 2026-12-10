@@ -10,17 +10,12 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { IconProp } from '@fortawesome/fontawesome-svg-core';
-import {
-  FontAwesomeIcon,
-  FontAwesomeIconProps,
-} from '@fortawesome/react-fontawesome';
 import * as React from 'react';
+import Icon, { IconName } from './Icon';
 
 interface IconButtonProps {
   accept?: string;
-  iconName: IconProp;
-  iconSize?: FontAwesomeIconProps['size'];
+  iconName: IconName;
   className: string;
   styleReact?: React.CSSProperties;
   text?: string;
@@ -42,7 +37,6 @@ export default class IconButton extends React.Component<IconButtonProps> {
       accept,
       className,
       iconName,
-      iconSize,
       onChange,
       styleReact,
       tag,
@@ -67,16 +61,9 @@ export default class IconButton extends React.Component<IconButtonProps> {
           ...styleReact,
         }}
       >
-        <FontAwesomeIcon
-          style={
-            text
-              ? {
-                  marginRight: '5px',
-                }
-              : undefined
-          }
+        <Icon
           icon={iconName}
-          size={iconSize}
+          style={text ? { marginRight: '5px' } : undefined}
         />
         {text}
         {tag === 'input' ? (

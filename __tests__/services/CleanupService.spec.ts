@@ -943,6 +943,7 @@ describe('CleanupService', () => {
       ).toEqual({ tabId: 7 });
     });
     it('should fail with an error notification if the tab has no id', async () => {
+      spyLib.sleep.mockResolvedValueOnce(undefined);
       expect(
         await clearLocalStorageForThisDomain(initialState, {
           ...sampleTab,
@@ -953,6 +954,7 @@ describe('CleanupService', () => {
       expect(spyLib.throwErrorNotification).toHaveBeenCalledTimes(1);
     });
     it('should show error notification if browser.scripting.executeScript threw an error', async () => {
+      spyLib.sleep.mockResolvedValueOnce(undefined);
       when(global.browser.scripting.executeScript)
         .calledWith(expect.any(Object))
         .mockRejectedValue(new Error('test') as never);
@@ -964,6 +966,7 @@ describe('CleanupService', () => {
       expect(spyLib.showNotification).toHaveBeenCalledTimes(1);
     });
     it('should only show the no cleanup done notification if browser.scripting.executeScript threw a non-error type', async () => {
+      spyLib.sleep.mockResolvedValueOnce(undefined);
       when(global.browser.scripting.executeScript)
         .calledWith(expect.any(Object))
         .mockRejectedValue('error' as never);

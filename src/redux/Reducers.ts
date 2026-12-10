@@ -84,6 +84,19 @@ export const expressions = (
       );
     }
 
+    // Same result as one ADD_EXPRESSION per payload, sorted once.
+    case ReduxConstants.ADD_EXPRESSIONS: {
+      const known = new Set(state.map((expObj) => expObj.expression));
+      const added: Expression[] = [];
+      for (const payload of action.payload) {
+        if (known.has(payload.expression)) continue;
+        known.add(payload.expression);
+        added.push(newExpressionObject({ payload }));
+      }
+      if (added.length === 0) return state;
+      return [...state, ...added].sort(sortExpressionAlgorithm);
+    }
+
     case ReduxConstants.UPDATE_EXPRESSION: {
       // Ignore an edit that would duplicate another expression in the list.
       if (
@@ -126,6 +139,27 @@ export const lists = (
       );
       if (newListObject[action.payload.storeId].length === 0) {
         delete newListObject[action.payload.storeId];
+      }
+      return newListObject;
+    }
+    case ReduxConstants.ADD_EXPRESSIONS: {
+      const byStore = new Map<string, Expression[]>();
+      for (const payload of action.payload) {
+        const batch = byStore.get(payload.storeId);
+        if (batch) batch.push(payload);
+        else byStore.set(payload.storeId, [payload]);
+      }
+      // Lists that gain nothing keep their array, so caches built for it stay valid.
+      let newListObject: { [storeId: string]: ReadonlyArray<Expression> } =
+        state;
+      for (const [storeId, payload] of byStore) {
+        const list = expressions(state[storeId], {
+          payload,
+          type: ReduxConstants.ADD_EXPRESSIONS,
+        });
+        if (list === state[storeId]) continue;
+        if (newListObject === state) newListObject = { ...state };
+        newListObject[storeId] = list;
       }
       return newListObject;
     }

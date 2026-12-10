@@ -17,8 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PRERELEASE: ${{ contains(github.ref_name, '-') }}
-      CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
-      FIREFOX_API_KEY: ${{ secrets.FIREFOX_API_KEY }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -26,16 +24,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-fund
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test -- --verbose
+      - name: Typecheck, Format, Lint, Test
+        run: npm run test-all
       # The build stops here if the tag does not match the version in package.json.
       - name: Build
-        run: npm run build
+        run: node tools/build.mjs --zip
         env:
           GITSHA: ${{ github.sha }}
       - name: Lint the Firefox build
-        run: npx --yes web-ext lint --source-dir dist/firefox
+        run: npx --no-install web-ext lint --source-dir dist/firefox
       - uses: actions/upload-artifact@v7
         with:
           name: builds
@@ -49,10 +46,21 @@ jobs:
           body: ${{ env.PRERELEASE == 'true' && 'This is an automatically generated test build.  See commits for changes.' || 'This is an auto-generated tagged release - Change log will be manually inserted soon!  Latest versions have been submitted to the relevant browser extension store for review.' }}
           draft: true
           prerelease: ${{ env.PRERELEASE == 'true' }}
+      # Step `if:` cannot read secrets, so this step tells the next two which stores are set up.
+      # The secrets themselves only reach the step that uses them.
+      - name: Check store credentials
+        id: stores
+        if: env.PRERELEASE != 'true'
+        run: |
+          echo "chrome=$HAS_CHROME" >> "$GITHUB_OUTPUT"
+          echo "firefox=$HAS_FIREFOX" >> "$GITHUB_OUTPUT"
+        env:
+          HAS_CHROME: ${{ secrets.CHROME_REFRESH_TOKEN != '' }}
+          HAS_FIREFOX: ${{ secrets.FIREFOX_API_KEY != '' }}
       - name: Chrome Web Store upload
-        if: env.PRERELEASE != 'true' && env.CHROME_REFRESH_TOKEN != ''
+        if: steps.stores.outputs.chrome == 'true'
         run: >
-          npx --yes chrome-webstore-upload-cli@3 upload
+          npx --yes chrome-webstore-upload-cli@3.5.0 upload
           --source "$(ls builds/Cookie-AutoDelete_*_Chrome.zip)"
           --extension-id fhcgjolkccmbidfldomjliifgaodjagh
         env:
@@ -60,11 +68,12 @@ jobs:
           CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
           REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
       - name: Firefox Add-ons (AMO) upload
-        if: env.PRERELEASE != 'true' && env.FIREFOX_API_KEY != ''
+        if: steps.stores.outputs.firefox == 'true'
         run: >
-          npx --yes web-ext sign --channel listed
+          npx --no-install web-ext sign --channel listed
           --source-dir dist/firefox
           --api-key "$FIREFOX_API_KEY"
           --api-secret "$FIREFOX_API_SECRET"
         env:
+          FIREFOX_API_KEY: ${{ secrets.FIREFOX_API_KEY }}
           FIREFOX_API_SECRET: ${{ secrets.FIREFOX_API_SECRET }}

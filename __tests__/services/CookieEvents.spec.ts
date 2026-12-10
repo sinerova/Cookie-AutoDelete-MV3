@@ -49,7 +49,20 @@ const defaultTab: browser.tabs.Tab = {
   windowId: 1,
 };
 
+// Fast-forwards through the 250 ms window in which CookieEvents collects a burst.
+const settle = async (pending: Promise<unknown>): Promise<void> => {
+  await jest.advanceTimersByTimeAsync(250);
+  await pending;
+};
+
 describe('CookieEvents', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   when(global.browser.tabs.query)
     .calledWith({ active: true, windowType: 'normal' })
     .mockResolvedValue([
@@ -61,20 +74,24 @@ describe('CookieEvents', () => {
     const spyTabUpdate = jest.spyOn(TabEvents, 'onTabUpdate');
 
     it('should do nothing if cookie is not part of any active tabs', async () => {
-      await CookieEvents.onCookieChanged({
-        removed: false,
-        cookie: { ...defaultCookie, domain: '1.1.1.1' },
-        cause: 'overwrite',
-      });
+      await settle(
+        CookieEvents.onCookieChanged({
+          removed: false,
+          cookie: { ...defaultCookie, domain: '1.1.1.1' },
+          cause: 'overwrite',
+        }),
+      );
       expect(spyTabUpdate).not.toHaveBeenCalled();
     });
 
     it('should force update that active tab if the domain matches', async () => {
-      await CookieEvents.onCookieChanged({
-        removed: false,
-        cookie: defaultCookie,
-        cause: 'overwrite',
-      });
+      await settle(
+        CookieEvents.onCookieChanged({
+          removed: false,
+          cookie: defaultCookie,
+          cause: 'overwrite',
+        }),
+      );
       expect(spyTabUpdate).toHaveBeenCalledTimes(1);
       expect(spyTabUpdate.mock.calls[0][1].cookieChanged).toHaveProperty(
         'cookie.value',
@@ -94,7 +111,7 @@ describe('CookieEvents', () => {
           cause: 'explicit',
         }),
       );
-      await Promise.all(burst);
+      await settle(Promise.all(burst));
       expect(global.browser.tabs.query).toHaveBeenCalledTimes(1);
       expect(spyTabUpdate).toHaveBeenCalledTimes(1);
     });
@@ -103,11 +120,13 @@ describe('CookieEvents', () => {
       when(global.browser.tabs.query)
         .calledWith({ active: true, windowType: 'normal' })
         .mockResolvedValue([{ ...defaultTab, url: undefined }] as never);
-      await CookieEvents.onCookieChanged({
-        removed: false,
-        cookie: defaultCookie,
-        cause: 'overwrite',
-      });
+      await settle(
+        CookieEvents.onCookieChanged({
+          removed: false,
+          cookie: defaultCookie,
+          cause: 'overwrite',
+        }),
+      );
       expect(spyLib.getHostname).not.toHaveBeenCalled();
     });
 
@@ -115,11 +134,13 @@ describe('CookieEvents', () => {
       when(global.browser.tabs.query)
         .calledWith({ active: true, windowType: 'normal' })
         .mockResolvedValue([{ ...defaultTab, id: undefined }] as never);
-      await CookieEvents.onCookieChanged({
-        removed: false,
-        cookie: defaultCookie,
-        cause: 'overwrite',
-      });
+      await settle(
+        CookieEvents.onCookieChanged({
+          removed: false,
+          cookie: defaultCookie,
+          cause: 'overwrite',
+        }),
+      );
       expect(spyLib.getHostname).not.toHaveBeenCalled();
     });
   });

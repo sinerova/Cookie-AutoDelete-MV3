@@ -23,6 +23,27 @@
 }
 
 /*
+ * Icons (common_components/Icon.tsx): the rules of the stylesheet that Font Awesome's
+ * runtime used to inject, for the classes the icons use.
+ */
+.svg-inline--fa {
+  box-sizing: content-box;
+  display: inline-block;
+  height: 1em;
+  overflow: visible;
+  vertical-align: -0.125em;
+  width: 1.25em;
+}
+.fa-lg {
+  font-size: 1.25em;
+  line-height: 0.05em;
+  vertical-align: -0.075em;
+}
+.svg-inline--fa.fa-lg {
+  vertical-align: -0.2em;
+}
+
+/*
  * Activity log: one bordered list of entries with a centered, small restore and
  * delete button on each row (Bootstrap 5 would stretch the buttons to the row height
  * and tint every header gray).

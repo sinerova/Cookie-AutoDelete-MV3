@@ -46,6 +46,7 @@ import {
   trimDot,
   validateExpressionDomain,
 } from '../../src/services/Libs';
+import * as Libs from '../../src/services/Libs';
 
 import ipaddr from 'ipaddr.js';
 import {
@@ -734,6 +735,24 @@ describe('Library Functions', () => {
       expect(ctor).not.toHaveBeenCalled();
       ctor.mockRestore();
     });
+    it('should build each RegExp once for a list of more than 2,000 expressions', () => {
+      const big: StoreIdToExpressionList = {
+        default: Array.from({ length: 2500 }, (_, i) => ({
+          expression: `*.site${i}.com`,
+          listType: ListType.WHITE,
+          storeId: 'default',
+        })),
+      };
+      const ctor = jest.spyOn(global, 'RegExp');
+      for (const host of ['a.example', 'b.example', 'c.example']) {
+        expect(getMatchedExpressions(big, 'default', host)).toEqual([]);
+      }
+      expect(getMatchedExpressions(big, 'default', 'www.site2499.com')).toEqual(
+        [big.default[2499]],
+      );
+      expect(ctor.mock.calls.length).toBeLessThanOrEqual(2500);
+      ctor.mockRestore();
+    });
   });
 
   describe('getMatchedExpressions()', () => {
@@ -1255,6 +1274,46 @@ describe('Library Functions', () => {
     });
   });
 
+  // Non-IP strings skip ipaddr.js (slow on them); nothing it accepts may be skipped.
+  describe('IP detection of unusual inputs', () => {
+    const loopback = ipaddr.parse('127.0.0.1');
+    it.each([
+      ['0x7f.1', true],
+      ['2130706433', true],
+      ['::ffff:1.2.3.4', true],
+      ['fe80::1%eth0', true],
+      [' 1.2.3.4', false],
+      ['１.2.3.4', false],
+      ['example.com', false],
+    ])(
+      'should treat %p as an IP exactly when ipaddr.js does',
+      (input, isIP) => {
+        expect(ipaddr.isValid(input)).toBe(isIP);
+        expect(matchIPInExpression(input, loopback) !== undefined).toBe(isIP);
+        expect(matchIPInExpression(`${input}/8`, loopback) !== undefined).toBe(
+          isIP,
+        );
+      },
+    );
+    it('should match the other IPv4 notations ipaddr.js understands', () => {
+      expect(matchIPInExpression('0x7f.1', loopback)).toBe(true);
+      expect(matchIPInExpression('2130706433', loopback)).toBe(true);
+      expect(
+        matchIPInExpression('::ffff:1.2.3.4', ipaddr.parse('1.2.3.4')),
+      ).toBe(true);
+    });
+    it('should keep IPv6 addresses whole and split look-alike domains', () => {
+      expect(extractMainDomain('::ffff:1.2.3.4')).toBe('::ffff:1.2.3.4');
+      expect(extractMainDomain('fe80::1%eth0')).toBe('fe80::1%eth0');
+      expect(extractMainDomain('１.2.3.4')).toBe('3.4');
+    });
+    it('should check the trimmed domain when preparing site data cleanup', () => {
+      expect(prepareCleanupDomains(' 1.2.3.4', browserName.Firefox)).toEqual([
+        '1.2.3.4',
+      ]);
+    });
+  });
+
   describe('parseCookieStoreId()', () => {
     it('should return default if contextualIdentities is false', () => {
       expect(parseCookieStoreId(false, 'abcde')).toEqual('default');
@@ -1433,6 +1492,46 @@ describe('Library Functions', () => {
         'expression.com',
       );
       expect(results).toEqual(undefined);
+    });
+    it('should remember the result for a hostname, also when nothing matched', () => {
+      const ipState: State = {
+        ...initialState,
+        lists: {
+          default: [
+            { expression: '10.0.0.0/8', listType: ListType.WHITE, storeId: '' },
+          ],
+        },
+      };
+      const spy = jest.spyOn(Libs, 'matchIPInExpression');
+      for (let i = 0; i < 3; i++) {
+        expect(
+          returnMatchedExpressionObject(ipState, 'default', '10.1.2.3'),
+        ).toBe(ipState.lists.default[0]);
+        expect(
+          returnMatchedExpressionObject(ipState, 'default', '192.168.0.1'),
+        ).toBeUndefined();
+      }
+      expect(spy).toHaveBeenCalledTimes(2);
+      spy.mockRestore();
+    });
+    it('should give a fresh answer for a changed list', () => {
+      const before = returnMatchedExpressionObject(
+        state,
+        'default',
+        'sub.expression.com',
+      );
+      expect(before).toBe(state.lists.default[0]);
+      const changed: State = {
+        ...state,
+        lists: {
+          default: [
+            { expression: 'other.com', listType: ListType.GREY, storeId: '' },
+          ],
+        },
+      };
+      expect(
+        returnMatchedExpressionObject(changed, 'default', 'sub.expression.com'),
+      ).toBeUndefined();
     });
   });
 

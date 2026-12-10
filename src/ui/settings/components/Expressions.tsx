@@ -16,7 +16,7 @@ import * as React from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
 import {
-  addExpressionUI,
+  addExpressionsUI,
   clearExpressionsUI,
   removeListUI,
 } from '../../../redux/Actions';
@@ -58,7 +58,7 @@ interface StateProps {
 
 interface DispatchProps {
   onClearExpressions: (lists: StoreIdToExpressionList) => void;
-  onNewExpression: (expression: Expression) => void;
+  onNewExpressions: (expressions: Expression[]) => void;
   onRemoveList: (list: keyof StoreIdToExpressionList) => void;
 }
 
@@ -79,7 +79,7 @@ class Expressions extends React.Component<ExpressionProps> {
   // Import the expressions into the list
   public importExpressions(importFile: File | undefined) {
     if (!importFile) return;
-    const { onNewExpression } = this.props;
+    const { onNewExpressions } = this.props;
     // Do check for import first!
     if (!isJsonFile(importFile)) {
       this.setError(
@@ -93,6 +93,7 @@ class Expressions extends React.Component<ExpressionProps> {
     }
     const reader = new FileReader();
     reader.onload = (file) => {
+      const validExps: Expression[] = [];
       try {
         if (!file.target) {
           this.setError(
@@ -107,7 +108,6 @@ class Expressions extends React.Component<ExpressionProps> {
         const newExpressions: StoreIdToExpressionList = JSON.parse(result);
         const storeIds = Object.keys(newExpressions);
         const errExps: string[] = [];
-        let validExps = 0;
         storeIds.forEach((storeId) => {
           if (!Array.isArray(newExpressions[storeId])) {
             errExps.push(
@@ -126,8 +126,7 @@ class Expressions extends React.Component<ExpressionProps> {
                 errExps.push(`- ${e} (${storeId}) -> ${result}`);
               } else {
                 // valid
-                validExps += 1;
-                onNewExpression({
+                validExps.push({
                   ...sanitizeExpression(expression),
                   expression: e,
                   storeId: expression.storeId || storeId,
@@ -144,9 +143,9 @@ class Expressions extends React.Component<ExpressionProps> {
                 )}\n${errExps.join('\n')}`
               : '',
           success:
-            validExps > 0
+            validExps.length > 0
               ? `${browser.i18n.getMessage('importValidExpressions', [
-                  validExps.toString(),
+                  validExps.length.toString(),
                   importFile.name,
                 ])}`
               : '',
@@ -158,6 +157,10 @@ class Expressions extends React.Component<ExpressionProps> {
             success: '',
           });
         }
+      } finally {
+        // One action for the whole file: one sort, one state update. Entries
+        // read before an error are still added, as they were one by one.
+        if (validExps.length > 0) onNewExpressions(validExps);
       }
     };
 
@@ -166,11 +169,12 @@ class Expressions extends React.Component<ExpressionProps> {
 
   // Add the expression using the + button or the Enter key
   public addExpressionByInput(payload: Expression) {
-    const { onNewExpression } = this.props;
+    const { onNewExpressions } = this.props;
     const exps = this.parseRawExpression(payload);
     const invalidInputs: string[] = [];
     const inputReasons: string[] = [];
     const validInputs: string[] = [];
+    const newExpressions: Expression[] = [];
     exps.forEach((exp) => {
       const expTrim = exp.trim();
       if (!expTrim) return;
@@ -182,12 +186,13 @@ class Expressions extends React.Component<ExpressionProps> {
       } else {
         // valid
         validInputs.push(`- ${expTrim}`);
-        onNewExpression({
+        newExpressions.push({
           ...payload,
           expression: expTrim,
         });
       }
     });
+    if (newExpressions.length > 0) onNewExpressions(newExpressions);
     this.setState({
       expressionInput: invalidInputs.join(', '),
       success:
@@ -308,7 +313,7 @@ class Expressions extends React.Component<ExpressionProps> {
   }
 
   public createDefaultOptions() {
-    const { bName, contextualIdentities, lists, onNewExpression } = this.props;
+    const { bName, contextualIdentities, lists, onNewExpressions } = this.props;
     const { contextualIdentitiesObjects } = this.state;
     const containers = new Set<string>(Object.keys(lists));
     if (contextualIdentities) {
@@ -329,15 +334,15 @@ class Expressions extends React.Component<ExpressionProps> {
         })(bName),
       );
     }
-    containers.forEach((id) => {
-      [ListType.GREY, ListType.WHITE].forEach((lt) => {
-        onNewExpression({
+    onNewExpressions(
+      [...containers].flatMap((id) =>
+        [ListType.GREY, ListType.WHITE].map((lt) => ({
           expression: `_Default:${lt}`,
           listType: lt,
           storeId: id,
-        });
-      });
-    });
+        })),
+      ),
+    );
   }
 
   // Change the id of the storeId for the container tabs
@@ -679,8 +684,8 @@ const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
   onClearExpressions(payload: StoreIdToExpressionList) {
     dispatch(clearExpressionsUI(payload));
   },
-  onNewExpression(payload: Expression) {
-    dispatch(addExpressionUI(payload));
+  onNewExpressions(payload: Expression[]) {
+    dispatch(addExpressionsUI(payload));
   },
   onRemoveList(payload: keyof StoreIdToExpressionList) {
     dispatch(removeListUI(payload));

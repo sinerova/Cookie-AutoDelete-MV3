@@ -11,8 +11,8 @@
  * SOFTWARE.
  */
 
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import * as React from 'react';
+import Icon from '../../common_components/Icon';
 
 interface OwnProps {
   hrefURL: string;
@@ -29,7 +29,7 @@ const SettingsTooltip: React.FunctionComponent<OwnProps> = ({ hrefURL }) => {
       rel="help noreferrer noopener"
       className="tooltipCustom"
     >
-      <FontAwesomeIcon size={'lg'} icon={['far', 'circle-question']} />
+      <Icon icon="circle-question" size="lg" />
     </a>
   );
 };

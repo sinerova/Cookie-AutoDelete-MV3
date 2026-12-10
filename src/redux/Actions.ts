@@ -27,6 +27,7 @@ import {
 import {
   ADD_ACTIVITY_LOG,
   ADD_EXPRESSION,
+  ADD_EXPRESSIONS,
   CLEAR_ACTIVITY_LOG,
   CLEAR_EXPRESSIONS,
   COOKIE_CLEANUP,
@@ -48,6 +49,13 @@ import { ListType, SettingID } from '../typings/Enums';
 export const addExpressionUI = (payload: Expression): ADD_EXPRESSION => ({
   payload,
   type: ReduxConstants.ADD_EXPRESSION,
+});
+
+export const addExpressionsUI = (
+  payload: ReadonlyArray<Expression>,
+): ADD_EXPRESSIONS => ({
+  payload,
+  type: ReduxConstants.ADD_EXPRESSIONS,
 });
 
 export const clearExpressionsUI = (
@@ -72,31 +80,66 @@ export const removeListUI = (
   type: ReduxConstants.REMOVE_LIST,
 });
 
+// Sanitizes the payload's storeId and fills in the container's default options.
+const withContainerDefaults = (
+  state: State,
+  payload: Expression,
+): Expression => {
+  const storeId = getStoreId(state, payload.storeId);
+  const defaultOptions = getContainerExpressionDefault(
+    state,
+    storeId,
+    payload.listType as ListType,
+  );
+  return {
+    ...payload,
+    cleanAllCookies:
+      payload.cleanAllCookies !== undefined
+        ? payload.cleanAllCookies
+        : defaultOptions.cleanAllCookies,
+    cleanSiteData: payload.cleanSiteData
+      ? payload.cleanSiteData
+      : defaultOptions.cleanSiteData || [],
+    storeId,
+  };
+};
+
 export const addExpression =
   (payload: Expression) =>
   (dispatch: Dispatch<ReduxAction>, getState: GetState): void => {
-    // Sanitize the payload's storeId
-    const storeId = getStoreId(getState(), payload.storeId);
-    const defaultOptions = getContainerExpressionDefault(
-      getState(),
-      storeId,
-      payload.listType as ListType,
-    );
-
     dispatch({
-      payload: {
-        ...payload,
-        cleanAllCookies:
-          payload.cleanAllCookies !== undefined
-            ? payload.cleanAllCookies
-            : defaultOptions.cleanAllCookies,
-        cleanSiteData: payload.cleanSiteData
-          ? payload.cleanSiteData
-          : defaultOptions.cleanSiteData || [],
-        storeId,
-      },
+      payload: withContainerDefaults(getState(), payload),
       type: ReduxConstants.ADD_EXPRESSION,
     });
+    checkIfProtected(getState());
+  };
+
+// Adds many expressions with one state update, e.g. an import.
+export const addExpressions =
+  (payloads: ReadonlyArray<Expression>) =>
+  (dispatch: Dispatch<ReduxAction>, getState: GetState): void => {
+    const state = getState();
+    // A _Default:<listType> expression earlier in the batch sets the defaults
+    // of later ones, just as if each expression had been added on its own.
+    const lists: { [storeId: string]: ReadonlyArray<Expression> } = {
+      ...state.lists,
+    };
+    const stateSoFar: State = { ...state, lists };
+    const payload = payloads.map((p) => {
+      const exp = withContainerDefaults(stateSoFar, p);
+      const list = lists[exp.storeId] ?? [];
+      if (
+        exp.expression.startsWith('_Default:') &&
+        !list.some((e) => e.expression === exp.expression)
+      ) {
+        lists[exp.storeId] = [
+          ...list,
+          { ...exp, listType: exp.listType || ListType.WHITE },
+        ];
+      }
+      return exp;
+    });
+    dispatch({ payload, type: ReduxConstants.ADD_EXPRESSIONS });
     checkIfProtected(getState());
   };
 

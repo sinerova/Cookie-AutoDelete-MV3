@@ -95,7 +95,7 @@ Needs Node.js 22.12 or newer (see `.nvmrc`).
 npm install
 npm run dev        # build both browsers into dist/ and rebuild on change
 npm run compile    # one-off production build
-npm run test-all   # typecheck, tests and lint (what CI runs)
+npm run test-all   # typecheck, format check, lint and tests, in parallel (what CI runs)
 npm run build      # typecheck, production build, and the zips and .xpi in builds/
 ```
 

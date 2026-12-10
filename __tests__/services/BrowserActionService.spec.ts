@@ -55,6 +55,36 @@ describe('BrowserActionService', () => {
     });
   });
 
+  it('showNumberOfCookiesInTitle() reads the current title only when it needs a part of it', async () => {
+    global.browser.action.getTitle.mockResolvedValue(
+      'Cookie AutoDelete 4.1.0 [GREY] (5)',
+    );
+    const tab = { id: 7 } as browser.tabs.Tab;
+    await showNumberOfCookiesInTitle(tab, {
+      cookieLength: 2,
+      listType: 'WHITE',
+    });
+    expect(global.browser.action.getTitle).not.toHaveBeenCalled();
+    expect(global.browser.action.setTitle).toHaveBeenLastCalledWith({
+      tabId: 7,
+      title: 'Cookie AutoDelete 4.1.0 [WHITE] (2)',
+    });
+
+    await showNumberOfCookiesInTitle(tab, { cookieLength: 2 });
+    expect(global.browser.action.getTitle).toHaveBeenCalledTimes(1);
+    expect(global.browser.action.setTitle).toHaveBeenLastCalledWith({
+      tabId: 7,
+      title: 'Cookie AutoDelete 4.1.0 [GREY] (2)',
+    });
+
+    await showNumberOfCookiesInTitle(tab, { listType: 'WHITE' });
+    expect(global.browser.action.getTitle).toHaveBeenCalledTimes(2);
+    expect(global.browser.action.setTitle).toHaveBeenLastCalledWith({
+      tabId: 7,
+      title: 'Cookie AutoDelete 4.1.0 [WHITE] (5)',
+    });
+  });
+
   describe('checkIfProtected() badge color', () => {
     // Automatic cleaning off, so only the badge color is set.
     const state: State = {
