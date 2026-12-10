@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.1.3",
+      "notes": [
+        "Fixed:  Opening the popup on internal browser pages (such as about:newtab) now shows no matching rules instead of listing every saved expression.",
+        "Fixed:  Stopped the popup's clean buttons from forwarding Redux's dispatch prop to the underlying HTML button, and fixed nested link markup on the List of Expressions page.",
+        "Changed:  Faster domain/expression matching, bulk expression imports, cleanup startup, and popup loading; replaced FontAwesome packages with inline SVG icons and stripped translator metadata from built locales for a ~30% smaller extension package.",
+        "Changed:  Raised Firefox for Android minimum version to 142.0 for data_collection_permissions compatibility, and added UI component-rendering tests while trimming obsolete tests."
+      ]
+    },
+    {
       "version": "4.1.2",
       "notes": [
         "Fixed:  Switching tabs on the settings page no longer adds an entry to the browser's Back history for every tab opened.",
