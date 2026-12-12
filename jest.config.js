@@ -5,6 +5,8 @@ module.exports = {
   collectCoverage: true,
   collectCoverageFrom: ['src/**/*.{ts,tsx}'],
   coverageDirectory: 'coverage',
+  // Jest's defaults plus json-summary, which CI reads for the README coverage badge.
+  coverageReporters: ['clover', 'json', 'json-summary', 'lcov', 'text'],
   errorOnDeprecated: true,
   moduleFileExtensions: ['ts', 'tsx', 'js', 'json'],
   setupFilesAfterEnv: ['<rootDir>/__tests__/setup.js'],

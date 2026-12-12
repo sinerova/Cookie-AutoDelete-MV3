@@ -23,6 +23,8 @@ jobs:
   build:
     name: Typecheck, Lint, Test, Build
     runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.coverage.outputs.lines }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -42,6 +44,9 @@ jobs:
           GITSHA: ${{ github.sha }}
       - name: Lint the Firefox build
         run: npx --no-install web-ext lint --source-dir dist/firefox
+      - name: Read the line coverage
+        id: coverage
+        run: echo "lines=$(jq '.total.lines.pct' coverage/coverage-summary.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
           name: coverage
@@ -54,3 +59,33 @@ jobs:
         with:
           name: Cookie-AutoDelete-Firefox
           path: dist/firefox
+
+  # Writes the README coverage badge (a shields.io endpoint file) to the `badges` branch.
+  # Its own job, so the write permission never reaches the job that runs npm code.
+  coverage-badge:
+    name: Update the coverage badge
+    needs: build
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Push coverage.json to the badges branch
+        env:
+          COVERAGE: ${{ needs.build.outputs.coverage }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir badges && cd badges
+          jq -n --argjson pct "$COVERAGE" '($pct | round) as $r | {
+            schemaVersion: 1,
+            label: "coverage",
+            message: "\($r)%",
+            color: (if $r >= 90 then "brightgreen" elif $r >= 80 then "green"
+              elif $r >= 70 then "yellowgreen" elif $r >= 60 then "yellow" else "red" end)
+          }' > coverage.json
+          git init -q -b badges
+          git add coverage.json
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898299+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Coverage ${COVERAGE}% at ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:badges

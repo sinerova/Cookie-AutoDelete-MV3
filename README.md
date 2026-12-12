@@ -8,6 +8,7 @@ A Manifest V3 version of [Cookie AutoDelete](https://github.com/Cookie-AutoDelet
 
 [![Release](https://img.shields.io/github/v/release/sinerova/Cookie-AutoDelete-MV3?label=release)](https://github.com/sinerova/Cookie-AutoDelete-MV3/releases/latest)
 [![CI](https://github.com/sinerova/Cookie-AutoDelete-MV3/actions/workflows/continuous-integration-workflow.yml/badge.svg)](https://github.com/sinerova/Cookie-AutoDelete-MV3/actions/workflows/continuous-integration-workflow.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fsinerova%2FCookie-AutoDelete-MV3%2Fbadges%2Fcoverage.json)](https://github.com/sinerova/Cookie-AutoDelete-MV3/actions/workflows/continuous-integration-workflow.yml)
 ![Manifest V3](https://img.shields.io/badge/manifest-V3-4285F4?logo=googlechrome&logoColor=white)
 ![Chrome 130+](https://img.shields.io/badge/Chrome-130%2B-4285F4?logo=googlechrome&logoColor=white)
 ![Firefox 140+](https://img.shields.io/badge/Firefox-140%2B-FF7139?logo=firefoxbrowser&logoColor=white)
