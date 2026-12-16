@@ -1,6 +1,13 @@
 {
   "releases": [
     {
+      "version": "4.1.4",
+      "notes": [
+        "Changed:  Updated CI and Node.js tooling to Node 26 Active LTS (@types/node 26, raised minimum Node.js requirement to 22.13) and updated development dependencies (ESLint 10.17, typescript-eslint 8.76, Prettier 3.10, web-ext 10.10, globals 17).",
+        "Changed:  Cleaned up unclosed notification timers in Jest service tests so the test suite exits cleanly with zero open handles, and added a live coverage badge to the README."
+      ]
+    },
+    {
       "version": "4.1.3",
       "notes": [
         "Fixed:  Opening the popup on internal browser pages (such as about:newtab) now shows no matching rules instead of listing every saved expression.",
