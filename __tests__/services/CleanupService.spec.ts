@@ -264,6 +264,9 @@ describe('CleanupService', () => {
     when(global.browser.notifications.clear)
       .calledWith(expect.any(String))
       .mockResolvedValue(true as never);
+    // Tests only count error notifications, and a real one leaves a clearing
+    // timer running after the test.
+    spyLib.throwErrorNotification.mockImplementation(() => undefined);
   });
   afterEach(() => {
     clear();
@@ -826,6 +829,7 @@ describe('CleanupService', () => {
       global.browser.cookies.getAll.mockReset();
       global.browser.cookies.remove.mockReset();
       global.browser.notifications.create.mockReset();
+      jest.useRealTimers();
     });
     const googleCookie2: CookiePropertiesCleanup = {
       ...googleCookie,
@@ -838,6 +842,9 @@ describe('CleanupService', () => {
     };
 
     beforeEach(() => {
+      // The notification is shown for real; fake timers keep its clearing
+      // timer from outliving the test.
+      jest.useFakeTimers();
       when(global.browser.cookies.getAll)
         .calledWith({ domain: '' })
         .mockResolvedValue([] as never);
@@ -923,6 +930,14 @@ describe('CleanupService', () => {
 
   describe('clearLocalStorageForThisDomain()', () => {
     const tabWithId = { ...sampleTab, id: 7 };
+    // Notifications are shown for real; fake timers keep their clearing
+    // timers from outliving the test.
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
     it('should clear localstorage of the tab (via scripting.executeScript)', async () => {
       when(global.browser.scripting.executeScript)
         .calledWith(expect.any(Object))

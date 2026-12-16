@@ -111,6 +111,9 @@ describe('ContextMenuEvents', () => {
     when(global.browser.runtime.getManifest)
       .calledWith()
       .mockReturnValue({ version: '0.12.34' } as never);
+    // Notifications are not under test here, and a real one leaves a
+    // clearing timer running after the test.
+    spyLib.showNotification.mockImplementation(() => undefined);
   });
   afterEach(() => {
     TestStore.resetSetting();
