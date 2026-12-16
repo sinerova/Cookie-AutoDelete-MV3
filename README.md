@@ -90,7 +90,7 @@ Open **Settings** from the popup. Settings are saved in the browser, and can be 
 
 ## Development
 
-Needs Node.js 22.12 or newer (see `.nvmrc`).
+Needs Node.js 22.13 or newer (see `.nvmrc`).
 
 ```sh
 npm install
