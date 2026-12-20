@@ -80,6 +80,23 @@ export const removeListUI = (
   type: ReduxConstants.REMOVE_LIST,
 });
 
+// Applies resolved container default options to a payload.
+const applyContainerDefaults = (
+  payload: Expression,
+  storeId: string,
+  defaultOptions: Expression,
+): Expression => ({
+  ...payload,
+  cleanAllCookies:
+    payload.cleanAllCookies !== undefined
+      ? payload.cleanAllCookies
+      : defaultOptions.cleanAllCookies,
+  cleanSiteData: payload.cleanSiteData
+    ? payload.cleanSiteData
+    : defaultOptions.cleanSiteData || [],
+  storeId,
+});
+
 // Sanitizes the payload's storeId and fills in the container's default options.
 const withContainerDefaults = (
   state: State,
@@ -91,17 +108,7 @@ const withContainerDefaults = (
     storeId,
     payload.listType as ListType,
   );
-  return {
-    ...payload,
-    cleanAllCookies:
-      payload.cleanAllCookies !== undefined
-        ? payload.cleanAllCookies
-        : defaultOptions.cleanAllCookies,
-    cleanSiteData: payload.cleanSiteData
-      ? payload.cleanSiteData
-      : defaultOptions.cleanSiteData || [],
-    storeId,
-  };
+  return applyContainerDefaults(payload, storeId, defaultOptions);
 };
 
 export const addExpression =
@@ -125,17 +132,58 @@ export const addExpressions =
       ...state.lists,
     };
     const stateSoFar: State = { ...state, lists };
+    const defaultCache = new Map<string, Expression>();
+    const seenDefaults = new Set<string>();
+    const useDefaultFallback = Boolean(
+      getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
+    );
+    const getCachedDefault = (storeId: string, listType: ListType) => {
+      const key = `${storeId}\0${listType}`;
+      let defaultOptions = defaultCache.get(key);
+      if (!defaultOptions) {
+        defaultOptions = getContainerExpressionDefault(
+          stateSoFar,
+          storeId,
+          listType,
+        );
+        defaultCache.set(key, defaultOptions);
+      }
+      return defaultOptions;
+    };
     const payload = payloads.map((p) => {
-      const exp = withContainerDefaults(stateSoFar, p);
-      const list = lists[exp.storeId] ?? [];
-      if (
-        exp.expression.startsWith('_Default:') &&
-        !list.some((e) => e.expression === exp.expression)
-      ) {
-        lists[exp.storeId] = [
-          ...list,
-          { ...exp, listType: exp.listType || ListType.WHITE },
-        ];
+      const storeId = getStoreId(state, p.storeId);
+      const exp = applyContainerDefaults(
+        p,
+        storeId,
+        getCachedDefault(storeId, p.listType as ListType),
+      );
+      if (exp.expression.startsWith('_Default:')) {
+        const defaultKey = `${storeId}\0${exp.expression}`;
+        if (!seenDefaults.has(defaultKey)) {
+          seenDefaults.add(defaultKey);
+          const list = lists[storeId] ?? [];
+          if (!list.some((e) => e.expression === exp.expression)) {
+            const addedDefault: Expression = {
+              ...exp,
+              listType: exp.listType || ListType.WHITE,
+            };
+            lists[storeId] = [addedDefault, ...list];
+            if (
+              addedDefault.expression === `_Default:${addedDefault.listType}`
+            ) {
+              const suffix = `\0${addedDefault.listType}`;
+              defaultCache.set(`${storeId}${suffix}`, addedDefault);
+              if (storeId === 'default' && useDefaultFallback) {
+                // Containers that cached the empty fallback now inherit this default.
+                for (const [key, cached] of defaultCache) {
+                  if (key.endsWith(suffix) && cached.expression === '') {
+                    defaultCache.set(key, addedDefault);
+                  }
+                }
+              }
+            }
+          }
+        }
       }
       return exp;
     });

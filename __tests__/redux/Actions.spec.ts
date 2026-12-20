@@ -10,6 +10,7 @@ import {
 import { initialState } from '../../src/redux/State';
 import createStore from '../../src/redux/Store';
 import * as BrowserActionService from '../../src/services/BrowserActionService';
+import * as Libs from '../../src/services/Libs';
 import {
   browserName,
   ListType,
@@ -177,5 +178,208 @@ describe('addExpressions', () => {
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith(store.getState());
     spy.mockRestore();
+  });
+
+  it('should resolve container defaults at most once per storeId and listType', () => {
+    const spy = jest.spyOn(Libs, 'getContainerExpressionDefault');
+    const batch: Expression[] = [
+      { expression: 'a.com', listType: white, storeId: 'default' },
+      { expression: 'b.com', listType: white, storeId: 'firefox-default' },
+      { expression: 'c.com', listType: white, storeId: 'default' },
+      { expression: 'd.com', listType: grey, storeId: 'default' },
+      { expression: 'e.com', listType: grey, storeId: 'firefox-default' },
+      { expression: 'f.com', listType: white, storeId: 'firefox-container-1' },
+      { expression: 'g.com', listType: white, storeId: 'firefox-container-1' },
+    ];
+    const store = createStore(state);
+    store.dispatch(addExpressions(batch));
+
+    // Only three unique sanitized (storeId, listType) pairs exist in the batch.
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect(spy).toHaveBeenCalledWith(expect.anything(), 'default', white);
+    expect(spy).toHaveBeenCalledWith(expect.anything(), 'default', grey);
+    expect(spy).toHaveBeenCalledWith(
+      expect.anything(),
+      'firefox-container-1',
+      white,
+    );
+    spy.mockRestore();
+  });
+
+  it('should propagate default-store _Default:<listType> to containers without own defaults during a batch', () => {
+    const baseState: State = {
+      ...state,
+      lists: {
+        'firefox-container-2': [
+          {
+            cleanAllCookies: true,
+            cleanSiteData: [SiteDataType.LOCALSTORAGE],
+            expression: '_Default:WHITE',
+            id: 'c2-white-default',
+            listType: white,
+            storeId: 'firefox-container-2',
+          },
+        ],
+      },
+    };
+    const batch: Expression[] = [
+      // Primes the cache for container-1 with the empty CAD fallback.
+      {
+        expression: 'before-default.com',
+        listType: white,
+        storeId: 'firefox-container-1',
+      },
+      // Primes the cache for container-2 with its own stored default.
+      {
+        expression: 'c2-before.com',
+        listType: white,
+        storeId: 'firefox-container-2',
+      },
+      // First _Default:WHITE for default sets the fallback for containers without one.
+      {
+        cleanAllCookies: false,
+        cleanSiteData: [SiteDataType.CACHE],
+        expression: '_Default:WHITE',
+        listType: white,
+        storeId: 'firefox-default',
+      },
+      // Duplicate _Default:WHITE for default must be ignored.
+      {
+        cleanAllCookies: true,
+        cleanSiteData: [SiteDataType.PLUGINDATA],
+        expression: '_Default:WHITE',
+        listType: white,
+        storeId: 'default',
+      },
+      // Previously cached container-1 now inherits default's _Default:WHITE.
+      {
+        expression: 'after-default.com',
+        listType: white,
+        storeId: 'firefox-container-1',
+      },
+      // Container-2 keeps its own stored default.
+      {
+        expression: 'c2-after.com',
+        listType: white,
+        storeId: 'firefox-container-2',
+      },
+      // Unseen container-3 also inherits default's _Default:WHITE.
+      {
+        expression: 'c3-after.com',
+        listType: white,
+        storeId: 'firefox-container-3',
+      },
+      // Container-1 adds its own _Default:WHITE (inheriting cleanAllCookies from default).
+      {
+        cleanSiteData: [SiteDataType.INDEXEDDB],
+        expression: '_Default:WHITE',
+        listType: white,
+        storeId: 'firefox-container-1',
+      },
+      // Duplicate _Default:WHITE for container-1 must be ignored.
+      {
+        cleanAllCookies: true,
+        cleanSiteData: [SiteDataType.SERVICEWORKERS],
+        expression: '_Default:WHITE',
+        listType: white,
+        storeId: 'firefox-container-1',
+      },
+      // Subsequent container-1 expressions use container-1's own default.
+      {
+        expression: 'after-c1-default.com',
+        listType: white,
+        storeId: 'firefox-container-1',
+      },
+      // GREY in container-1 is unaffected by default's _Default:WHITE.
+      {
+        expression: 'c1-grey.com',
+        listType: grey,
+        storeId: 'firefox-container-1',
+      },
+    ];
+
+    const batched = createStore(baseState);
+    batched.dispatch(addExpressions(batch));
+    const oneByOne = createStore(baseState);
+    batch.forEach((p) => oneByOne.dispatch(addExpression(p)));
+
+    const { lists } = batched.getState();
+    expect(withoutIds(lists)).toEqual(withoutIds(oneByOne.getState().lists));
+
+    const find = (storeId: string, expression: string) =>
+      lists[storeId].find((e) => e.expression === expression);
+    expect(find('firefox-container-1', 'before-default.com')).toMatchObject({
+      cleanAllCookies: undefined,
+      cleanSiteData: [],
+    });
+    expect(find('firefox-container-1', 'after-default.com')).toMatchObject({
+      cleanAllCookies: false,
+      cleanSiteData: [SiteDataType.CACHE],
+    });
+    expect(find('firefox-container-2', 'c2-after.com')).toMatchObject({
+      cleanAllCookies: true,
+      cleanSiteData: [SiteDataType.LOCALSTORAGE],
+    });
+    expect(find('firefox-container-3', 'c3-after.com')).toMatchObject({
+      cleanAllCookies: false,
+      cleanSiteData: [SiteDataType.CACHE],
+    });
+    expect(find('firefox-container-1', 'after-c1-default.com')).toMatchObject({
+      cleanAllCookies: false,
+      cleanSiteData: [SiteDataType.INDEXEDDB],
+    });
+    expect(find('firefox-container-1', 'c1-grey.com')).toMatchObject({
+      cleanAllCookies: undefined,
+      cleanSiteData: [],
+    });
+  });
+
+  it('should not propagate default-store defaults to non-default stores when contextual identities are disabled', () => {
+    const noContainersState: State = {
+      ...state,
+      lists: {},
+      settings: {
+        ...state.settings,
+        [SettingID.CONTEXTUAL_IDENTITIES]: {
+          name: SettingID.CONTEXTUAL_IDENTITIES,
+          value: false,
+        },
+      },
+    };
+    const batch: Expression[] = [
+      {
+        expression: 'private-before.com',
+        listType: white,
+        storeId: 'firefox-private',
+      },
+      {
+        cleanAllCookies: false,
+        cleanSiteData: [SiteDataType.CACHE],
+        expression: '_Default:WHITE',
+        listType: white,
+        storeId: 'default',
+      },
+      {
+        expression: 'private-after.com',
+        listType: white,
+        storeId: 'firefox-private',
+      },
+    ];
+
+    const batched = createStore(noContainersState);
+    batched.dispatch(addExpressions(batch));
+    const oneByOne = createStore(noContainersState);
+    batch.forEach((p) => oneByOne.dispatch(addExpression(p)));
+
+    const { lists } = batched.getState();
+    expect(withoutIds(lists)).toEqual(withoutIds(oneByOne.getState().lists));
+    expect(
+      lists['firefox-private'].find(
+        (e) => e.expression === 'private-after.com',
+      ),
+    ).toMatchObject({
+      cleanAllCookies: undefined,
+      cleanSiteData: [],
+    });
   });
 });
