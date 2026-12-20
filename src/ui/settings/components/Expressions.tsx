@@ -75,6 +75,50 @@ class InitialState {
 
 class Expressions extends React.Component<ExpressionProps> {
   public state = new InitialState();
+  private matchedExpressionsCache?: {
+    lists: StoreIdToExpressionList;
+    storeId: string;
+    expressionInput: string;
+    result: ReadonlyArray<Expression>;
+  };
+
+  private emptyElementCache?: {
+    text: string;
+    element: React.JSX.Element;
+  };
+
+  private getMemoizedExpressions(
+    lists: StoreIdToExpressionList,
+    storeId: string,
+    expressionInput: string,
+  ): ReadonlyArray<Expression> {
+    const cached = this.matchedExpressionsCache;
+    if (
+      cached &&
+      cached.lists === lists &&
+      cached.storeId === storeId &&
+      cached.expressionInput === expressionInput
+    ) {
+      return cached.result;
+    }
+    const result = getMatchedExpressions(lists, storeId, expressionInput, true);
+    this.matchedExpressionsCache = {
+      lists,
+      storeId,
+      expressionInput,
+      result,
+    };
+    return result;
+  }
+
+  private getMemoizedEmptyElement(text: string): React.JSX.Element {
+    if (this.emptyElementCache?.text === text) {
+      return this.emptyElementCache.element;
+    }
+    const element = <span>{text}</span>;
+    this.emptyElementCache = { text, element };
+    return element;
+  }
 
   // Import the expressions into the list
   public importExpressions(importFile: File | undefined) {
@@ -641,22 +685,19 @@ class Expressions extends React.Component<ExpressionProps> {
             expressionColumnTitle={browser.i18n.getMessage(
               'domainExpressionsText',
             )}
-            expressions={getMatchedExpressions(
+            expressions={this.getMemoizedExpressions(
               lists,
               storeId,
               this.state.expressionInput,
-              true,
             )}
             storeId={storeId}
-            emptyElement={
-              <span>
-                {browser.i18n.getMessage(
-                  this.state.expressionInput.trim().length === 0
-                    ? 'noExpressionsText'
-                    : 'noSearchExpressionsFound',
-                )}
-              </span>
-            }
+            emptyElement={this.getMemoizedEmptyElement(
+              browser.i18n.getMessage(
+                this.state.expressionInput.trim().length === 0
+                  ? 'noExpressionsText'
+                  : 'noSearchExpressionsFound',
+              ),
+            )}
           />
         </div>
       </div>

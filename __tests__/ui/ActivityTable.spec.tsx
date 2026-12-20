@@ -319,4 +319,60 @@ describe('ActivityTable', () => {
     });
     expect(screen.getByText(/noCleanupLogText/)).toBeTruthy();
   });
+
+  it('caches entry summaries across accordion toggles and store updates', () => {
+    const firstStoreIds: ActivityLog['storeIds'] = {
+      default: [
+        cleaned(cookie('a', { hostname: 'alpha.example.com' })),
+        cleaned(cookie('b', { hostname: 'beta.example.com' })),
+      ],
+    };
+    const readStoreIds = jest.fn(() => firstStoreIds);
+    const firstLog = activity(2, firstStoreIds);
+    Object.defineProperty(firstLog, 'storeIds', {
+      configurable: true,
+      enumerable: true,
+      get: readStoreIds,
+    });
+    const secondLog = activity(1, {
+      default: [cleaned(cookie('c', { hostname: 'gamma.example.com' }))],
+    });
+
+    const { unmount } = renderWithStore(<ActivityTable />, {
+      state: { activityLog: [firstLog, secondLog] },
+    });
+    expect(readStoreIds).toHaveBeenCalledTimes(1);
+    expect(toggles()[0].textContent).toContain(
+      'notificationContent:2|2|alpha.example.com, beta.example.com',
+    );
+
+    // Expanding and collapsing a sibling entry must not rescan firstLog.
+    fireEvent.click(toggles()[1]);
+    fireEvent.click(toggles()[1]);
+    expect(readStoreIds).toHaveBeenCalledTimes(1);
+    expect(toggles()[0].textContent).toContain(
+      'notificationContent:2|2|alpha.example.com, beta.example.com',
+    );
+
+    // Removing another entry updates Redux state without rescanning firstLog.
+    fireEvent.click(screen.getAllByTitle('removeActivityLogEntryText')[1]);
+    expect(readStoreIds).toHaveBeenCalledTimes(1);
+    expect(toggles()).toHaveLength(1);
+    unmount();
+
+    // A new ActivityLog computes its own summary while firstLog stays cached.
+    const thirdLog = activity(3, {
+      default: [cleaned(cookie('d', { hostname: 'delta.example.com' }))],
+    });
+    renderWithStore(<ActivityTable />, {
+      state: { activityLog: [thirdLog, firstLog] },
+    });
+    expect(readStoreIds).toHaveBeenCalledTimes(1);
+    expect(toggles()[0].textContent).toContain(
+      'notificationContent:1|1|delta.example.com',
+    );
+    expect(toggles()[1].textContent).toContain(
+      'notificationContent:2|2|alpha.example.com, beta.example.com',
+    );
+  });
 });

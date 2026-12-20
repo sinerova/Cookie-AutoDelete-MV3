@@ -49,7 +49,16 @@ const trimDotAndStar = (str: string) => {
   return trimmed;
 };
 
-class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
+const couldBeIpAddress = (domain: string): boolean => {
+  if (!domain) return false;
+  const first = domain.charCodeAt(0);
+  return (first >= 48 && first <= 57) || domain.includes(':');
+};
+
+class ExpressionOptions extends React.PureComponent<
+  ExpressionOptionsProps,
+  InitialState
+> {
   public state = new InitialState();
 
   public async componentDidMount() {
@@ -135,6 +144,9 @@ class ExpressionOptions extends React.Component<ExpressionOptionsProps> {
       }
       if (allCookies) {
         cookies = allCookies.filter((cookie) => {
+          if (!couldBeIpAddress(cookie.domain)) {
+            return false;
+          }
           try {
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
             // @ts-ignore Union types of IPv4 and IPv6 not compatible.
