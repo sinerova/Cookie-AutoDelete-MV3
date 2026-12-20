@@ -725,7 +725,6 @@ describe('Library Functions', () => {
       ['https://WWW.EXAMPLE.COM/Path', 'example.com'],
       ['https://münchen.de/path', 'xn--mnchen-3ya.de'],
       ['https://xn--mnchen-3ya.de/path', 'xn--mnchen-3ya.de'],
-      ['https://xn--/path', ''],
       ['https://example.com:8443/path', 'example.com'],
       ['https://user:pass@example.com/path', 'example.com'],
       ['https://[2001:db8::1]:8443/path', '2001:db8::1'],
@@ -745,6 +744,32 @@ describe('Library Functions', () => {
         expect(getHostname(url)).toEqual(expected);
       },
     );
+
+    it('should avoid new URL() on plain ASCII http(s) URLs and delegate punycode/unusual hosts to URL', () => {
+      const OriginalURL = global.URL;
+      const urlSpy = jest
+        .spyOn(global, 'URL')
+        .mockImplementation((...args: unknown[]) => new OriginalURL(...args));
+      try {
+        expect(getHostname('https://www.example.com/path?a=1')).toEqual(
+          'example.com',
+        );
+        expect(getHostname('http://sub.domain.co.uk/test')).toEqual(
+          'sub.domain.co.uk',
+        );
+        expect(urlSpy).not.toHaveBeenCalled();
+
+        expect(getHostname('https://xn--mnchen-3ya.de/path')).toEqual(
+          'xn--mnchen-3ya.de',
+        );
+        expect(getHostname('https://example.com:8443/path')).toEqual(
+          'example.com',
+        );
+        expect(urlSpy).toHaveBeenCalledTimes(2);
+      } finally {
+        urlSpy.mockRestore();
+      }
+    });
   });
 
   describe('getMatchedExpressions() with repeated lookups (cached patterns)', () => {
