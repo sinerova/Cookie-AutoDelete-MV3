@@ -333,6 +333,24 @@ describe('Library Functions', () => {
       expect(extractMainDomain('sub.vk.com')).toEqual('vk.com');
       expect(extractMainDomain('support.hp.com')).toEqual('hp.com');
     });
+
+    it.each([
+      ['sub.example.com..', 'example.com.'],
+      ['..sub.example.co.uk..', 'example.co.uk.'],
+      ['..domain.com', 'domain.com'],
+      ['.', '.'],
+      ['...', '.'],
+      ['.local.', 'local.'],
+      ['a.b.example.co.uk', 'example.co.uk'],
+      ['example.co.uk', 'example.co.uk'],
+      ['.co.uk', 'co.uk'],
+      ['sub.example.school.nz', 'example.school.nz'],
+      ['sub.example.notinsld.uk', 'notinsld.uk'],
+      ['a..com', '.com'],
+      ['a..co.uk', '.co.uk'],
+    ])('should extract %p as %p (edge-case parity)', (input, expected) => {
+      expect(extractMainDomain(input)).toEqual(expected);
+    });
   });
 
   describe('getAllCookiesForDomain()', () => {
@@ -694,6 +712,39 @@ describe('Library Functions', () => {
       expect(getHostname('https://www.com')).toEqual('www.com');
       expect(getHostname('https://www2.org')).toEqual('www2.org');
     });
+
+    it.each([
+      // Plain lowercase ASCII fast-path cases
+      ['https://example.com?a=1', 'example.com'],
+      ['https://example.com#section', 'example.com'],
+      ['https://medium.com/@user/post', 'medium.com'],
+      ['https://en.wikipedia.org/wiki/Category:Cats', 'en.wikipedia.org'],
+      ['http://localhost/app', 'localhost'],
+      ['https://123.example.com/path', '123.example.com'],
+      // Fallback-to-URL cases (uppercase, IDN/punycode, ports, credentials, IPv6, IPv4/numeric, dots, backslash)
+      ['https://WWW.EXAMPLE.COM/Path', 'example.com'],
+      ['https://münchen.de/path', 'xn--mnchen-3ya.de'],
+      ['https://xn--mnchen-3ya.de/path', 'xn--mnchen-3ya.de'],
+      ['https://xn--/path', ''],
+      ['https://example.com:8443/path', 'example.com'],
+      ['https://user:pass@example.com/path', 'example.com'],
+      ['https://[2001:db8::1]:8443/path', '2001:db8::1'],
+      ['http://0177.0.0.1/', '127.0.0.1'],
+      ['http://0x7f.1/', '127.0.0.1'],
+      ['http://2130706433/', '127.0.0.1'],
+      ['http://a.123/', ''],
+      ['https://example.com./path', 'example.com.'],
+      ['https://.example.com/path', '.example.com'],
+      ['https://example..com/path', 'example..com'],
+      ['https://example.com\\path', 'example.com'],
+      ['https:///empty-host', 'empty-host'],
+      ['https://', ''],
+    ])(
+      'should parse %p to %p across ASCII fast path and URL fallback',
+      (url, expected) => {
+        expect(getHostname(url)).toEqual(expected);
+      },
+    );
   });
 
   describe('getMatchedExpressions() with repeated lookups (cached patterns)', () => {
@@ -1435,6 +1486,51 @@ describe('Library Functions', () => {
       ).resolves.toEqual(false);
       expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
     });
+    it('should deduplicate concurrent in-flight probes', async () => {
+      let resolveProbe!: (value: never) => void;
+      when(global.browser.cookies.getAll)
+        .calledWith({ domain: '' })
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              resolveProbe = resolve;
+            }) as never,
+        );
+      const cache = { browserDetect: browserName.Firefox };
+      const first = isFirstPartyIsolate(cache);
+      const second = isFirstPartyIsolate(cache);
+      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
+      resolveProbe([] as never);
+      await expect(Promise.all([first, second])).resolves.toEqual([
+        false,
+        false,
+      ]);
+    });
+    it('should allow a fresh probe if clearFirstPartyIsolateCache is called mid-flight', async () => {
+      let resolveFirst!: (value: never) => void;
+      when(global.browser.cookies.getAll)
+        .calledWith({ domain: '' })
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              resolveFirst = resolve;
+            }) as never,
+        )
+        .mockRejectedValueOnce(new Error('firstPartyDomain') as never);
+
+      const cache = { browserDetect: browserName.Firefox };
+      const first = isFirstPartyIsolate(cache);
+      clearFirstPartyIsolateCache();
+      const second = await isFirstPartyIsolate(cache);
+      expect(second).toBe(true);
+      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2);
+
+      // Settling the stale probe must not overwrite the newer cached value.
+      resolveFirst([] as never);
+      await expect(first).resolves.toBe(false);
+      await expect(isFirstPartyIsolate(cache)).resolves.toBe(true);
+      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('localFileToRegex()', () => {
@@ -1588,6 +1684,23 @@ describe('Library Functions', () => {
         '[::1]',
       ]);
     });
+    it('should return cleanup domains from www.example.com for Chrome', () => {
+      expect(
+        prepareCleanupDomains('www.example.com', browserName.Chrome),
+      ).toEqual(['http://www.example.com', 'https://www.example.com']);
+    });
+
+    it('should treat digit-prefixed hostnames as domains rather than IPs', () => {
+      expect(
+        prepareCleanupDomains('123.example.com', browserName.Firefox),
+      ).toEqual([
+        '123.example.com',
+        '.123.example.com',
+        'www.123.example.com',
+        '.www.123.example.com',
+      ]);
+    });
+
     it('should return proper IPv6 address for Chrome', () => {
       expect(prepareCleanupDomains('::1', browserName.Chrome)).toEqual([
         'http://[::1]',

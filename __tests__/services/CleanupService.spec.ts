@@ -689,6 +689,100 @@ describe('CleanupService', () => {
           ffResult.cachedResults.browsingDataCleanup[SiteDataType.LOCALSTORAGE],
         ).toEqual(expect.arrayContaining(['test.com']));
       });
+
+      it('should clean multiple cookie stores concurrently while preserving deterministic order and per-store error isolation', async () => {
+        const contextState = {
+          ...firefoxState,
+          cache: {
+            ...firefoxState.cache,
+            'firefox-default': 'default',
+            'firefox-container-1': 'Personal',
+          },
+          settings: {
+            ...firefoxState.settings,
+            [SettingID.CONTEXTUAL_IDENTITIES]: {
+              name: SettingID.CONTEXTUAL_IDENTITIES,
+              value: true,
+            },
+          },
+        };
+        const containerCookie: CookiePropertiesCleanup = {
+          ...mockCookie,
+          domain: 'container.example',
+          hostname: 'container.example',
+          mainDomain: 'container.example',
+          preparedCookieDomain: 'https://container.example/',
+          storeId: 'firefox-container-1',
+        };
+        when(global.browser.cookies.getAll)
+          .calledWith({
+            firstPartyDomain: undefined,
+            partitionKey: {},
+            storeId: 'firefox-default',
+          })
+          .mockResolvedValue([mockCookie] as never);
+        when(global.browser.cookies.getAll)
+          .calledWith({
+            firstPartyDomain: undefined,
+            partitionKey: {},
+            storeId: 'firefox-container-1',
+          })
+          .mockResolvedValue([containerCookie] as never);
+
+        let rejectDefault!: (err: Error) => void;
+        let resolveContainer!: (val: unknown) => void;
+        let startedCount = 0;
+        let markBothStarted!: () => void;
+        const bothStarted = new Promise<void>((resolve) => {
+          markBothStarted = resolve;
+        });
+        const onStart = () => {
+          startedCount++;
+          if (startedCount === 2) markBothStarted();
+        };
+        global.browser.cookies.remove.mockReset();
+        when(global.browser.cookies.remove)
+          .calledWith(expect.objectContaining({ storeId: 'firefox-default' }))
+          .mockImplementationOnce(() => {
+            onStart();
+            return new Promise((_resolve, reject) => {
+              rejectDefault = reject;
+            }) as never;
+          });
+        when(global.browser.cookies.remove)
+          .calledWith(
+            expect.objectContaining({ storeId: 'firefox-container-1' }),
+          )
+          .mockImplementationOnce(() => {
+            onStart();
+            return new Promise((resolve) => {
+              resolveContainer = resolve;
+            }) as never;
+          });
+
+        const opPromise = cleanCookiesOperation(contextState, {
+          greyCleanup: false,
+          ignoreOpenTabs: true,
+        });
+        // Wait until both stores have started cookies.remove before either settles.
+        await bothStarted;
+        expect(global.browser.cookies.remove).toHaveBeenCalledTimes(2);
+
+        // Settle second store first, then fail first store.
+        resolveContainer({});
+        rejectDefault(new Error('default-store-failed'));
+
+        const result = await opPromise;
+        expect(spyLib.throwErrorNotification).toHaveBeenCalledTimes(1);
+        expect(Object.keys(result.cachedResults.storeIds)).toEqual([
+          'firefox-default',
+          'firefox-container-1',
+        ]);
+        expect(result.setOfDeletedDomainCookies).toEqual([
+          'test.com (default)',
+          'container.example (Personal)',
+        ]);
+      });
     });
 
     describe('via Chrome Browser (Only specifics)', () => {
@@ -821,6 +915,33 @@ describe('CleanupService', () => {
         false,
       );
       expect(spyBrowserDetect).toHaveBeenCalledTimes(1);
+    });
+
+    it('should deduplicate repeated domains and reuse a shared preparedDomainsCache', async () => {
+      when(global.browser.browsingData.remove)
+        .calledWith(expect.any(Object), expect.any(Object))
+        .mockResolvedValue(undefined as never);
+      const cache = new Map<string, string[]>();
+      const dupes = [mockCleanReasonObj, { ...mockCleanReasonObj }];
+      const first = await cleanSiteData(
+        sampleState,
+        SiteDataType.CACHE,
+        dupes,
+        browserName.Firefox,
+        false,
+        cache,
+      );
+      const second = await cleanSiteData(
+        sampleState,
+        SiteDataType.CACHE,
+        dupes,
+        browserName.Firefox,
+        false,
+        cache,
+      );
+      expect(first).toEqual(['youtube.com']);
+      expect(second).toEqual(['youtube.com']);
+      expect(spyLib.prepareCleanupDomains).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1734,6 +1855,69 @@ describe('CleanupService', () => {
       expect(result.reason).toBe(ReasonKeep.MatchedExpression);
       expect(result.cleanCookie).toBe(false);
     });
+
+    it('should skip cadLog when debug mode is disabled', () => {
+      spyLib.cadLog.mockClear();
+      isSafeToClean(sampleState, mockCookie, cleanupProperties);
+      expect(spyLib.cadLog).not.toHaveBeenCalled();
+    });
+
+    it('should log via cadLog when debug mode is enabled across clean reasons', () => {
+      const debugState = {
+        ...expiredState,
+        settings: {
+          ...expiredState.settings,
+          [SettingID.DEBUG_MODE]: { name: SettingID.DEBUG_MODE, value: true },
+        },
+      };
+      spyLib.cadLog.mockClear();
+      // CAD cookie
+      isSafeToClean(
+        debugState,
+        {
+          ...mockCookie,
+          name: CADCOOKIENAME,
+          hostname: 'youtube.com',
+          mainDomain: 'youtube.com',
+        },
+        cleanupProperties,
+      );
+      // Expired cookie
+      isSafeToClean(
+        debugState,
+        { ...mockCookie, expirationDate: 12345, session: false },
+        cleanupProperties,
+      );
+      // Startup unmatched
+      isSafeToClean(
+        debugState,
+        { ...mockCookie, hostname: 'nomatch.com', mainDomain: 'nomatch.com' },
+        { ...cleanupProperties, greyCleanup: true },
+      );
+      // Startup greylist
+      isSafeToClean(
+        debugState,
+        {
+          ...mockCookie,
+          hostname: 'facebook.com',
+          mainDomain: 'facebook.com',
+          storeId: 'firefox-container-1',
+        },
+        { ...cleanupProperties, greyCleanup: true },
+      );
+      // Unchecked cookie name
+      isSafeToClean(
+        debugState,
+        {
+          ...mockCookie,
+          hostname: 'examplewithcookiename.com',
+          mainDomain: 'examplewithcookiename.com',
+          name: 'other',
+        },
+        cleanupProperties,
+      );
+      expect(spyLib.cadLog).toHaveBeenCalled();
+    });
   });
 
   describe('otherBrowsingDataCleanup()', () => {
@@ -1886,14 +2070,50 @@ describe('CleanupService', () => {
         ),
       ).toEqual([SiteDataType.CACHE, SiteDataType.SERVICEWORKERS]);
     });
+
+    it('should share prepared cleanup domains across all enabled site data types', async () => {
+      const objects: CleanReasonObject[] = [
+        {
+          cached: false,
+          cleanCookie: true,
+          cookie: { ...mockCookie, domain: '.shared.com' },
+          openTabStatus: OpenTabStatus.TabsWasNotIgnored,
+          reason: ReasonClean.NoMatchedExpression,
+        },
+      ];
+      await otherBrowsingDataCleanup(
+        {
+          ...ffState,
+          settings: {
+            ...initialState.settings,
+            [SettingID.CLEANUP_CACHE]: {
+              name: SettingID.CLEANUP_CACHE,
+              value: true,
+            },
+            [SettingID.CLEANUP_LOCALSTORAGE]: {
+              name: SettingID.CLEANUP_LOCALSTORAGE,
+              value: true,
+            },
+            [SettingID.CLEANUP_INDEXEDDB]: {
+              name: SettingID.CLEANUP_INDEXEDDB,
+              value: true,
+            },
+          },
+        },
+        objects,
+      );
+      expect(spyLib.prepareCleanupDomains).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('prepareCookie()', () => {
-    it('should call all three relevant functions by default', () => {
+    it('should call all three relevant functions by default and skip cadLog when debug is false', () => {
+      spyLib.cadLog.mockClear();
       prepareCookie(mockCookie as browser.cookies.Cookie);
       expect(spyLib.prepareCookieDomain).toHaveBeenCalledTimes(1);
       expect(spyLib.getHostname).toHaveBeenCalledTimes(1);
       expect(spyLib.extractMainDomain).toHaveBeenCalledTimes(1);
+      expect(spyLib.cadLog).not.toHaveBeenCalled();
     });
 
     it('should only call one function for all three properties if it is a local file', () => {
@@ -1982,6 +2202,51 @@ describe('CleanupService', () => {
         false,
       );
       expect(spyBrowserDetect).toHaveBeenCalledTimes(1);
+    });
+
+    it('should skip i18n formatting and notifications when manual is false', async () => {
+      when(global.browser.browsingData.remove)
+        .calledWith(expect.any(Object), expect.any(Object))
+        .mockResolvedValue(undefined as never);
+      global.browser.i18n.getMessage.mockClear();
+      spyLib.showNotification.mockClear();
+      await removeSiteData(
+        sampleState,
+        SiteDataType.CACHE,
+        browserName.Firefox,
+        ['example.com', 'test.com'],
+        false,
+        false,
+      );
+      expect(global.browser.i18n.getMessage).not.toHaveBeenCalled();
+      expect(spyLib.showNotification).not.toHaveBeenCalled();
+    });
+
+    it('should show notification when manual is true and manual notifications are enabled', async () => {
+      jest.useFakeTimers();
+      try {
+        when(global.browser.browsingData.remove)
+          .calledWith(expect.any(Object), expect.any(Object))
+          .mockResolvedValue(undefined as never);
+        global.browser.i18n.getMessage.mockClear();
+        spyLib.showNotification.mockClear();
+        await removeSiteData(
+          sampleState,
+          SiteDataType.CACHE,
+          browserName.Firefox,
+          ['example.com'],
+          false,
+          true,
+        );
+        expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
+          'activityLogSiteDataDomainsText',
+          [expect.any(String), 'example.com'],
+        );
+        expect(spyLib.showNotification).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.clearAllTimers();
+        jest.useRealTimers();
+      }
     });
   });
 

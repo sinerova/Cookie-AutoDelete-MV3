@@ -43,6 +43,21 @@ import {
   browserName,
 } from '../typings/Enums';
 
+const openTabDomainSets = new WeakMap<readonly string[], Set<string>>();
+
+const hasOpenTabDomain = (
+  domains: readonly string[] | undefined,
+  mainDomain: string,
+): boolean => {
+  if (!domains || domains.length === 0) return false;
+  let set = openTabDomainSets.get(domains);
+  if (!set) {
+    set = new Set(domains);
+    openTabDomainSets.set(domains, set);
+  }
+  return set.has(mainDomain);
+};
+
 /** Prepare a cookie for deletion */
 export const prepareCookie = (
   cookie: browser.cookies.Cookie,
@@ -63,19 +78,21 @@ export const prepareCookie = (
     );
     cookieProperties.mainDomain = extractMainDomain(cookieProperties.hostname);
   }
-  cadLog(
-    {
-      msg: 'CleanupService.prepareCookie: results',
-      x: {
-        domain: cookie.domain,
-        path: cookie.path,
-        preparedCookieDomain: cookieProperties.preparedCookieDomain,
-        mainDomain: cookieProperties.mainDomain,
-        hostname: cookieProperties.hostname,
+  if (debug) {
+    cadLog(
+      {
+        msg: 'CleanupService.prepareCookie: results',
+        x: {
+          domain: cookie.domain,
+          path: cookie.path,
+          preparedCookieDomain: cookieProperties.preparedCookieDomain,
+          mainDomain: cookieProperties.mainDomain,
+          hostname: cookieProperties.hostname,
+        },
       },
-    },
-    debug,
-  );
+      debug,
+    );
+  }
   return cookieProperties;
 };
 
@@ -95,36 +112,42 @@ export const isSafeToClean = (
     firstPartyDomain,
     session,
   } = cookieProperties;
-  const partialCookieInfo = {
-    mainDomain,
-    storeId,
-    hostname,
-    name,
-    expirationDate,
-    firstPartyDomain,
-    session,
-  };
+  const partialCookieInfo = debug
+    ? {
+        mainDomain,
+        storeId,
+        hostname,
+        name,
+        expirationDate,
+        firstPartyDomain,
+        session,
+      }
+    : undefined;
   const { greyCleanup, openTabDomains, ignoreOpenTabs } = cleanupProperties;
   const openTabStatus = ignoreOpenTabs
     ? OpenTabStatus.TabsWereIgnored
     : OpenTabStatus.TabsWasNotIgnored;
-  cadLog(
-    {
-      msg: 'CleanupService.isSafeToClean:  Properties Debug',
-      x: { partialCookieInfo, cleanupProperties, openTabStatus },
-    },
-    debug,
-  );
-
-  // Tests if the main domain is open on that specific storeId/container
-  if (openTabDomains[storeId]?.includes(mainDomain)) {
+  if (debug) {
     cadLog(
       {
-        msg: `CleanupService.isSafeToClean:  mainDomain found in openTabsDomain[${storeId}] - not cleaning.`,
-        x: { partialCookieInfo, openTabsInStoreId: openTabDomains[storeId] },
+        msg: 'CleanupService.isSafeToClean:  Properties Debug',
+        x: { partialCookieInfo, cleanupProperties, openTabStatus },
       },
       debug,
     );
+  }
+
+  // Tests if the main domain is open on that specific storeId/container
+  if (hasOpenTabDomain(openTabDomains[storeId], mainDomain)) {
+    if (debug) {
+      cadLog(
+        {
+          msg: `CleanupService.isSafeToClean:  mainDomain found in openTabsDomain[${storeId}] - not cleaning.`,
+          x: { partialCookieInfo, openTabsInStoreId: openTabDomains[storeId] },
+        },
+        debug,
+      );
+    }
     return {
       cached: false,
       cleanCookie: false,
@@ -151,16 +174,18 @@ export const isSafeToClean = (
           (matchedExpression.cleanSiteData &&
             matchedExpression.cleanSiteData.length !== 0))))
   ) {
-    cadLog(
-      {
-        msg: 'CleanupService.isSafeToClean:  Internal CAD Cookie.  Removing Cookie to trigger browsingData cleanups.',
-        x: {
-          partialCookieInfo,
-          cleanSiteData: matchedExpression.cleanSiteData,
+    if (debug) {
+      cadLog(
+        {
+          msg: 'CleanupService.isSafeToClean:  Internal CAD Cookie.  Removing Cookie to trigger browsingData cleanups.',
+          x: {
+            partialCookieInfo,
+            cleanSiteData: matchedExpression.cleanSiteData,
+          },
         },
-      },
-      debug,
-    );
+        debug,
+      );
+    }
     return {
       cached: false,
       cleanCookie: true,
@@ -177,16 +202,18 @@ export const isSafeToClean = (
   if (getSetting(state, SettingID.CLEAN_EXPIRED) as boolean) {
     const now = Math.ceil(Date.now() / 1000);
     if (expirationDate && expirationDate < now) {
-      cadLog(
-        {
-          msg: `CleanupService.isSafeToClean:  Cookie Expired since ${expirationDate}.  Date.now is ${now}`,
-          x: {
-            partialCookieInfo,
-            cleanSiteData: matchedExpression?.cleanSiteData,
+      if (debug) {
+        cadLog(
+          {
+            msg: `CleanupService.isSafeToClean:  Cookie Expired since ${expirationDate}.  Date.now is ${now}`,
+            x: {
+              partialCookieInfo,
+              cleanSiteData: matchedExpression?.cleanSiteData,
+            },
           },
-        },
-        debug,
-      );
+          debug,
+        );
+      }
       return {
         cached: false,
         cleanCookie: true,
@@ -202,13 +229,15 @@ export const isSafeToClean = (
 
   // Startup cleanup checks
   if (greyCleanup && !matchedExpression) {
-    cadLog(
-      {
-        msg: 'CleanupService.isSafeToClean:  unmatched and greyCleanup.  Safe to Clean',
-        x: partialCookieInfo,
-      },
-      debug,
-    );
+    if (debug) {
+      cadLog(
+        {
+          msg: 'CleanupService.isSafeToClean:  unmatched and greyCleanup.  Safe to Clean',
+          x: partialCookieInfo,
+        },
+        debug,
+      );
+    }
     return {
       cached: false,
       cleanCookie: true,
@@ -227,13 +256,15 @@ export const isSafeToClean = (
       (matchedExpression.cookieNames &&
         !matchedExpression.cookieNames.includes(cookieProperties.name)))
   ) {
-    cadLog(
-      {
-        msg: 'CleanupService.isSafeToClean:  greyCleanup - matching Expression and cookie name was unchecked.  Safe to Clean.',
-        x: { partialCookieInfo, matchedExpression },
-      },
-      debug,
-    );
+    if (debug) {
+      cadLog(
+        {
+          msg: 'CleanupService.isSafeToClean:  greyCleanup - matching Expression and cookie name was unchecked.  Safe to Clean.',
+          x: { partialCookieInfo, matchedExpression },
+        },
+        debug,
+      );
+    }
     return {
       cached: false,
       cleanCookie: true,
@@ -246,13 +277,15 @@ export const isSafeToClean = (
 
   // Normal cleanup checks
   if (!matchedExpression) {
-    cadLog(
-      {
-        msg: 'CleanupService.isSafeToClean:  unmatched Expression.  Safe to Clean.',
-        x: partialCookieInfo,
-      },
-      debug,
-    );
+    if (debug) {
+      cadLog(
+        {
+          msg: 'CleanupService.isSafeToClean:  unmatched Expression.  Safe to Clean.',
+          x: partialCookieInfo,
+        },
+        debug,
+      );
+    }
     return {
       cached: false,
       cleanCookie: true,
@@ -267,13 +300,15 @@ export const isSafeToClean = (
     matchedExpression.cookieNames &&
     !matchedExpression.cookieNames.includes(cookieProperties.name)
   ) {
-    cadLog(
-      {
-        msg: 'CleanupService.isSafeToClean:  matched Expression but unchecked cookie name.  Safe to Clean.',
-        x: { partialCookieInfo, matchedExpression },
-      },
-      debug,
-    );
+    if (debug) {
+      cadLog(
+        {
+          msg: 'CleanupService.isSafeToClean:  matched Expression but unchecked cookie name.  Safe to Clean.',
+          x: { partialCookieInfo, matchedExpression },
+        },
+        debug,
+      );
+    }
     return {
       cached: false,
       cleanCookie: true,
@@ -283,13 +318,15 @@ export const isSafeToClean = (
       reason: ReasonClean.MatchedExpressionButNoCookieName,
     };
   }
-  cadLog(
-    {
-      msg: 'CleanupService.isSafeToClean:  Matched Expression and cookie name.  Cookie stays!',
-      x: { partialCookieInfo, matchedExpression },
-    },
-    debug,
-  );
+  if (debug) {
+    cadLog(
+      {
+        msg: 'CleanupService.isSafeToClean:  Matched Expression and cookie name.  Cookie stays!',
+        x: { partialCookieInfo, matchedExpression },
+      },
+      debug,
+    );
+  }
   return {
     cached: false,
     cleanCookie: false,
@@ -307,29 +344,30 @@ export const cleanCookies = async (
 ): Promise<void> => {
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const promiseArr: Promise<unknown>[] = [];
-  markedForDeletion.forEach((obj) => {
+  for (const obj of markedForDeletion) {
     const cookieProperties = obj.cookie;
-    const cookieAPIProperties = returnOptionalCookieAPIAttributes(state, {
+    const cookieRemove = returnOptionalCookieAPIAttributes(state, {
       firstPartyDomain: cookieProperties.firstPartyDomain,
+      name: cookieProperties.name,
       partitionKey: cookieProperties.partitionKey,
       storeId: cookieProperties.storeId,
-    });
-    const cookieRemove = {
-      ...cookieAPIProperties,
-      name: cookieProperties.name,
       url: cookieProperties.preparedCookieDomain,
+    }) as {
+      name: string;
+      url: string;
     };
     // url: "http://domain.com" + cookies[i].path
-    cadLog(
-      {
-        msg: 'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
-        x: cookieRemove,
-      },
-      debug,
-    );
-    const promise = browser.cookies.remove(cookieRemove);
-    promiseArr.push(promise);
-  });
+    if (debug) {
+      cadLog(
+        {
+          msg: 'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
+          x: cookieRemove,
+        },
+        debug,
+      );
+    }
+    promiseArr.push(browser.cookies.remove(cookieRemove));
+  }
   await Promise.all(promiseArr);
 };
 
@@ -562,17 +600,16 @@ export const removeSiteData = async (
         [sd]: true,
       },
     );
-    showNotification(
-      {
+    if (manual && (getSetting(state, SettingID.NOTIFY_MANUAL) as boolean)) {
+      showNotification({
         duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
         msg: browser.i18n.getMessage('activityLogSiteDataDomainsText', [
           browser.i18n.getMessage(`${sd}Text`),
           domains.join(', '),
         ]),
         title: browser.i18n.getMessage('notificationTitleSiteData'),
-      },
-      manual && (getSetting(state, SettingID.NOTIFY_MANUAL) as boolean),
-    );
+      });
+    }
     return true;
   } catch (e: unknown) {
     cadLog(
@@ -609,6 +646,10 @@ export const otherBrowsingDataCleanup = async (
     (siteData) =>
       getSetting(state, `${siteDataToBrowser(siteData)}Cleanup` as SettingID),
   );
+  if (enabledTypes.length === 0) {
+    return browsingDataResult;
+  }
+  const preparedDomainsCache = new Map<string, string[]>();
   const results = await Promise.all(
     enabledTypes.map(async (siteData) => {
       const cleaned = await cleanSiteData(
@@ -617,6 +658,7 @@ export const otherBrowsingDataCleanup = async (
         isSafeToCleanObjects,
         state.cache.browserDetect,
         debug,
+        preparedDomainsCache,
       );
       return [siteData, cleaned] as const;
     }),
@@ -635,6 +677,7 @@ export const otherBrowsingDataCleanup = async (
  * @param cleanReasonObjects Objects returned from isSafeToClean()
  * @param bName - Browser Name per browserDetect() function
  * @param debug True if debug mode.
+ * @param preparedDomainsCache Optional per-run cache of prepareCleanupDomains() results.
  */
 export const cleanSiteData = async (
   state: State,
@@ -642,16 +685,33 @@ export const cleanSiteData = async (
   cleanReasonObjects: CleanReasonObject[],
   bName: browserName = detectBrowser(),
   debug: boolean,
+  preparedDomainsCache?: Map<string, string[]>,
 ): Promise<string[]> => {
-  const domains = cleanReasonObjects
-    .filter((obj) => filterSiteData(obj, siteData, debug))
-    .map((o) => o.cookie.domain)
-    .filter((domain) => domain.trim() !== '');
+  const matchedDomains = new Set<string>();
+  for (const obj of cleanReasonObjects) {
+    if (filterSiteData(obj, siteData, debug)) {
+      const domain = obj.cookie.domain;
+      if (domain.trim() !== '') {
+        matchedDomains.add(domain);
+      }
+    }
+  }
 
-  // Many cookies share a domain: prepare each domain once.
+  if (matchedDomains.size === 0) {
+    return [];
+  }
+
+  // Many cookies share a domain: prepare each domain once (and reuse across site data types).
   const cleanList = new Set<string>();
-  for (const domain of new Set(domains)) {
-    for (const d of prepareCleanupDomains(domain, bName)) cleanList.add(d);
+  for (const domain of matchedDomains) {
+    let prepared = preparedDomainsCache?.get(domain);
+    if (!prepared) {
+      prepared = prepareCleanupDomains(domain, bName);
+      preparedDomainsCache?.set(domain, prepared);
+    }
+    for (const d of prepared) {
+      cleanList.add(d);
+    }
   }
 
   if (cleanList.size > 0) {
@@ -664,7 +724,7 @@ export const cleanSiteData = async (
       false,
     );
     if (r) {
-      return domains;
+      return [...matchedDomains];
     }
   }
   return [];
@@ -786,7 +846,6 @@ export const cleanCookiesOperation = async (
   },
 ): Promise<Record<string, any>> => {
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
-  const deletedSiteDataArrays: ActivityLog['browsingDataCleanup'] = {};
   const setOfDeletedDomainCookies = new Set<string>();
   const cachedResults: Required<ActivityLog> = {
     dateTime: new Date().toString(),
@@ -857,7 +916,7 @@ export const cleanCookiesOperation = async (
 
   const nonPrivateSafeToCleanObjects: CleanReasonObject[] = [];
 
-  // Read every cookie jar at once, then clean them one by one in a fixed order.
+  // Read every cookie jar at once, then clean them in parallel and aggregate in a fixed order.
   const storeIds = [...cookieStoreIds];
   const cookiesOfStores = await Promise.all(
     storeIds.map(async (id) => {
@@ -884,134 +943,141 @@ export const cleanCookiesOperation = async (
     }),
   );
 
-  // Clean for each cookieStore jar
-  for (const [index, id] of storeIds.entries()) {
-    const cookies = cookiesOfStores[index];
+  // Clean each cookieStore jar concurrently, keeping results indexed by storeIds order.
+  const storeCleanupResults = await Promise.all(
+    storeIds.map(async (id, index) => {
+      const cookies = cookiesOfStores[index];
 
-    // No cookies from specified container.  Skip rest of cleanup.
-    if (!cookies || cookies.length === 0) continue;
+      // No cookies from specified container.  Skip rest of cleanup.
+      if (!cookies || cookies.length === 0) return undefined;
 
-    const isSafeToCleanObjects = cookies.map((cookie) => {
-      return isSafeToClean(
-        state,
-        prepareCookie(cookie, debug),
-        newCleanupProperties,
+      const isSafeToCleanObjects = cookies.map((cookie) =>
+        isSafeToClean(
+          state,
+          prepareCookie(cookie, debug),
+          newCleanupProperties,
+        ),
       );
-    });
 
-    if (debug) {
-      // We need deep copying object to as to not change actual cookies
-      const sanitized: CleanReasonObject[] = isSafeToCleanObjects.map((obj) => {
-        return {
-          ...obj,
-          cookie: {
-            ...obj.cookie,
-            value: '***',
+      if (debug) {
+        // We need deep copying object to as to not change actual cookies
+        const sanitized: CleanReasonObject[] = isSafeToCleanObjects.map(
+          (obj) => ({
+            ...obj,
+            cookie: {
+              ...obj.cookie,
+              value: '***',
+            },
+          }),
+        );
+        cadLog(
+          {
+            msg: 'CleanupService.cleanCookiesOperation:  isSafeToCleanObjects Result',
+            x: sanitized,
           },
-        };
-      });
-      cadLog(
-        {
-          msg: 'CleanupService.cleanCookiesOperation:  isSafeToCleanObjects Result',
-          x: sanitized,
-        },
-        debug,
-      );
-    }
-
-    const markedForDeletion = isSafeToCleanObjects.filter((obj) => {
-      const r = obj.cleanCookie && obj.cookie.hostname.trim() !== '';
-      cadLog(
-        {
-          msg: `CleanupService.cleanCookiesOperation: Clean Cookies returned ${r} for ${obj.cookie.hostname}`,
-        },
-        debug,
-      );
-      return r;
-    });
-
-    if (debug) {
-      // We need deep copying object to as to not change actual cookies
-      const sanitized: CleanReasonObject[] = markedForDeletion.map((obj) => {
-        return {
-          ...obj,
-          cookie: {
-            ...obj.cookie,
-            value: '***',
-          },
-        };
-      });
-      cadLog(
-        {
-          msg: 'CleanupService.cleanCookiesOperation:  Cookies markedForDeletion Result',
-          x: sanitized,
-        },
-        debug,
-      );
-    }
-
-    try {
-      await cleanCookies(state, markedForDeletion);
-    } catch (e: unknown) {
-      cadLog(
-        {
-          type: 'error',
-          x: e,
-        },
-        true,
-      );
-      if (e instanceof Error) {
-        throwErrorNotification(
-          e,
-          getSetting(state, SettingID.NOTIFY_DURATION) as number,
+          debug,
         );
       }
-    }
 
-    // Extract away the CAD Internal Cookie from Clean Entries.
-    const removedCookies = markedForDeletion.filter((c) => {
-      return c.cookie.name !== CADCOOKIENAME;
-    });
+      const markedForDeletion = isSafeToCleanObjects.filter((obj) => {
+        const r = obj.cleanCookie && obj.cookie.hostname.trim() !== '';
+        if (debug) {
+          cadLog(
+            {
+              msg: `CleanupService.cleanCookiesOperation: Clean Cookies returned ${r} for ${obj.cookie.hostname}`,
+            },
+            debug,
+          );
+        }
+        return r;
+      });
 
+      if (debug) {
+        // We need deep copying object to as to not change actual cookies
+        const sanitized: CleanReasonObject[] = markedForDeletion.map((obj) => ({
+          ...obj,
+          cookie: {
+            ...obj.cookie,
+            value: '***',
+          },
+        }));
+        cadLog(
+          {
+            msg: 'CleanupService.cleanCookiesOperation:  Cookies markedForDeletion Result',
+            x: sanitized,
+          },
+          debug,
+        );
+      }
+
+      try {
+        await cleanCookies(state, markedForDeletion);
+      } catch (e: unknown) {
+        cadLog(
+          {
+            type: 'error',
+            x: e,
+          },
+          true,
+        );
+        if (e instanceof Error) {
+          throwErrorNotification(
+            e,
+            getSetting(state, SettingID.NOTIFY_DURATION) as number,
+          );
+        }
+      }
+
+      // Extract away the CAD Internal Cookie from Clean Entries.
+      const removedCookies = markedForDeletion.filter(
+        (c) => c.cookie.name !== CADCOOKIENAME,
+      );
+
+      return { id, isSafeToCleanObjects, removedCookies };
+    }),
+  );
+
+  // Aggregate per-store results in deterministic storeIds order.
+  for (const result of storeCleanupResults) {
+    if (!result) continue;
+    const { id, isSafeToCleanObjects, removedCookies } = result;
     const isPrivateStore = storesIdsToScrub.includes(id);
     if (removedCookies.length !== 0 && !isPrivateStore) {
       cachedResults.storeIds[id] = removedCookies;
     }
     cachedResults.recentlyCleaned += removedCookies.length;
     if (!isPrivateStore) {
-      removedCookies.forEach((obj) => {
+      for (const obj of removedCookies) {
         setOfDeletedDomainCookies.add(
           contextualIdentities
             ? `${obj.cookie.hostname} (${state.cache[obj.cookie.storeId]})`
             : obj.cookie.hostname,
         );
-      });
-      nonPrivateSafeToCleanObjects.push(...isSafeToCleanObjects);
-    }
-  }
-
-  // Handle all other browsingData cleanups once across non-private stores.
-  if (nonPrivateSafeToCleanObjects.length > 0) {
-    const storeResults = await otherBrowsingDataCleanup(
-      state,
-      nonPrivateSafeToCleanObjects,
-    );
-    if (storeResults) {
-      for (const sd of SITEDATATYPES) {
-        if ((storeResults[sd] || []).length > 0) {
-          cachedResults.siteDataCleaned = true;
-          deletedSiteDataArrays[sd] = (deletedSiteDataArrays[sd] || []).concat(
-            (storeResults[sd] as string[]).map((domain) => trimDot(domain)),
-          );
-        }
+      }
+      for (const obj of isSafeToCleanObjects) {
+        nonPrivateSafeToCleanObjects.push(obj);
       }
     }
   }
 
+  // Handle all other browsingData cleanups once across non-private stores.
+  const storeResults =
+    nonPrivateSafeToCleanObjects.length > 0
+      ? await otherBrowsingDataCleanup(state, nonPrivateSafeToCleanObjects)
+      : undefined;
+
   for (const sd of SITEDATATYPES) {
-    cachedResults.browsingDataCleanup[sd] = deletedSiteDataArrays[sd]
-      ? Array.from(new Set(deletedSiteDataArrays[sd] as string[]))
-      : [];
+    const cleanedDomains = storeResults?.[sd];
+    if (cleanedDomains && cleanedDomains.length > 0) {
+      cachedResults.siteDataCleaned = true;
+      const trimmedDomains = new Set<string>();
+      for (const domain of cleanedDomains) {
+        trimmedDomains.add(trimDot(domain));
+      }
+      cachedResults.browsingDataCleanup[sd] = Array.from(trimmedDomains);
+    } else {
+      cachedResults.browsingDataCleanup[sd] = [];
+    }
   }
 
   for (const id of storesIdsToScrub) {

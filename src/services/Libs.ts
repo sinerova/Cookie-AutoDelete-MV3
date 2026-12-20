@@ -52,7 +52,60 @@ const SECOND_LEVEL_DOMAINS = new Set([
 ]);
 
 const WWW_PREFIX_RE = /^www[0-9a-z]?\./i;
-const LEADING_DOT_RE = /^\./;
+const STRIP_WWW_RE = /^www[a-z0-9]?\.(?=[^.]+\.)/;
+
+// Strip "www." (or www1., wwws., ...) only when another domain label follows,
+// so domains like "www.com" are not stripped to "com".
+const stripWwwPrefix = (hostname: string): string =>
+  hostname.startsWith('www') ? hostname.replace(STRIP_WWW_RE, '') : hostname;
+
+// Conservative ASCII fast path for plain lowercase http(s) URLs.
+// Falls back to `new URL()` (by returning undefined) for uppercase, non-ASCII,
+// punycode (xn--), ports, credentials, IPv6, numeric-starting TLDs (IPv4/octal/
+// hex), or empty/dot-bounded labels.
+const extractPlainHttpHostname = (url: string): string | undefined => {
+  let start: number;
+  if (url.startsWith('https://')) {
+    start = 8;
+  } else if (url.startsWith('http://')) {
+    start = 7;
+  } else {
+    return undefined;
+  }
+
+  let end = start;
+  let lastLabelStart = start;
+  const len = url.length;
+  while (end < len) {
+    const c = url.charCodeAt(end);
+    if (c === 47 || c === 63 || c === 35) {
+      // '/', '?', '#' terminate the authority
+      break;
+    }
+    if (c === 46) {
+      // Reject leading or consecutive dots.
+      if (end === lastLabelStart) return undefined;
+      lastLabelStart = end + 1;
+    } else if (!(
+      (c >= 97 && c <= 122) || // a-z
+      (c >= 48 && c <= 57) || // 0-9
+      c === 45 // '-'
+    )) {
+      return undefined;
+    }
+    end++;
+  }
+
+  // Reject empty host, trailing dot, or non-letter-starting last label (IPv4/octal/hex).
+  if (end === lastLabelStart) return undefined;
+  const lastLabelFirst = url.charCodeAt(lastLabelStart);
+  if (lastLabelFirst < 97 || lastLabelFirst > 122) return undefined;
+
+  const host = url.slice(start, end);
+  // Let `new URL()` validate IDNA/punycode labels.
+  if (host.includes('xn--')) return undefined;
+  return host;
+};
 
 const INTERNAL_URL_PREFIXES = [
   'about:',
@@ -170,23 +223,45 @@ export const extractMainDomain = (domain: string): string => {
   )
     return domain;
 
-  // Delete a '.' if domain contains it at the end
-  const eDot = domain.endsWith('.');
-  const editedDomain = trimDot(domain);
-  const partsOfDomain = editedDomain.split('.');
-  const length = partsOfDomain.length;
-  const secondLevel = partsOfDomain[length - 2];
-  const topLevel = partsOfDomain[length - 1];
+  // Find bounds without leading/trailing dots, preserving a single trailing dot if present.
+  const eDot = domain.charCodeAt(domain.length - 1) === 46;
+  let start = 0;
+  let end = domain.length;
+  while (start < end && domain.charCodeAt(start) === 46) start++;
+  while (end > start && domain.charCodeAt(end - 1) === 46) end--;
+  if (start === end) return eDot ? '.' : '';
 
-  // Check for country-code top level domain (e.g. .co.uk, .com.br, .ne.jp)
-  if (
-    length > 2 &&
-    topLevel.length === 2 &&
-    (secondLevel.length === 2 || SECOND_LEVEL_DOMAINS.has(secondLevel))
-  ) {
-    return `${partsOfDomain.slice(length - 3).join('.')}${eDot ? '.' : ''}`;
+  let sliceStart = start;
+  const lastDot = domain.lastIndexOf('.', end - 1);
+  if (lastDot >= start) {
+    const secondLastDot =
+      lastDot > start ? domain.lastIndexOf('.', lastDot - 1) : -1;
+    if (secondLastDot >= start) {
+      const topLevelLen = end - lastDot - 1;
+      const secondLevelLen = lastDot - secondLastDot - 1;
+      // Check for country-code top level domain (e.g. .co.uk, .com.br, .ne.jp)
+      if (
+        topLevelLen === 2 &&
+        (secondLevelLen === 2 ||
+          (secondLevelLen >= 3 &&
+            secondLevelLen <= 6 &&
+            SECOND_LEVEL_DOMAINS.has(domain.slice(secondLastDot + 1, lastDot))))
+      ) {
+        const thirdLastDot =
+          secondLastDot > start
+            ? domain.lastIndexOf('.', secondLastDot - 1)
+            : -1;
+        sliceStart = thirdLastDot >= start ? thirdLastDot + 1 : start;
+      } else {
+        sliceStart = secondLastDot + 1;
+      }
+    }
   }
-  return `${partsOfDomain.slice(length - 2).join('.')}${eDot ? '.' : ''}`;
+
+  if (!eDot || end + 1 === domain.length) {
+    return sliceStart === 0 ? domain : domain.slice(sliceStart);
+  }
+  return `${domain.slice(sliceStart, end)}.`;
 };
 
 /**
@@ -363,13 +438,12 @@ export const getHostname = (urlToGetHostName: string | undefined): string => {
     // E.g. file:///C:/test.html or file:///home/user/test.html
     return urlToGetHostName.slice(0, urlToGetHostName.lastIndexOf('/'));
   }
+  const plainHost = extractPlainHttpHostname(urlToGetHostName);
+  if (plainHost !== undefined) {
+    return stripWwwPrefix(plainHost);
+  }
   try {
-    // Strip "www." (or www1., wwws., ...) only when another domain label follows,
-    // so domains like "www.com" are not stripped to "com".
-    const hostname = new URL(urlToGetHostName).hostname.replace(
-      /^www[a-z0-9]?\.(?=[^.]+\.)/,
-      '',
-    );
+    const hostname = stripWwwPrefix(new URL(urlToGetHostName).hostname);
     // Remove enclosing [ ] from IPv6 for ipaddr parsing
     if (hostname.startsWith('[') && hostname.endsWith(']')) {
       return hostname.slice(1, -1);
@@ -843,9 +917,11 @@ export const isFirefoxNotAndroid = (cache: CacheMap): boolean => {
 // The probe below returns every cookie in Firefox, so its answer is reused for a minute.
 const FPI_CACHE_TTL_MS = 60_000;
 let fpiCache: { value: boolean; expiresAt: number } | undefined;
+let fpiProbe: Promise<boolean> | undefined;
 
 export const clearFirstPartyIsolateCache = (): void => {
   fpiCache = undefined;
+  fpiProbe = undefined;
 };
 
 /**
@@ -859,15 +935,28 @@ export const isFirstPartyIsolate = async (
   // An unknown browser is still probed.
   if (cache && isChrome(cache)) return false;
   if (fpiCache && Date.now() < fpiCache.expiresAt) return fpiCache.value;
-  const value = await browser.cookies.getAll({ domain: '' }).then(
-    // No error = most likely not enabled.
-    () => false,
-    // With first party isolation on, the call fails asking for firstPartyDomain.
-    (e: unknown) =>
-      String(e instanceof Error ? e.message : e).includes('firstPartyDomain'),
-  );
-  fpiCache = { value, expiresAt: Date.now() + FPI_CACHE_TTL_MS };
-  return value;
+  if (!fpiProbe) {
+    const probe = browser.cookies
+      .getAll({ domain: '' })
+      .then(
+        // No error = most likely not enabled.
+        () => false,
+        // With first party isolation on, the call fails asking for firstPartyDomain.
+        (e: unknown) =>
+          String(e instanceof Error ? e.message : e).includes(
+            'firstPartyDomain',
+          ),
+      )
+      .then((value) => {
+        if (fpiProbe === probe) {
+          fpiCache = { value, expiresAt: Date.now() + FPI_CACHE_TTL_MS };
+          fpiProbe = undefined;
+        }
+        return value;
+      });
+    fpiProbe = probe;
+  }
+  return fpiProbe;
 };
 
 /*
@@ -952,43 +1041,37 @@ export const prepareCleanupDomains = (
   domain: string,
   bName: browserName = detectBrowser(),
 ): string[] => {
-  if (domain.trim() === '') return [];
-  let d: string = domain.trim();
-  const domains = new Set<string>();
-  if (mayBeIP(d) && ipaddr.IPv4.isValidFourPartDecimal(d)) {
-    domains.add(d);
-  } else if (ipaddr.IPv6.isValid(d)) {
-    domains.add(`[${d}]`);
-  } else {
-    // Most likely not an IPv4 or IPv6 address. Presuming domain.
-    if (LEADING_DOT_RE.test(d)) {
-      // dot at beginning.  .sub.doma.in(.)
-      d = d.slice(1);
+  let d = domain.trim();
+  if (d === '') return [];
+  const isChromeBrowser = bName === browserName.Chrome;
+  if (mayBeIP(d)) {
+    if (ipaddr.IPv4.isValidFourPartDecimal(d)) {
+      return isChromeBrowser ? [`http://${d}`, `https://${d}`] : [d];
     }
-    // at this point it should be all unison - sub.doma.in(.)
-    domains.add(d); // sub.doma.in
-    if (bName !== browserName.Chrome) {
-      domains.add(`.${d}`); // .sub.doma.in
-    }
-
-    if (!WWW_PREFIX_RE.test(d)) {
-      domains.add(`www.${d}`); // www.sub.doma.in
-      if (bName !== browserName.Chrome) {
-        domains.add(`.www.${d}`); // .www.sub.doma.in
-      }
+    if (d.includes(':') && ipaddr.IPv6.isValid(d)) {
+      const bracketed = `[${d}]`;
+      return isChromeBrowser
+        ? [`http://${bracketed}`, `https://${bracketed}`]
+        : [bracketed];
     }
   }
 
-  if (bName === browserName.Chrome) {
-    const origins: string[] = [];
-    for (const host of domains) {
-      origins.push(`http://${host}`);
-      origins.push(`https://${host}`);
-    }
-    return origins;
+  // Most likely not an IPv4 or IPv6 address. Presuming domain.
+  if (d.startsWith('.')) {
+    // dot at beginning.  .sub.doma.in(.)
+    d = d.slice(1);
   }
 
-  return Array.from(domains);
+  // at this point it should be all unison - sub.doma.in(.)
+  if (isChromeBrowser) {
+    return WWW_PREFIX_RE.test(d)
+      ? [`http://${d}`, `https://${d}`]
+      : [`http://${d}`, `https://${d}`, `http://www.${d}`, `https://www.${d}`];
+  }
+
+  return WWW_PREFIX_RE.test(d)
+    ? [d, `.${d}`]
+    : [d, `.${d}`, `www.${d}`, `.www.${d}`];
 };
 
 /**
@@ -1049,15 +1132,17 @@ export const returnOptionalCookieAPIAttributes = (
     [x: string]: any;
   },
 ): Partial<CookiePropertiesCleanup> => {
-  const { firstPartyDomain, partitionKey, ...attrs } = cookieAPIAttributes;
-  return {
-    ...attrs,
-    // Browsers reject an explicit undefined partitionKey.
-    ...(partitionKey === undefined ? {} : { partitionKey }),
-    // Firefox needs firstPartyDomain in every call (undefined means none);
-    // other browsers reject it.
-    ...(isFirefox(state.cache) ? { firstPartyDomain } : {}),
-  };
+  const { firstPartyDomain, partitionKey, ...result } = cookieAPIAttributes;
+  // Browsers reject an explicit undefined partitionKey.
+  if (partitionKey !== undefined) {
+    result.partitionKey = partitionKey;
+  }
+  // Firefox needs firstPartyDomain in every call (undefined means none);
+  // other browsers reject it.
+  if (isFirefox(state.cache)) {
+    result.firstPartyDomain = firstPartyDomain;
+  }
+  return result;
 };
 
 /**
