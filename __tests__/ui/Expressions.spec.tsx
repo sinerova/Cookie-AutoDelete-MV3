@@ -5,10 +5,14 @@
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
 import { act, fireEvent, screen } from '@testing-library/react';
+import ipaddr from 'ipaddr.js';
+import { Provider } from 'react-redux';
+import * as Libs from '../../src/services/Libs';
 import { ListType, SettingID, SiteDataType } from '../../src/typings/Enums';
 import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import ExpressionOptions from '../../src/ui/common_components/ExpressionOptions';
 import ExpressionTable from '../../src/ui/common_components/ExpressionTable';
+import IconButton from '../../src/ui/common_components/IconButton';
 import Expressions from '../../src/ui/settings/components/Expressions';
 import * as UILibs from '../../src/ui/UILibs';
 import { ANDROID, CHROME, FIREFOX, renderWithStore } from './renderWithStore';
@@ -171,6 +175,45 @@ describe('search', () => {
     renderWithStore(<Expressions />);
     expect(screen.getByText('noExpressionsText')).toBeTruthy();
   });
+
+  it('memoizes matched expressions across unrelated banner updates', () => {
+    const matchSpy = jest.spyOn(Libs, 'getMatchedExpressions');
+    try {
+      renderWithStore(<Expressions />, {
+        state: { lists: { default: [exp('example.com'), exp('other.org')] } },
+      });
+      typeExpression('example');
+      expect(shown()).toEqual(['example.com']);
+
+      // Trigger an error banner without changing lists, storeId, or search text.
+      const fileInput = screen
+        .getByTitle('importURLSText')
+        .querySelector('input') as HTMLInputElement;
+      fireEvent.change(fileInput, {
+        target: {
+          files: [new File(['x'], 'notes.txt', { type: 'text/plain' })],
+        },
+      });
+      expect(banner('danger')).toMatch(/^Error: importFileTypeInvalid/);
+
+      matchSpy.mockClear();
+      global.browser.i18n.getMessage.mockClear();
+      fireEvent.click(screen.getByText(/^Error: importFileTypeInvalid/));
+      expect(banner('danger')).toBeUndefined();
+      expect(matchSpy).not.toHaveBeenCalled();
+      expect(global.browser.i18n.getMessage).not.toHaveBeenCalledWith(
+        'removeExpressionText',
+      );
+      expect(shown()).toEqual(['example.com']);
+
+      // Changing the search input recomputes the filtered list.
+      typeExpression('other');
+      expect(matchSpy).toHaveBeenCalledTimes(1);
+      expect(shown()).toEqual(['other.org']);
+    } finally {
+      matchSpy.mockRestore();
+    }
+  });
 });
 
 describe('ExpressionTable', () => {
@@ -241,6 +284,79 @@ describe('ExpressionTable', () => {
       [updated({ ...grey, listType: ListType.WHITE })],
       [{ payload: grey, type: ReduxConstants.REMOVE_EXPRESSION }],
     ]);
+  });
+
+  it('hoists static i18n lookups and only re-renders the affected row on edit or update', () => {
+    const rows = [
+      exp('a.com'),
+      exp('b.com'),
+      exp('c.com', { listType: ListType.GREY }),
+      exp('d.com'),
+    ];
+    const iconRenderSpy = jest.spyOn(IconButton.prototype, 'render');
+    try {
+      const { rerender, store } = renderWithStore(
+        <ExpressionTable
+          expressions={rows}
+          storeId="default"
+          expressionColumnTitle="Domain"
+          emptyElement={<span>empty</span>}
+        />,
+      );
+
+      // Static row labels are resolved once per table render, not once per row.
+      const countKey = (key: string) =>
+        (global.browser.i18n.getMessage.mock.calls as [string][]).filter(
+          ([k]) => k === key,
+        ).length;
+      expect(countKey('removeExpressionText')).toBe(1);
+      expect(countKey('editExpressionText')).toBe(1);
+      expect(countKey('whiteListWordText')).toBe(1);
+      expect(countKey('greyListWordText')).toBe(1);
+      expect(iconRenderSpy).toHaveBeenCalledTimes(rows.length * 3);
+
+      // Entering edit mode on row 0 only re-renders row 0 (4 buttons), not siblings.
+      iconRenderSpy.mockClear();
+      global.browser.i18n.getMessage.mockClear();
+      const input = startEditing();
+      expect(iconRenderSpy).toHaveBeenCalledTimes(4);
+      expect(countKey('keepAllCookiesText')).toBe(0);
+
+      // Typing into row 0 only re-renders row 0 and skips ExpressionOptions.
+      iconRenderSpy.mockClear();
+      global.browser.i18n.getMessage.mockClear();
+      fireEvent.input(input, { target: { value: 'a.org' } });
+      expect(iconRenderSpy).toHaveBeenCalledTimes(4);
+      expect(countKey('removeExpressionText')).toBe(1);
+      expect(countKey('keepAllCookiesText')).toBe(0);
+
+      // Cancelling edit only re-renders row 0 (back to 3 buttons).
+      iconRenderSpy.mockClear();
+      fireEvent.keyUp(input, { key: 'Escape' });
+      expect(iconRenderSpy).toHaveBeenCalledTimes(3);
+
+      // Updating a single expression only re-renders that row and its options.
+      const updatedRows = rows.map((row, idx) =>
+        idx === 1 ? { ...row, listType: ListType.GREY } : row,
+      );
+      iconRenderSpy.mockClear();
+      global.browser.i18n.getMessage.mockClear();
+      rerender(
+        <Provider store={store}>
+          <ExpressionTable
+            expressions={updatedRows}
+            storeId="default"
+            expressionColumnTitle="Domain"
+            emptyElement={<span>empty</span>}
+          />
+        </Provider>,
+      );
+      expect(iconRenderSpy).toHaveBeenCalledTimes(3);
+      expect(countKey('keepAllCookiesGreyText')).toBe(1);
+      expect(countKey('keepAllCookiesText')).toBe(0);
+    } finally {
+      iconRenderSpy.mockRestore();
+    }
   });
 });
 
@@ -414,6 +530,83 @@ describe('ExpressionOptions', () => {
       [updated({ ...expression, cookieNames: ['a', 'b'] })],
       [updated({ ...expression, cookieNames: [] })],
     ]);
+  });
+
+  it('skips ipaddr.parse for non-IP domain cookies while matching IPv4 and IPv6 CIDRs', async () => {
+    const parseSpy = jest.spyOn(ipaddr, 'parse');
+    try {
+      global.browser.cookies.getAll.mockResolvedValue([
+        cookie('match4', '10.1.2.3'),
+        cookie('other4', '192.168.0.1'),
+        cookie('digitHost', '123.example.com'),
+        cookie('domain', 'example.com'),
+        cookie('dotDomain', '.sub.example.org'),
+        cookie('empty', ''),
+        cookie('match6', '2001:db8::1'),
+      ]);
+
+      const { unmount } = renderWithStore(
+        <ExpressionOptions
+          expression={exp('10.0.0.0/8', { cleanAllCookies: false })}
+        />,
+      );
+      expect(
+        await screen.findByRole('checkbox', { name: 'match4' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('checkbox', { name: 'other4' })).toBeNull();
+      expect(screen.queryByRole('checkbox', { name: 'digitHost' })).toBeNull();
+      expect(screen.queryByRole('checkbox', { name: 'domain' })).toBeNull();
+      expect(screen.queryByRole('checkbox', { name: 'match6' })).toBeNull();
+      expect(parseSpy.mock.calls).toEqual([
+        ['10.1.2.3'],
+        ['192.168.0.1'],
+        ['123.example.com'],
+        ['2001:db8::1'],
+      ]);
+      unmount();
+
+      parseSpy.mockClear();
+      renderWithStore(
+        <ExpressionOptions
+          expression={exp('2001:db8::/32', { cleanAllCookies: false })}
+        />,
+      );
+      expect(
+        await screen.findByRole('checkbox', { name: 'match6' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('checkbox', { name: 'match4' })).toBeNull();
+      expect(parseSpy).not.toHaveBeenCalledWith('example.com');
+      expect(parseSpy).not.toHaveBeenCalledWith('.sub.example.org');
+      expect(parseSpy).not.toHaveBeenCalledWith('');
+    } finally {
+      parseSpy.mockRestore();
+    }
+  });
+
+  it('skips re-rendering when expression and cache are unchanged', () => {
+    const expression = exp('example.com');
+    const { rerender, store } = renderWithStore(
+      <ExpressionOptions expression={expression} />,
+    );
+
+    global.browser.i18n.getMessage.mockClear();
+    rerender(
+      <Provider store={store}>
+        <ExpressionOptions expression={expression} />
+      </Provider>,
+    );
+    expect(global.browser.i18n.getMessage).not.toHaveBeenCalled();
+
+    rerender(
+      <Provider store={store}>
+        <ExpressionOptions
+          expression={{ ...expression, listType: ListType.GREY }}
+        />
+      </Provider>,
+    );
+    expect(
+      screen.getByRole('checkbox', { name: 'keepAllCookiesGreyText' }),
+    ).toBeTruthy();
   });
 });
 

@@ -32,7 +32,21 @@ import {
 import { ReduxAction } from '../../typings/ReduxConstants';
 import IconButton from './IconButton';
 
-const createSummary = (cleanupObj: ActivityLog) => {
+type ActivitySummary = {
+  total: string;
+  domains: string;
+};
+
+// ActivityLog entries in Redux state are immutable once added, so caching by
+// object identity avoids rescanning cleaned cookies on unrelated re-renders.
+const summaryCache = new WeakMap<ActivityLog, ActivitySummary>();
+
+const createSummary = (cleanupObj: ActivityLog): ActivitySummary => {
+  const cached = summaryCache.get(cleanupObj);
+  if (cached) {
+    return cached;
+  }
+
   const domainSet = new Set<string>();
   Object.values(cleanupObj.storeIds).forEach((value) => {
     value.forEach((deletedLog) => domainSet.add(deletedLog.cookie.hostname));
@@ -43,10 +57,12 @@ const createSummary = (cleanupObj: ActivityLog) => {
     });
   }
 
-  return {
+  const summary: ActivitySummary = {
     total: domainSet.size.toString(),
     domains: Array.from(domainSet).slice(0, 5).join(', '),
   };
+  summaryCache.set(cleanupObj, summary);
+  return summary;
 };
 
 const createDetailedSummary = (cleanReasonObjects: CleanReasonObject[]) => {
