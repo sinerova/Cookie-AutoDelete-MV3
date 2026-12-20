@@ -112,6 +112,83 @@ describe('site header', () => {
       expect(document.getElementById('CADCookieCount')?.textContent).toBe('2'),
     );
   });
+
+  it('coalesces concurrent cookieUpdated bursts into one follow-up refresh', async () => {
+    let resolveFirst!: (cookies: Partial<browser.cookies.Cookie>[]) => void;
+    let resolveSecond!: (cookies: Partial<browser.cookies.Cookie>[]) => void;
+
+    global.browser.cookies.getAll
+      .mockReturnValueOnce(
+        new Promise((r) => {
+          resolveFirst = r;
+        }),
+      )
+      .mockReturnValueOnce(
+        new Promise((r) => {
+          resolveSecond = r;
+        }),
+      )
+      .mockResolvedValueOnce([{ name: 'a' }, { name: 'b' }]);
+
+    renderPopup('https://example.com/page', { state: { cache: CHROME } });
+
+    // Five rapid updates while the first fetch is still in flight.
+    for (let i = 0; i < 5; i++) {
+      ports[0].send({ cookieUpdated: true });
+    }
+    await waitFor(() =>
+      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1),
+    );
+    // Additional bursts while cookies.getAll is awaiting still coalesce.
+    ports[0].send({ cookieUpdated: true });
+    expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
+
+    resolveFirst([{ name: 'a' }, { name: 'b' }, { name: 'c' }]);
+    await waitFor(() =>
+      expect(document.getElementById('CADCookieCount')?.textContent).toBe('3'),
+    );
+    await waitFor(() =>
+      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2),
+    );
+
+    resolveSecond([{ name: 'a' }]);
+    await waitFor(() =>
+      expect(document.getElementById('CADCookieCount')?.textContent).toBe('1'),
+    );
+    expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2);
+
+    // Subsequent updates after the burst settles run a fresh fetch normally.
+    ports[0].send({ cookieUpdated: true });
+    await waitFor(() =>
+      expect(document.getElementById('CADCookieCount')?.textContent).toBe('2'),
+    );
+    expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not start a queued follow-up refresh after unmount', async () => {
+    let resolveFirst!: (cookies: Partial<browser.cookies.Cookie>[]) => void;
+    global.browser.cookies.getAll.mockReturnValueOnce(
+      new Promise((r) => {
+        resolveFirst = r;
+      }),
+    );
+
+    const { unmount } = renderPopup('https://example.com/page', {
+      state: { cache: CHROME },
+    });
+
+    ports[0].send({ cookieUpdated: true });
+    await waitFor(() =>
+      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1),
+    );
+    ports[0].send({ cookieUpdated: true });
+
+    unmount();
+    resolveFirst([{ name: 'a' }]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('toolbar', () => {

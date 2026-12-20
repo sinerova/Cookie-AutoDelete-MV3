@@ -51,22 +51,26 @@ let appStore: AppStore;
 // Delay saving to disk briefly to coalesce bursts of actions without losing writes on MV3 suspension.
 const SAVE_DEBOUNCE_MS = 250;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let lastSavedState: State | undefined;
 const persistStateNow = async (store: AppStore = appStore): Promise<void> => {
   if (saveTimer !== undefined) {
     clearTimeout(saveTimer);
     saveTimer = undefined;
   }
+  const state = store.getState();
+  if (state === lastSavedState) return;
   try {
     await browser.storage.local.set({
-      state: JSON.stringify(store.getState()),
+      state: JSON.stringify(state),
     });
+    lastSavedState = state;
   } catch (e) {
     // eslint-disable-next-line no-console
     console.error('Cookie AutoDelete failed to save state', e);
   }
 };
 const saveToStorage = () => {
-  if (saveTimer !== undefined) return;
+  if (saveTimer !== undefined || appStore.getState() === lastSavedState) return;
   saveTimer = setTimeout(() => {
     saveTimer = undefined;
     void persistStateNow();
@@ -114,12 +118,14 @@ const startSessionCache = async (store: AppStore) => {
 const startSessionUI = async (store: AppStore) => {
   const mf = browser.runtime.getManifest();
   store.dispatch(validateSettings());
-  await setGlobalIcon(
-    getSetting(store.getState(), SettingID.ACTIVE_MODE) as boolean,
-  );
-  // Menus and container names are rebuilt once per session, never per wake-up.
-  await ContextMenuEvents.menuRebuild();
-  await ContextualIdentitiesEvents.init();
+  // Icon, menus, and container names are rebuilt once per session, never per wake-up.
+  await Promise.all([
+    setGlobalIcon(
+      getSetting(store.getState(), SettingID.ACTIVE_MODE) as boolean,
+    ),
+    ContextMenuEvents.menuRebuild(),
+    ContextualIdentitiesEvents.init(),
+  ]);
   browser.action.setTitle({
     title: `${mf.name} ${mf.version} [READY] (0)`,
   });
@@ -136,7 +142,11 @@ const initialize = async (): Promise<AppStore> => {
   const store = createStore(parseState(rawState));
   const isNewSession = !sessionStarted;
 
-  if (isNewSession) await startSessionCache(store);
+  if (isNewSession) {
+    await startSessionCache(store);
+  } else {
+    lastSavedState = store.getState();
+  }
 
   // This is important to initialize the Store for all classes that extend from this
   appStore = store;

@@ -44,11 +44,8 @@ const BLANK_OR_NTP_URLS = new Set([
 
 const sanitizeChangeInfoForLog = (
   changeInfo: browser.tabs.TabChangeInfo,
-  debug: boolean,
 ): browser.tabs.TabChangeInfo =>
-  debug && changeInfo.favIconUrl
-    ? { ...changeInfo, favIconUrl: '***' }
-    : changeInfo;
+  changeInfo.favIconUrl ? { ...changeInfo, favIconUrl: '***' } : changeInfo;
 
 export default class TabEvents extends StoreUser {
   public static onTabDiscarded(
@@ -61,24 +58,32 @@ export default class TabEvents extends StoreUser {
         StoreUser.store.getState(),
         SettingID.DEBUG_MODE,
       ) as boolean;
-      const partialTabInfo = createPartialTabInfo(tab);
-      const logChangeInfo = sanitizeChangeInfoForLog(changeInfo, debug);
       if (changeInfo.discarded === true) {
-        cadLog(
-          {
-            msg: 'TabEvents.onTabDiscarded: Tab was discarded.  Executing cleanFromTabEvents',
-            x: { tabId, changeInfo: logChangeInfo, partialTabInfo },
-          },
-          debug,
-        );
+        if (debug) {
+          cadLog(
+            {
+              msg: 'TabEvents.onTabDiscarded: Tab was discarded.  Executing cleanFromTabEvents',
+              x: {
+                tabId,
+                changeInfo: sanitizeChangeInfoForLog(changeInfo),
+                partialTabInfo: createPartialTabInfo(tab),
+              },
+            },
+            true,
+          );
+        }
         void TabEvents.cleanFromTabEvents();
-      } else {
+      } else if (debug) {
         cadLog(
           {
             msg: 'TabEvents.onTabDiscarded:  Tab was not discarded.',
-            x: { tabId, changeInfo: logChangeInfo, partialTabInfo },
+            x: {
+              tabId,
+              changeInfo: sanitizeChangeInfoForLog(changeInfo),
+              partialTabInfo: createPartialTabInfo(tab),
+            },
           },
-          debug,
+          true,
         );
       }
     }
@@ -100,60 +105,73 @@ export default class TabEvents extends StoreUser {
       StoreUser.store.getState(),
       SettingID.DEBUG_MODE,
     ) as boolean;
-    const partialTabInfo = createPartialTabInfo(tab);
-    const logChangeInfo = sanitizeChangeInfoForLog(changeInfo, debug);
     // CookieEvents already coalesces cookie bursts, so skip the delay below.
     if (changeInfo.cookieChanged) {
       TabEvents.getAllCookieActions(tab).catch((e) => {
-        cadLog(
-          {
-            msg: `TabEvents.onTabUpdate: getAllCookieActions failed: ${e}`,
-            type: 'warn',
-          },
-          debug,
-        );
+        if (debug) {
+          cadLog(
+            {
+              msg: `TabEvents.onTabUpdate: getAllCookieActions failed: ${e}`,
+              type: 'warn',
+            },
+            true,
+          );
+        }
       });
       return;
     }
+    const debugInfo = debug
+      ? {
+          tabId,
+          changeInfo: sanitizeChangeInfoForLog(changeInfo),
+          partialTabInfo: createPartialTabInfo(tab),
+        }
+      : undefined;
     if (!TabEvents.pendingTabUpdates.has(tabId)) {
       TabEvents.pendingTabUpdates.add(tabId);
-      cadLog(
-        {
-          msg: 'TabEvents.onTabUpdate: action delay has been set for ~750 ms.',
-          x: { tabId, changeInfo: logChangeInfo, partialTabInfo },
-        },
-        debug,
-      );
-      setTimeout(() => {
-        TabEvents.pendingTabUpdates.delete(tabId);
+      if (debugInfo) {
         cadLog(
           {
-            msg: 'TabEvents.onTabUpdate: actions will now commence.',
-            x: { tabId, changeInfo: logChangeInfo, partialTabInfo },
+            msg: 'TabEvents.onTabUpdate: action delay has been set for ~750 ms.',
+            x: debugInfo,
           },
-          debug,
+          true,
         );
+      }
+      setTimeout(() => {
+        TabEvents.pendingTabUpdates.delete(tabId);
+        if (debugInfo) {
+          cadLog(
+            {
+              msg: 'TabEvents.onTabUpdate: actions will now commence.',
+              x: debugInfo,
+            },
+            true,
+          );
+        }
         // Read the tab again: it may have navigated or closed during the delay.
         browser.tabs
           .get(tabId)
           .then((currentTab) => TabEvents.getAllCookieActions(currentTab))
           .catch((e) => {
-            cadLog(
-              {
-                msg: `TabEvents.onTabUpdate: skipped or failed for tab ${tabId}: ${e}`,
-                type: 'warn',
-              },
-              debug,
-            );
+            if (debug) {
+              cadLog(
+                {
+                  msg: `TabEvents.onTabUpdate: skipped or failed for tab ${tabId}: ${e}`,
+                  type: 'warn',
+                },
+                true,
+              );
+            }
           });
       }, 750);
-    } else {
+    } else if (debugInfo) {
       cadLog(
         {
           msg: 'TabEvents.onTabUpdate: actions delay is pending already.',
-          x: { tabId, changeInfo: logChangeInfo, partialTabInfo },
+          x: debugInfo,
         },
-        debug,
+        true,
       );
     }
   }
@@ -163,23 +181,28 @@ export default class TabEvents extends StoreUser {
     changeInfo: browser.tabs.TabChangeInfo,
     tab: browser.tabs.Tab,
   ): void {
+    if (tab.status !== 'complete') return;
+    if (changeInfo.status === undefined && changeInfo.url === undefined) return;
     const debug = getSetting(
       StoreUser.store.getState(),
       SettingID.DEBUG_MODE,
     ) as boolean;
-    if (tab.status !== 'complete') return;
-    if (changeInfo.status === undefined && changeInfo.url === undefined) return;
-    const partialTabInfo = createPartialTabInfo(tab);
     const mainDomain = extractMainDomain(getHostname(tab.url));
-    const logChangeInfo = sanitizeChangeInfoForLog(changeInfo, debug);
     if (TabEvents.tabToDomain[tabId] === undefined && mainDomain !== '') {
-      cadLog(
-        {
-          msg: 'TabEvents.onDomainChange: First mainDomain set.',
-          x: { tabId, changeInfo: logChangeInfo, mainDomain, partialTabInfo },
-        },
-        debug,
-      );
+      if (debug) {
+        cadLog(
+          {
+            msg: 'TabEvents.onDomainChange: First mainDomain set.',
+            x: {
+              tabId,
+              changeInfo: sanitizeChangeInfoForLog(changeInfo),
+              mainDomain,
+              partialTabInfo: createPartialTabInfo(tab),
+            },
+          },
+          true,
+        );
+      }
       TabEvents.tabToDomain[tabId] = mainDomain;
       TabEvents.persist();
     } else if (
@@ -194,51 +217,64 @@ export default class TabEvents extends StoreUser {
         getSetting(StoreUser.store.getState(), SettingID.CLEAN_DOMAIN_CHANGE)
       ) {
         if (oldMainDomain === '') {
-          cadLog(
-            {
-              msg: 'TabEvents.onDomainChange: mainDomain has changed, but previous domain may have been a blank or new tab.  Not executing domainChangeCleanup',
-              x: { tabId, changeInfo: logChangeInfo, partialTabInfo },
-            },
-            debug,
-          );
+          if (debug) {
+            cadLog(
+              {
+                msg: 'TabEvents.onDomainChange: mainDomain has changed, but previous domain may have been a blank or new tab.  Not executing domainChangeCleanup',
+                x: {
+                  tabId,
+                  changeInfo: sanitizeChangeInfoForLog(changeInfo),
+                  partialTabInfo: createPartialTabInfo(tab),
+                },
+              },
+              true,
+            );
+          }
           return;
         }
-        cadLog(
-          {
-            msg: 'TabEvents.onDomainChange: mainDomain has changed.  Executing domainChangeCleanup',
-            x: {
-              tabId,
-              changeInfo: logChangeInfo,
-              oldMainDomain,
-              mainDomain,
-              partialTabInfo,
+        if (debug) {
+          cadLog(
+            {
+              msg: 'TabEvents.onDomainChange: mainDomain has changed.  Executing domainChangeCleanup',
+              x: {
+                tabId,
+                changeInfo: sanitizeChangeInfoForLog(changeInfo),
+                oldMainDomain,
+                mainDomain,
+                partialTabInfo: createPartialTabInfo(tab),
+              },
             },
-          },
-          debug,
-        );
+            true,
+          );
+        }
         void TabEvents.cleanFromTabEvents();
-      } else {
+      } else if (debug) {
         cadLog(
           {
             msg: 'TabEvents.onDomainChange: mainDomain has changed, but cleanOnDomainChange is not enabled.  Not cleaning.',
             x: {
               tabId,
-              changeInfo: logChangeInfo,
+              changeInfo: sanitizeChangeInfoForLog(changeInfo),
               oldMainDomain,
               mainDomain,
-              partialTabInfo,
+              partialTabInfo: createPartialTabInfo(tab),
             },
           },
-          debug,
+          true,
         );
       }
-    } else {
+    } else if (debug) {
       cadLog(
         {
           msg: 'TabEvents.onDomainChange: mainDomain has not changed yet.',
-          x: { tabId, changeInfo: logChangeInfo, mainDomain, partialTabInfo },
+          x: {
+            tabId,
+            changeInfo: sanitizeChangeInfoForLog(changeInfo),
+            mainDomain,
+            partialTabInfo: createPartialTabInfo(tab),
+          },
         },
-        debug,
+        true,
       );
     }
   }
@@ -250,13 +286,16 @@ export default class TabEvents extends StoreUser {
       isWindowClosing: boolean;
     },
   ): void {
-    cadLog(
-      {
-        msg: 'TabEvents.onDomainChangeRemove: Tab was closed.  Removing old tabToDomain info.',
-        x: { tabId, mainDomain: TabEvents.tabToDomain[tabId], removeInfo },
-      },
-      getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE) as boolean,
-    );
+    if (!(tabId in TabEvents.tabToDomain)) return;
+    if (getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE)) {
+      cadLog(
+        {
+          msg: 'TabEvents.onDomainChangeRemove: Tab was closed.  Removing old tabToDomain info.',
+          x: { tabId, mainDomain: TabEvents.tabToDomain[tabId], removeInfo },
+        },
+        true,
+      );
+    }
     delete TabEvents.tabToDomain[tabId];
     TabEvents.persist();
   }

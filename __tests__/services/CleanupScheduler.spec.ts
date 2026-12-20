@@ -164,4 +164,22 @@ describe('CleanupScheduler', () => {
     await CleanupScheduler.schedule();
     expect(session.pendingCleanupAt).toBe(1_000_500);
   });
+
+  it('should avoid storage.session.get reads in isPending while a timer is armed', async () => {
+    await CleanupScheduler.schedule();
+    global.browser.storage.session.get.mockClear();
+
+    expect(await CleanupScheduler.isPending()).toBe(true);
+    expect(await CleanupScheduler.isPending()).toBe(true);
+    await CleanupScheduler.schedule();
+    expect(global.browser.storage.session.get).not.toHaveBeenCalled();
+
+    // Once cancelled (disarmed), isPending falls back to storage.session.get.
+    await CleanupScheduler.cancel();
+    global.browser.storage.session.get.mockClear();
+    expect(await CleanupScheduler.isPending()).toBe(false);
+    expect(global.browser.storage.session.get).toHaveBeenCalledWith(
+      'pendingCleanupAt',
+    );
+  });
 });
