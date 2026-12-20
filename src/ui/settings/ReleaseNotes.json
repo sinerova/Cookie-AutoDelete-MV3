@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "version": "4.2.0",
+      "notes": [
+        "Changed:  Indexed exact and *.domain expression lists for fast host matching and Settings search, eliminating linear regex scans and >1,000-host cache thrashing on large lists and cold Manifest V3 wake-ups.",
+        "Changed:  Optimized the cookie and site-data cleanup pipeline (O(1) open-tab checks, concurrent per-container cookie removals, shared site-data domain expansion, faster hostname/domain parsing, and skipping unused notification/debug work) and bulk expression imports.",
+        "Changed:  Reduced background I/O and UI rendering overhead (skipping no-op state saves, parallelizing session startup, coalescing cookie-change and popup count bursts, memoizing ExpressionTable rows and ActivityTable summaries, and guarding CIDR cookie parsing).",
+        "Changed:  Updated react-redux to 9.3.2."
+      ]
+    },
+    {
       "version": "4.1.4",
       "notes": [
         "Changed:  Updated CI and Node.js tooling to Node 26 Active LTS (@types/node 26, raised minimum Node.js requirement to 22.13) and updated development dependencies (ESLint 10.17, typescript-eslint 8.76, Prettier 3.10, web-ext 10.10, globals 17).",
