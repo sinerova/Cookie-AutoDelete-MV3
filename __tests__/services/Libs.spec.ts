@@ -830,6 +830,190 @@ describe('Library Functions', () => {
         lists['default'][0],
       ]);
     });
+    it('should return all matching exact, suffix, fallback, duplicate, and IP rules once in ascending order', () => {
+      const mixed: StoreIdToExpressionList = {
+        default: [
+          {
+            expression: '  sub.example.com  ',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: '*.example.com',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: '/abc(x/',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: '/^sub\\..*\\.com$/',
+            listType: ListType.GREY,
+            storeId: 'default',
+          },
+          {
+            expression: 'sub.example.com',
+            listType: ListType.GREY,
+            storeId: 'default',
+          },
+          {
+            expression: '  *.example.com  ',
+            listType: ListType.GREY,
+            storeId: 'default',
+          },
+          {
+            expression: '*.example.com',
+            listType: ListType.GREY,
+            storeId: 'default',
+          },
+          {
+            expression: '192.168.1.1',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: '::ffff:192.168.1.1',
+            listType: ListType.GREY,
+            storeId: 'default',
+          },
+          {
+            expression: 'file:///C:/my\\(folder\\)',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: '*.example.com.',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+        ],
+      };
+
+      expect(
+        getMatchedExpressions(mixed, 'default', 'sub.example.com'),
+      ).toEqual([
+        mixed.default[0],
+        mixed.default[1],
+        mixed.default[3],
+        mixed.default[4],
+        mixed.default[5],
+        mixed.default[6],
+      ]);
+      // Exact IP + IPv4-mapped IPv6 both match 192.168.1.1, deduplicated and ordered
+      expect(getMatchedExpressions(mixed, 'default', '192.168.1.1')).toEqual([
+        mixed.default[7],
+        mixed.default[8],
+      ]);
+      expect(
+        getMatchedExpressions(mixed, 'default', 'file:///C:/my(folder)'),
+      ).toEqual([mixed.default[9]]);
+      expect(getMatchedExpressions(mixed, 'default', 'a.example.com.')).toEqual(
+        [mixed.default[10]],
+      );
+    });
+    it('should hoist query RegExp compilation and cache fallback search RegExps in search mode', () => {
+      const searchLists: StoreIdToExpressionList = {
+        default: [
+          {
+            expression: '*.github.com',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: 'example.com',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: 'git*b.com',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: '/^custom-[0-9]+\\.org$/',
+            listType: ListType.GREY,
+            storeId: 'default',
+          },
+          {
+            expression: '/abc(x/',
+            listType: ListType.GREY,
+            storeId: 'default',
+          },
+          {
+            expression: 'foo/abc(/',
+            listType: ListType.GREY,
+            storeId: 'default',
+          },
+          {
+            expression: '192.168.10.0/24',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: '192.168.1.1',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+          {
+            expression: 'file:///C:/my\\(folder\\)',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+        ],
+      };
+
+      // Invalid regex rule never matches even when query is a literal substring
+      expect(
+        getMatchedExpressions(searchLists, 'default', 'abc', true),
+      ).toEqual([searchLists.default[5]]);
+      // Invalid regex query still matches literal substrings and does not throw
+      expect(
+        getMatchedExpressions(searchLists, 'default', '/abc(/', true),
+      ).toEqual([searchLists.default[5]]);
+      // Subdomain input matches *.domain rule and wildcard rule case-insensitively
+      expect(
+        getMatchedExpressions(searchLists, 'default', 'SUB.GITHUB.COM', true),
+      ).toEqual([searchLists.default[0]]);
+      expect(
+        getMatchedExpressions(searchLists, 'default', 'GitHub.com', true),
+      ).toEqual([searchLists.default[0], searchLists.default[2]]);
+      // Glob/regex queries match expressions via hoisted query RegExp
+      expect(
+        getMatchedExpressions(searchLists, 'default', '*.git', true),
+      ).toEqual([searchLists.default[0], searchLists.default[2]]);
+      expect(
+        getMatchedExpressions(searchLists, 'default', '/custom-/', true),
+      ).toEqual([searchLists.default[3]]);
+      // IP/CIDR matching works in search mode
+      expect(
+        getMatchedExpressions(searchLists, 'default', '192.168.10.5', true),
+      ).toEqual([searchLists.default[6]]);
+      // Escaped file:// rule matches unescaped file:// input
+      expect(
+        getMatchedExpressions(
+          searchLists,
+          'default',
+          'file:///C:/my(folder)',
+          true,
+        ),
+      ).toEqual([searchLists.default[8]]);
+
+      // After warm-up, plain search compiles zero RegExps and glob/regex query compiles at most 1
+      const ctor = jest.spyOn(global, 'RegExp');
+      expect(
+        getMatchedExpressions(searchLists, 'default', 'custom-42.org', true),
+      ).toEqual([searchLists.default[3]]);
+      expect(ctor).not.toHaveBeenCalled();
+
+      ctor.mockClear();
+      expect(
+        getMatchedExpressions(searchLists, 'default', '/example\\.com/', true),
+      ).toEqual([searchLists.default[1]]);
+      expect(ctor).toHaveBeenCalledTimes(1);
+      ctor.mockRestore();
+    });
   });
 
   describe('getSearchResults()', () => {
@@ -847,6 +1031,18 @@ describe('Library Functions', () => {
     });
     it('should match case-insensitively', () => {
       expect(getSearchResults('*.github.com', 'GitHub')).toEqual(true);
+    });
+    it('should match subdomains, wildcards, regex queries, and file paths identically', () => {
+      expect(getSearchResults('*.github.com', 'sub.github.com')).toEqual(true);
+      expect(getSearchResults('*.github.com', 'badgithub.com')).toEqual(false);
+      expect(getSearchResults('sub.example.com', '*.example')).toEqual(true);
+      expect(getSearchResults('*.github.com', '/git[hub]{3}/')).toEqual(true);
+      expect(getSearchResults('git*b.com', 'GitHub.com')).toEqual(true);
+      expect(
+        getSearchResults('file:///C:/my\\(folder\\)', 'file:///C:/my(folder)'),
+      ).toEqual(true);
+      expect(getSearchResults('foo/abc(/', '/abc(/')).toEqual(true);
+      expect(getSearchResults('*.example.com', '/abc(/')).toEqual(false);
     });
   });
 
@@ -1531,6 +1727,127 @@ describe('Library Functions', () => {
       };
       expect(
         returnMatchedExpressionObject(changed, 'default', 'sub.expression.com'),
+      ).toBeUndefined();
+    });
+    it('should preserve first-match-wins priority across exact, suffix, fallback, and IP rules', () => {
+      const priorityState: State = {
+        ...initialState,
+        lists: {
+          default: [
+            {
+              expression: '*.white-first.com',
+              listType: ListType.WHITE,
+              storeId: 'default',
+            },
+            {
+              expression: '/^regex-first\\..*$/',
+              listType: ListType.WHITE,
+              storeId: 'default',
+            },
+            {
+              expression: '10.0.0.0/8',
+              listType: ListType.WHITE,
+              storeId: 'default',
+            },
+            {
+              expression: 'exact-first.com',
+              listType: ListType.WHITE,
+              storeId: 'default',
+            },
+            {
+              expression: 'sub.white-first.com',
+              listType: ListType.GREY,
+              storeId: 'default',
+            },
+            {
+              expression: 'regex-first.org',
+              listType: ListType.GREY,
+              storeId: 'default',
+            },
+            {
+              expression: '10.1.2.3',
+              listType: ListType.GREY,
+              storeId: 'default',
+            },
+            {
+              expression: '/^exact-first\\.com$/',
+              listType: ListType.GREY,
+              storeId: 'default',
+            },
+            {
+              expression: '*.white-first.com',
+              listType: ListType.GREY,
+              storeId: 'default',
+            },
+          ],
+        },
+      };
+
+      expect(
+        returnMatchedExpressionObject(
+          priorityState,
+          'default',
+          'sub.white-first.com',
+        ),
+      ).toBe(priorityState.lists.default[0]);
+      expect(
+        returnMatchedExpressionObject(
+          priorityState,
+          'default',
+          'regex-first.org',
+        ),
+      ).toBe(priorityState.lists.default[1]);
+      expect(
+        returnMatchedExpressionObject(priorityState, 'default', '10.1.2.3'),
+      ).toBe(priorityState.lists.default[2]);
+      expect(
+        returnMatchedExpressionObject(
+          priorityState,
+          'default',
+          'exact-first.com',
+        ),
+      ).toBe(priorityState.lists.default[3]);
+    });
+    it('should handle >1,000 unique non-IP and IP hosts accurately', () => {
+      const largeState: State = {
+        ...initialState,
+        lists: {
+          default: [
+            ...Array.from({ length: 1200 }, (_, i) => ({
+              expression: i % 2 === 0 ? `*.host${i}.com` : `exact${i}.com`,
+              listType: ListType.WHITE,
+              storeId: 'default',
+            })),
+            {
+              expression: '10.0.0.0/8',
+              listType: ListType.WHITE,
+              storeId: 'default',
+            },
+          ],
+        },
+      };
+
+      const ctor = jest.spyOn(global, 'RegExp');
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < 1200; i++) {
+          const host = i % 2 === 0 ? `sub.host${i}.com` : `exact${i}.com`;
+          expect(
+            returnMatchedExpressionObject(largeState, 'default', host),
+          ).toBe(largeState.lists.default[i]);
+        }
+      }
+      expect(ctor).not.toHaveBeenCalled();
+      ctor.mockRestore();
+
+      // Exceed MAX_CACHED_MATCHES (1000) for IP lookups to exercise bounded eviction
+      for (let i = 0; i < 1050; i++) {
+        const ip = `10.0.${(i >> 8) & 255}.${i & 255}`;
+        expect(returnMatchedExpressionObject(largeState, 'default', ip)).toBe(
+          largeState.lists.default[1200],
+        );
+      }
+      expect(
+        returnMatchedExpressionObject(largeState, 'default', '192.168.1.1'),
       ).toBeUndefined();
     });
   });

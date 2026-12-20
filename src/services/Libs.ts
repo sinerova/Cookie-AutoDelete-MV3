@@ -53,7 +53,6 @@ const SECOND_LEVEL_DOMAINS = new Set([
 
 const WWW_PREFIX_RE = /^www[0-9a-z]?\./i;
 const LEADING_DOT_RE = /^\./;
-const NON_MATCHING_REGEXP = /(?!)/;
 
 const INTERNAL_URL_PREFIXES = [
   'about:',
@@ -382,19 +381,101 @@ export const getHostname = (urlToGetHostName: string | undefined): string => {
 };
 
 // Matching every cookie against every expression is the hot spot of a cleanup.
-// Redux never changes a list array in place, so the patterns compiled for a list
-// and the results found in it stay valid for as long as that array is in use.
-interface CompiledList {
-  regExps: (RegExp | undefined)[];
-  matches: Map<string, Expression | undefined>;
+// Redux never changes a list array in place, so the index compiled for a list
+// stays valid for as long as that array is in use.
+interface FallbackRule {
+  index: number;
+  regExp: RegExp;
 }
+
+interface CompiledList {
+  exact: Map<string, number | number[]>;
+  suffix: Map<string, number | number[]>;
+  fallbacks: FallbackRule[];
+  ipEntries: number[];
+  ipMatches: Map<string, Expression | undefined>;
+  searchRegExps?: Map<number, RegExp | null>;
+}
+
+interface CompiledSearchQuery {
+  inputTrim: string;
+  inputLower: string;
+  queryRegExp: RegExp | undefined;
+}
+
 const compiledLists = new WeakMap<ReadonlyArray<Expression>, CompiledList>();
 const MAX_CACHED_MATCHES = 1000;
+
+const isFallbackPattern = (trimmed: string): boolean =>
+  (trimmed.startsWith('/') && trimmed.endsWith('/')) ||
+  trimmed.startsWith('file:') ||
+  (trimmed.startsWith('*.') ? trimmed.includes('*', 2) : trimmed.includes('*'));
+
+const addIndex = (
+  map: Map<string, number | number[]>,
+  key: string,
+  index: number,
+): void => {
+  const existing = map.get(key);
+  if (existing === undefined) {
+    map.set(key, index);
+  } else if (typeof existing === 'number') {
+    map.set(key, [existing, index]);
+  } else {
+    existing.push(index);
+  }
+};
+
+const firstIndex = (entry: number | number[] | undefined): number =>
+  entry === undefined ? Infinity : typeof entry === 'number' ? entry : entry[0];
+
+const pushIndices = (
+  out: number[],
+  entry: number | number[] | undefined,
+): void => {
+  if (entry === undefined) return;
+  if (typeof entry === 'number') {
+    out.push(entry);
+  } else {
+    for (let i = 0; i < entry.length; i++) {
+      out.push(entry[i]);
+    }
+  }
+};
 
 const compiledList = (list: ReadonlyArray<Expression>): CompiledList => {
   let compiled = compiledLists.get(list);
   if (!compiled) {
-    compiled = { regExps: [], matches: new Map() };
+    const exact = new Map<string, number | number[]>();
+    const suffix = new Map<string, number | number[]>();
+    const fallbacks: FallbackRule[] = [];
+    const ipEntries: number[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const raw = list[i].expression;
+      if (mayBeIP(raw)) ipEntries.push(i);
+      const trimmed = raw.trim();
+      if (isFallbackPattern(trimmed)) {
+        try {
+          fallbacks.push({
+            index: i,
+            regExp: new RegExp(globExpressionToRegExp(raw)),
+          });
+        } catch {
+          // Invalid raw /regex/ never matches in non-search mode.
+        }
+      } else if (trimmed.startsWith('*.')) {
+        addIndex(suffix, trimmed.slice(2), i);
+      } else {
+        addIndex(exact, trimmed, i);
+      }
+    }
+    compiled = {
+      exact,
+      suffix,
+      fallbacks,
+      ipEntries,
+      ipMatches: new Map(),
+    };
     compiledLists.set(list, compiled);
   }
   return compiled;
@@ -416,32 +497,178 @@ const parseInputIP = (input: string): ipaddr.IPv4 | ipaddr.IPv6 | undefined => {
   return iip;
 };
 
-/** Returns a filter()/find() callback that tests each expression of `list` against `input`. */
-const expressionMatcher = (
+const findFirstMatch = (
+  list: ReadonlyArray<Expression>,
+  compiled: CompiledList,
+  hostname: string,
+  iip: ipaddr.IPv4 | ipaddr.IPv6 | undefined,
+): Expression | undefined => {
+  let best = firstIndex(compiled.exact.get(hostname));
+  if (best > 0 && compiled.suffix.size > 0) {
+    let pos = 0;
+    while (true) {
+      const part = pos === 0 ? hostname : hostname.slice(pos);
+      const idx = firstIndex(compiled.suffix.get(part));
+      if (idx < best) best = idx;
+      const dot = hostname.indexOf('.', pos);
+      if (dot === -1) break;
+      pos = dot + 1;
+    }
+  }
+  for (let i = 0; i < compiled.fallbacks.length; i++) {
+    const fb = compiled.fallbacks[i];
+    if (fb.index >= best) break;
+    if (fb.regExp.test(hostname)) {
+      best = fb.index;
+      break;
+    }
+  }
+  if (iip) {
+    for (let i = 0; i < compiled.ipEntries.length; i++) {
+      const idx = compiled.ipEntries[i];
+      if (idx >= best) break;
+      if (matchIPInExpression(list[idx].expression, iip) === true) {
+        best = idx;
+        break;
+      }
+    }
+  }
+  return best === Infinity ? undefined : list[best];
+};
+
+const findAllMatches = (
+  list: ReadonlyArray<Expression>,
+  compiled: CompiledList,
+  input: string,
+): ReadonlyArray<Expression> => {
+  const matchedIndices: number[] = [];
+  pushIndices(matchedIndices, compiled.exact.get(input));
+  if (compiled.suffix.size > 0) {
+    let pos = 0;
+    while (true) {
+      const part = pos === 0 ? input : input.slice(pos);
+      pushIndices(matchedIndices, compiled.suffix.get(part));
+      const dot = input.indexOf('.', pos);
+      if (dot === -1) break;
+      pos = dot + 1;
+    }
+  }
+  for (let i = 0; i < compiled.fallbacks.length; i++) {
+    const fb = compiled.fallbacks[i];
+    if (fb.regExp.test(input)) {
+      matchedIndices.push(fb.index);
+    }
+  }
+  const iip = compiled.ipEntries.length > 0 ? parseInputIP(input) : undefined;
+  if (iip) {
+    for (let i = 0; i < compiled.ipEntries.length; i++) {
+      const idx = compiled.ipEntries[i];
+      if (matchIPInExpression(list[idx].expression, iip) === true) {
+        matchedIndices.push(idx);
+      }
+    }
+  }
+  if (matchedIndices.length === 0) return [];
+  if (matchedIndices.length === 1) return [list[matchedIndices[0]]];
+  matchedIndices.sort((a, b) => a - b);
+  const result: Expression[] = [];
+  let prev = -1;
+  for (let i = 0; i < matchedIndices.length; i++) {
+    const idx = matchedIndices[i];
+    if (idx !== prev) {
+      result.push(list[idx]);
+      prev = idx;
+    }
+  }
+  return result;
+};
+
+const endsWithDotSuffix = (input: string, suffix: string): boolean =>
+  input.length > suffix.length &&
+  input.charCodeAt(input.length - suffix.length - 1) === 46 &&
+  input.endsWith(suffix);
+
+const compileSearchQuery = (input: string): CompiledSearchQuery => {
+  const inputTrim = input.trim();
+  const inputLower = inputTrim.toLowerCase();
+  const isRawRegex = inputTrim.startsWith('/') && inputTrim.endsWith('/');
+  let queryRegExp: RegExp | undefined;
+  // Plain literal queries only produce ^escaped$ and ^escaped, which are
+  // already covered by the case-insensitive substring check.
+  if (isRawRegex || inputTrim.startsWith('file:') || inputTrim.includes('*')) {
+    try {
+      const inputPattern = globExpressionToRegExp(inputTrim);
+      // For non-raw globs, globExpressionToRegExp always ends with '$';
+      // dropping '$' matches both the full pattern and any prefix match.
+      const pattern = isRawRegex ? inputPattern : inputPattern.slice(0, -1);
+      queryRegExp = new RegExp(pattern, 'i');
+    } catch {
+      queryRegExp = undefined;
+    }
+  }
+  return { inputTrim, inputLower, queryRegExp };
+};
+
+const compileSearchRegExp = (exp: string): RegExp | null => {
+  try {
+    return new RegExp(globExpressionToRegExp(exp), 'i');
+  } catch {
+    return null;
+  }
+};
+
+const getSearchRegExp = (
+  exp: string,
+  compiled?: CompiledList,
+  index?: number,
+): RegExp | null => {
+  if (!compiled || index === undefined) return compileSearchRegExp(exp);
+  let cache = compiled.searchRegExps;
+  if (!cache) {
+    cache = new Map();
+    compiled.searchRegExps = cache;
+  }
+  const cached = cache.get(index);
+  if (cached !== undefined) return cached;
+  const regExp = compileSearchRegExp(exp);
+  cache.set(index, regExp);
+  return regExp;
+};
+
+const matchSearchExpression = (
+  exp: Expression['expression'],
+  query: CompiledSearchQuery,
+  compiled?: CompiledList,
+  index?: number,
+): boolean => {
+  const trimmed = exp.trim();
+  if (isFallbackPattern(trimmed)) {
+    const expRegExp = getSearchRegExp(exp, compiled, index);
+    if (!expRegExp) return false;
+    if (expRegExp.test(query.inputTrim)) return true;
+  } else if (trimmed.startsWith('*.')) {
+    const bodyLower = trimmed.slice(2).toLowerCase();
+    if (endsWithDotSuffix(query.inputLower, bodyLower)) return true;
+  }
+  if (exp.toLowerCase().includes(query.inputLower)) return true;
+  return query.queryRegExp ? query.queryRegExp.test(exp) : false;
+};
+
+const searchExpressions = (
   list: ReadonlyArray<Expression>,
   input: string,
-  search: boolean,
-): ((expression: Expression, index: number) => boolean) => {
-  const iip = parseInputIP(input);
-  const { regExps } = compiledList(list);
-  return (expression, index) => {
+): ReadonlyArray<Expression> => {
+  const compiled = compiledList(list);
+  const iip = compiled.ipEntries.length > 0 ? parseInputIP(input) : undefined;
+  const query = compileSearchQuery(input);
+  return list.filter((expression, index) => {
     const exp = expression.expression;
-    if (iip) {
+    if (iip && mayBeIP(exp)) {
       const ipResult = matchIPInExpression(exp, iip);
       if (ipResult !== undefined) return ipResult;
     }
-    if (search) return getSearchResults(exp, input);
-    let regExp = regExps[index];
-    if (!regExp) {
-      try {
-        regExp = new RegExp(globExpressionToRegExp(exp));
-      } catch {
-        regExp = NON_MATCHING_REGEXP;
-      }
-      regExps[index] = regExp;
-    }
-    return regExp.test(input);
-  };
+    return matchSearchExpression(exp, query, compiled, index);
+  });
 };
 
 /**
@@ -463,7 +690,8 @@ export const getMatchedExpressions = (
   const expressions = lists[storeId] || [];
   if (expressions.length === 0 || !input || input.trim().length == 0)
     return expressions;
-  return expressions.filter(expressionMatcher(expressions, input, search));
+  if (search) return searchExpressions(expressions, input);
+  return findAllMatches(expressions, compiledList(expressions), input);
 };
 
 /**
@@ -474,38 +702,7 @@ export const getMatchedExpressions = (
 export const getSearchResults = (
   exp: Expression['expression'],
   input: string,
-): boolean => {
-  const inputTrim = input.trim();
-  const inputLower = inputTrim.toLowerCase();
-  const expLower = exp.toLowerCase();
-  const expWithoutWildcard = expLower.startsWith('*.')
-    ? expLower.slice(2)
-    : expLower;
-  try {
-    const expRegex = new RegExp(globExpressionToRegExp(exp), 'i');
-    if (expRegex.test(inputTrim)) return true;
-  } catch {
-    return false;
-  }
-  if (
-    expLower.includes(inputLower) ||
-    expWithoutWildcard.startsWith(inputLower)
-  ) {
-    return true;
-  }
-  try {
-    const inputPattern = globExpressionToRegExp(inputTrim);
-    if (new RegExp(inputPattern, 'i').test(exp)) return true;
-    const isRawRegex = inputTrim.startsWith('/') && inputTrim.endsWith('/');
-    if (!isRawRegex && inputPattern.endsWith('$')) {
-      const prefixPattern = inputPattern.slice(0, -1);
-      if (new RegExp(prefixPattern, 'i').test(exp)) return true;
-    }
-  } catch {
-    return false;
-  }
-  return false;
-};
+): boolean => matchSearchExpression(exp, compileSearchQuery(input));
 
 /**
  * Gets the value of the setting
@@ -827,17 +1024,20 @@ export const returnMatchedExpressionObject = (
   if (expressions.length === 0 || !hostname || hostname.trim().length === 0) {
     return expressions[0];
   }
-  // A site sets many cookies, so the same hostname comes up again and again.
-  const { matches } = compiledList(expressions);
-  if (matches.has(hostname)) return matches.get(hostname);
-  const matched = expressions.find(
-    expressionMatcher(expressions, hostname, false),
-  );
-  if (matches.size >= MAX_CACHED_MATCHES) {
-    matches.delete(matches.keys().next().value as string);
+  const compiled = compiledList(expressions);
+  const iip =
+    compiled.ipEntries.length > 0 ? parseInputIP(hostname) : undefined;
+  if (iip) {
+    const { ipMatches } = compiled;
+    if (ipMatches.has(hostname)) return ipMatches.get(hostname);
+    const matched = findFirstMatch(expressions, compiled, hostname, iip);
+    if (ipMatches.size >= MAX_CACHED_MATCHES) {
+      ipMatches.delete(ipMatches.keys().next().value as string);
+    }
+    ipMatches.set(hostname, matched);
+    return matched;
   }
-  matches.set(hostname, matched);
-  return matched;
+  return findFirstMatch(expressions, compiled, hostname, undefined);
 };
 
 /**
