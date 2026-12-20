@@ -142,6 +142,83 @@ describe('CookieEvents', () => {
         }),
       );
       expect(spyLib.getHostname).not.toHaveBeenCalled();
+      expect(spyLib.extractMainDomain).not.toHaveBeenCalled();
+    });
+
+    it('should defer domain parsing until flush and sanitize matched events without mutating inputs', async () => {
+      when(global.browser.tabs.query)
+        .calledWith({ active: true, windowType: 'normal' })
+        .mockResolvedValue([defaultTab] as never);
+      spyLib.extractMainDomain.mockClear();
+
+      const matchingEvents = ['a', 'b', 'c', 'd'].map((name) => ({
+        removed: true,
+        cookie: { ...defaultCookie, name, value: `secret-${name}` },
+        cause: 'explicit' as browser.cookies.OnChangedCause,
+      }));
+      const unrelatedEvent = {
+        removed: true,
+        cookie: {
+          ...defaultCookie,
+          domain: 'unrelated.org',
+          value: 'secret-unrelated',
+        },
+        cause: 'explicit' as browser.cookies.OnChangedCause,
+      };
+
+      const burst = [...matchingEvents, unrelatedEvent].map((ev) =>
+        CookieEvents.onCookieChanged(ev),
+      );
+      // No domain parsing happens during the burst itself.
+      expect(spyLib.extractMainDomain).not.toHaveBeenCalled();
+
+      await settle(Promise.all(burst));
+
+      expect(spyTabUpdate).toHaveBeenCalledTimes(1);
+      expect(spyTabUpdate.mock.calls[0][1].cookieChanged).toHaveProperty(
+        'cookie.value',
+        '***',
+      );
+      // Original event objects are never mutated.
+      matchingEvents.forEach((ev, i) => {
+        expect(ev.cookie.value).toBe(`secret-${['a', 'b', 'c', 'd'][i]}`);
+      });
+      expect(unrelatedEvent.cookie.value).toBe('secret-unrelated');
+      // Only parsed once for the active tab and once for the deduplicated matching domain
+      // (early exit skips unrelated entries once all active tabs are matched).
+      expect(spyLib.extractMainDomain).toHaveBeenCalledTimes(2);
+    });
+
+    it('should update all active tabs sharing the same main domain', async () => {
+      const secondTab = {
+        ...defaultTab,
+        id: 2,
+        url: 'https://sub.domain.com/page',
+        windowId: 2,
+      };
+      when(global.browser.tabs.query)
+        .calledWith({ active: true, windowType: 'normal' })
+        .mockResolvedValue([defaultTab, secondTab] as never);
+
+      await settle(
+        CookieEvents.onCookieChanged({
+          removed: false,
+          cookie: { ...defaultCookie, domain: '.sub.domain.com' },
+          cause: 'overwrite',
+        }),
+      );
+
+      expect(spyTabUpdate).toHaveBeenCalledTimes(2);
+      expect(spyTabUpdate.mock.calls[0][0]).toBe(1);
+      expect(spyTabUpdate.mock.calls[1][0]).toBe(2);
+      expect(spyTabUpdate.mock.calls[0][1].cookieChanged).toHaveProperty(
+        'cookie.value',
+        '***',
+      );
+      expect(spyTabUpdate.mock.calls[1][1].cookieChanged).toHaveProperty(
+        'cookie.value',
+        '***',
+      );
     });
   });
 });

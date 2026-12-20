@@ -26,6 +26,7 @@ const MAX_DELAY_MS = 2147483500;
 export default class CleanupScheduler extends StoreUser {
   /** True if a cleanup has been requested and has not run yet. */
   public static async isPending(): Promise<boolean> {
+    if (CleanupScheduler.timer !== undefined) return true;
     return (await getSession('pendingCleanupAt')) !== undefined;
   }
 

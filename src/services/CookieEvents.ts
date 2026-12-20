@@ -27,18 +27,7 @@ const COALESCE_MS = 250;
 export default class CookieEvents extends StoreUser {
   /** Resolves once the changes collected in this burst have been handled. */
   public static onCookieChanged(changeInfo: CookieChange): Promise<void> {
-    // Truncate cookie value (purely for debug) without mutating the incoming event object.
-    const sanitized: CookieChange = {
-      ...changeInfo,
-      cookie: {
-        ...changeInfo.cookie,
-        value: '***',
-      },
-    };
-    CookieEvents.pending.set(
-      extractMainDomain(sanitized.cookie.domain),
-      sanitized,
-    );
+    CookieEvents.pending.set(changeInfo.cookie.domain, changeInfo);
     CookieEvents.burst ??= new Promise<void>((resolve) =>
       setTimeout(resolve, COALESCE_MS),
     ).then(CookieEvents.processPending);
@@ -46,15 +35,19 @@ export default class CookieEvents extends StoreUser {
   }
 
   private static async processPending(): Promise<void> {
-    const changes = new Map(CookieEvents.pending);
-    CookieEvents.pending.clear();
+    const changes = CookieEvents.pending;
+    CookieEvents.pending = new Map();
     CookieEvents.burst = undefined;
     // Get the current active tab(s)
     const tabQuery = await browser.tabs.query({
       active: true,
       windowType: 'normal',
     });
-    tabQuery.forEach((tab) => {
+    const tabsByMainDomain = new Map<
+      string,
+      Array<{ id: number; tab: browser.tabs.Tab }>
+    >();
+    for (const tab of tabQuery) {
       // Tabs.id with tabs.TAB_ID_NONE do not host content tabs
       // Tabs.url is always present as we already have the 'tabs' permission.
       if (
@@ -62,12 +55,33 @@ export default class CookieEvents extends StoreUser {
         tab.id === browser.tabs.TAB_ID_NONE ||
         !tab.url
       )
-        return;
-      const changeInfo = changes.get(extractMainDomain(getHostname(tab.url)));
-      // Force Tab Update function
-      if (changeInfo)
-        TabEvents.onTabUpdate(tab.id, { cookieChanged: changeInfo }, tab);
-    });
+        continue;
+      const mainDomain = extractMainDomain(getHostname(tab.url));
+      const entry = { id: tab.id, tab };
+      const tabs = tabsByMainDomain.get(mainDomain);
+      if (tabs) tabs.push(entry);
+      else tabsByMainDomain.set(mainDomain, [entry]);
+    }
+    if (tabsByMainDomain.size === 0) return;
+
+    for (const [domain, changeInfo] of changes) {
+      const mainDomain = extractMainDomain(domain);
+      const tabs = tabsByMainDomain.get(mainDomain);
+      if (!tabs) continue;
+      tabsByMainDomain.delete(mainDomain);
+      // Truncate cookie value (purely for debug) without mutating the incoming event object.
+      const sanitized: CookieChange = {
+        ...changeInfo,
+        cookie: {
+          ...changeInfo.cookie,
+          value: '***',
+        },
+      };
+      for (const { id, tab } of tabs) {
+        TabEvents.onTabUpdate(id, { cookieChanged: sanitized }, tab);
+      }
+      if (tabsByMainDomain.size === 0) break;
+    }
   }
 
   private static pending = new Map<string, CookieChange>();

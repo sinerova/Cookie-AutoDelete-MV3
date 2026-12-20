@@ -593,5 +593,54 @@ describe('TabEvents', () => {
         tabToDomain: { 3: 'example.com' },
       });
     });
+
+    it('should skip storage.session.set when an untracked tab closes', async () => {
+      global.browser.storage.session.get.mockResolvedValue({});
+      await TabEvents.restore();
+      global.browser.storage.session.set.mockClear();
+
+      TabEvents.onDomainChangeRemove(999, {
+        windowId: 1,
+        isWindowClosing: false,
+      });
+      expect(global.browser.storage.session.set).not.toHaveBeenCalled();
+
+      // Closing a tracked tab still deletes and persists.
+      TabEvents.onDomainChange(3, sampleChangeInfo, {
+        ...sampleTab,
+        status: 'complete',
+      });
+      global.browser.storage.session.set.mockClear();
+      TabEvents.onDomainChangeRemove(3, {
+        windowId: 1,
+        isWindowClosing: false,
+      });
+      expect(global.browser.storage.session.set).toHaveBeenCalledTimes(1);
+      expect(global.browser.storage.session.set).toHaveBeenCalledWith({
+        tabToDomain: {},
+      });
+    });
+
+    it('should skip debug-only object builders when debug mode is disabled', async () => {
+      global.browser.storage.session.get.mockResolvedValue({});
+      await TabEvents.restore();
+      TestStore.changeSetting(SettingID.DEBUG_MODE, false);
+      TestStore.changeSetting(SettingID.CLEAN_DISCARDED, true);
+      spyLib.createPartialTabInfo.mockClear();
+      spyLib.cadLog.mockClear();
+
+      const completeTab = { ...sampleTab, id: 10, status: 'complete' };
+      global.browser.tabs.get.mockResolvedValueOnce(completeTab);
+      TabEvents.onTabDiscarded(10, sampleChangeInfo, completeTab);
+      TabEvents.onTabUpdate(10, sampleChangeInfo, completeTab);
+      TabEvents.onDomainChange(10, sampleChangeInfo, completeTab);
+      TabEvents.onDomainChangeRemove(10, {
+        windowId: 1,
+        isWindowClosing: false,
+      });
+
+      expect(spyLib.createPartialTabInfo).not.toHaveBeenCalled();
+      expect(spyLib.cadLog).not.toHaveBeenCalled();
+    });
   });
 });

@@ -4,7 +4,9 @@
  */
 
 import { when } from 'jest-when';
+import type { AppStore } from '../src/services/StoreUser';
 import { SettingID } from '../src/typings/Enums';
+import { ReduxConstants } from '../src/typings/ReduxConstants';
 
 /**
  * The MV3 background can be suspended and woken at any time. These tests load
@@ -49,10 +51,21 @@ const loadBackground = async (opts: {
     .mockResolvedValue([] as never);
   global.browser.contextMenus.removeAll.mockResolvedValue(undefined);
   global.browser.alarms.clear.mockResolvedValue(true);
+  let getStore: () => AppStore = () => {
+    throw new Error('background did not initialize');
+  };
   jest.isolateModules(() => {
     require('../src/background');
+    const StoreUser = require('../src/services/StoreUser').default;
+    class TestStore extends StoreUser {
+      public static get(): AppStore {
+        return StoreUser.store;
+      }
+    }
+    getStore = () => TestStore.get();
   });
   await flush();
+  return getStore();
 };
 
 const titles = () =>
@@ -163,6 +176,125 @@ describe('background (MV3 lifecycle)', () => {
       expect(global.browser.storage.session.set).toHaveBeenCalledWith({
         cadSessionStarted: true,
       });
+    });
+
+    it('should run icon, context menu, and container startup calls concurrently', async () => {
+      let resolveIcon!: () => void;
+      let resolveMenus!: () => void;
+      let resolveContainers!: (v: unknown[]) => void;
+
+      const { initialState } = require('../src/redux/State');
+      const state = JSON.parse(JSON.stringify(initialState));
+      state.settings[SettingID.CONTEXTUAL_IDENTITIES].value = true;
+
+      global.browser.storage.local.get.mockResolvedValue({
+        state: JSON.stringify(state),
+      });
+      global.browser.storage.session.get.mockResolvedValue({});
+      global.browser.storage.session.set.mockResolvedValue(undefined);
+      global.browser.runtime.getURL.mockReturnValue('moz-extension://abc/');
+      global.browser.runtime.getManifest.mockReturnValue({
+        name: 'CAD',
+        version: '4.0.0',
+      });
+      global.browser.runtime.getBrowserInfo.mockResolvedValue({
+        version: '128.0',
+      });
+      global.browser.runtime.getPlatformInfo.mockResolvedValue({
+        arch: 'x86-64',
+        os: 'linux',
+      });
+      when(global.browser.tabs.query)
+        .calledWith(expect.anything())
+        .mockResolvedValue([] as never);
+      global.browser.action.setIcon.mockReturnValue(
+        new Promise<void>((r) => {
+          resolveIcon = r;
+        }),
+      );
+      global.browser.contextMenus.removeAll.mockReturnValue(
+        new Promise<void>((r) => {
+          resolveMenus = r;
+        }),
+      );
+      global.browser.contextualIdentities.query.mockReturnValue(
+        new Promise<unknown[]>((r) => {
+          resolveContainers = r;
+        }),
+      );
+
+      jest.isolateModules(() => {
+        require('../src/background');
+      });
+      await flush();
+
+      // All three startup calls should be in flight before any of them resolves.
+      expect(global.browser.action.setIcon).toHaveBeenCalledTimes(1);
+      expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
+      expect(global.browser.contextualIdentities.query).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(titles().some((t: string) => t.includes('READY'))).toBe(false);
+
+      resolveIcon();
+      resolveMenus();
+      resolveContainers([]);
+      await flush();
+
+      expect(titles().some((t: string) => t.includes('READY'))).toBe(true);
+      expect(global.browser.storage.session.set).toHaveBeenCalledWith({
+        cadSessionStarted: true,
+      });
+    });
+  });
+
+  describe('debounced state persistence', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should skip storage.local.set on no-op Redux dispatches', async () => {
+      const store = await loadBackground({ sessionStarted: false });
+      global.browser.storage.local.set.mockClear();
+
+      // Counters are already 0, so resetting them leaves the root state unchanged.
+      store.dispatch({ type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER });
+      await jest.advanceTimersByTimeAsync(500);
+      expect(global.browser.storage.local.set).not.toHaveBeenCalled();
+
+      // A real state change still persists once after the debounce window.
+      store.dispatch({
+        payload: 1,
+        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
+      });
+      await jest.advanceTimersByTimeAsync(250);
+      expect(global.browser.storage.local.set).toHaveBeenCalledTimes(1);
+
+      // Subsequent no-op dispatch after the save is also skipped.
+      global.browser.storage.local.set.mockClear();
+      store.dispatch({
+        payload: {
+          dateTime: 'now',
+          recentlyCleaned: 0,
+          siteDataCleaned: false,
+          storeIds: {},
+        },
+        type: ReduxConstants.ADD_ACTIVITY_LOG,
+      });
+      await jest.advanceTimersByTimeAsync(500);
+      expect(global.browser.storage.local.set).not.toHaveBeenCalled();
+    });
+
+    it('should skip storage.local.set on no-op dispatches after a wake-up', async () => {
+      const store = await loadBackground({ sessionStarted: true });
+      global.browser.storage.local.set.mockClear();
+
+      store.dispatch({ type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER });
+      await jest.advanceTimersByTimeAsync(500);
+      expect(global.browser.storage.local.set).not.toHaveBeenCalled();
     });
   });
 

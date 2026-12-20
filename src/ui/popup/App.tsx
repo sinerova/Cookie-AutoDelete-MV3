@@ -74,6 +74,8 @@ class App extends Component<PopupAppComponentProps, InitialState> {
   public port: browser.runtime.Port | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private unmounted = false;
+  private cookieCountInFlight = false;
+  private cookieCountPending = false;
 
   private applyPopupSize() {
     const size = Number(this.props.sizePopup) || 16;
@@ -143,18 +145,32 @@ class App extends Component<PopupAppComponentProps, InitialState> {
   }
 
   public async setPopupCookieCount() {
-    const { cache, settings } = this.props;
     const { tab } = this;
-    if (!tab || !tab.url) return;
-    const cookies = await getAllCookiesForDomain({ cache, settings }, tab);
+    if (!tab || !tab.url || this.unmounted) return;
+    if (this.cookieCountInFlight) {
+      this.cookieCountPending = true;
+      return;
+    }
+    this.cookieCountInFlight = true;
+    try {
+      do {
+        this.cookieCountPending = false;
+        const { cache, settings } = this.props;
+        const cookies = await getAllCookiesForDomain({ cache, settings }, tab);
 
-    if (this.unmounted) return;
-    this.setState({
-      cookieCount: cookies
-        ? cookies.length -
-          cookies.filter((cookie) => cookie.name === CADCOOKIENAME).length
-        : 0,
-    });
+        if (this.unmounted) return;
+        const cookieCount = cookies
+          ? cookies.length -
+            cookies.filter((cookie) => cookie.name === CADCOOKIENAME).length
+          : 0;
+        this.setState((prev) =>
+          prev.cookieCount === cookieCount ? null : { cookieCount },
+        );
+      } while (this.cookieCountPending && !this.unmounted);
+    } finally {
+      this.cookieCountInFlight = false;
+      this.cookieCountPending = false;
+    }
   }
 
   public render() {
