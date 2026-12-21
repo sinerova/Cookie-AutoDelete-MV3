@@ -4,10 +4,11 @@
  * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import ipaddr from 'ipaddr.js';
 import { Provider } from 'react-redux';
 import * as Libs from '../../src/services/Libs';
+import { CADCOOKIENAME } from '../../src/services/Libs';
 import { ListType, SettingID, SiteDataType } from '../../src/typings/Enums';
 import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import ExpressionOptions from '../../src/ui/common_components/ExpressionOptions';
@@ -529,6 +530,37 @@ describe('ExpressionOptions', () => {
       [updated({ ...expression, cookieNames: ['a', 'b'] })],
       [updated({ ...expression, cookieNames: [] })],
     ]);
+  });
+
+  it("does not list the extension's own marker cookie", async () => {
+    global.browser.cookies.getAll.mockResolvedValue([
+      cookie('a', 'example.com'),
+      cookie(CADCOOKIENAME, 'example.com'),
+    ]);
+    renderWithStore(
+      <ExpressionOptions
+        expression={exp('example.com', { cleanAllCookies: false })}
+      />,
+    );
+    await screen.findByRole('checkbox', { name: 'a' });
+    expect(screen.queryByText(CADCOOKIENAME)).toBeNull();
+  });
+
+  it('looks up the cookies of the Chrome private list in the Incognito store', async () => {
+    renderWithStore(
+      <ExpressionOptions
+        expression={exp('example.com', {
+          cleanAllCookies: false,
+          storeId: 'private',
+        })}
+      />,
+      { state: { cache: CHROME } },
+    );
+    await waitFor(() =>
+      expect(global.browser.cookies.getAll).toHaveBeenCalledWith(
+        expect.objectContaining({ storeId: '1' }),
+      ),
+    );
   });
 
   it('skips ipaddr.parse for non-IP domain cookies while matching IPv4 and IPv6 CIDRs', async () => {
