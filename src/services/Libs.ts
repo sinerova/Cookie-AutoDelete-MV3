@@ -178,7 +178,12 @@ export const cadLog = (x: CADLogItem, output: boolean): void => {
     case 'undefined':
       break;
     case 'object':
-      data = JSON.stringify(x.x, null, 2);
+      // An Error has no enumerable properties, so it would print as {}.
+      data = JSON.stringify(
+        x.x,
+        (_key, value) => (value instanceof Error ? String(value) : value),
+        2,
+      );
       break;
     default:
       // eslint-disable-next-line no-console

@@ -284,7 +284,7 @@ export default class ContextMenuEvents extends StoreUser {
     if (browser.runtime.lastError) {
       cadLog(
         {
-          msg: `ContextMenuEvents.onCreatedOrUpdated received an error: ${browser.runtime.lastError}`,
+          msg: `ContextMenuEvents.onCreatedOrUpdated received an error: ${browser.runtime.lastError.message}`,
           type: 'error',
         },
         true,

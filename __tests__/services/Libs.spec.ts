@@ -197,6 +197,16 @@ describe('Library Functions', () => {
       ]);
     });
 
+    it('should show the message of an error', () => {
+      cadLog({ type: 'error', msg: 'failed', x: [new Error('why')] }, true);
+      expect(consoleOutput).toEqual([
+        {
+          type: 'error',
+          msg: 'CAD_0.12.34 - error - failed\n[\n  "Error: why"\n]',
+        },
+      ]);
+    });
+
     it('should parse number as string.', () => {
       expect.assertions(1);
       cadLog({ msg: 'numberString', x: 123 }, true);
