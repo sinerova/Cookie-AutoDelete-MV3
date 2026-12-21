@@ -298,12 +298,10 @@ export const getAllCookiesForDomain = async (
   const { cookieStoreId, url } = tab;
   const hostname = getHostname(url);
   if (hostname === '') {
-    cadLog(
-      {
-        msg: 'Libs.getAllCookiesForDomain:  hostname parsed empty for tab url.',
-        x: { partialTabInfo, hostname },
-      },
+    debugLog(
       debug,
+      'Libs.getAllCookiesForDomain:  hostname parsed empty for tab url.',
+      () => ({ partialTabInfo, hostname }),
     );
     return;
   }
@@ -321,12 +319,10 @@ export const getAllCookiesForDomain = async (
         }),
       )) ?? [];
     const regExp = new RegExp(escapeRegExp(hostname.slice(7))); // take out 'file://'
-    cadLog(
-      {
-        msg: 'Libs.getAllCookiesForDomain:  Local File Regex to rest on cookie.path',
-        x: { partialTabInfo, hostname, regExp: regExp.toString() },
-      },
+    debugLog(
       debug,
+      'Libs.getAllCookiesForDomain:  Local File Regex to rest on cookie.path',
+      () => ({ partialTabInfo, hostname, regExp: regExp.toString() }),
     );
     allCookies
       .filter((c) => c.domain === '' && regExp.test(c.path))
@@ -341,16 +337,14 @@ export const getAllCookiesForDomain = async (
     }
     const fpiResults = await Promise.all(
       fpiDomains.map((firstPartyDomain) => {
-        cadLog(
-          {
-            msg: 'Libs.getAllCookiesForDomain:  browser.cookies.getAll for domain (firstPartyIsolation).',
-            x: {
-              partialTabInfo,
-              domain: hostname,
-              firstPartyDomain,
-            },
-          },
+        debugLog(
           debug,
+          'Libs.getAllCookiesForDomain:  browser.cookies.getAll for domain (firstPartyIsolation).',
+          () => ({
+            partialTabInfo,
+            domain: hostname,
+            firstPartyDomain,
+          }),
         );
         return browser.cookies.getAll(
           returnOptionalCookieAPIAttributes(state, {
@@ -367,15 +361,13 @@ export const getAllCookiesForDomain = async (
     );
   } else {
     // Chrome / Firefox non-firstPartyIsolation
-    cadLog(
-      {
-        msg: 'Libs.getAllCookiesForDomain:  browser.cookies.getAll for domain.',
-        x: {
-          partialTabInfo,
-          domain: hostname,
-        },
-      },
+    debugLog(
       debug,
+      'Libs.getAllCookiesForDomain:  browser.cookies.getAll for domain.',
+      () => ({
+        partialTabInfo,
+        domain: hostname,
+      }),
     );
     const cookiesDomain =
       (await browser.cookies.getAll(
@@ -388,17 +380,15 @@ export const getAllCookiesForDomain = async (
     cookiesDomain.forEach((c) => cookies.push(c));
   }
 
-  cadLog(
-    {
-      msg: 'Libs.getAllCookiesForDomain:  Filtered Cookie Count',
-      x: {
-        partialTabInfo,
-        tabURL: tab.url,
-        hostname,
-        cookieCount: cookies.length,
-      },
-    },
+  debugLog(
     debug,
+    'Libs.getAllCookiesForDomain:  Filtered Cookie Count',
+    () => ({
+      partialTabInfo,
+      tabURL: tab.url,
+      hostname,
+      cookieCount: cookies.length,
+    }),
   );
 
   return cookies;

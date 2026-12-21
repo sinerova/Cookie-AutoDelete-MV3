@@ -205,6 +205,7 @@ describe('ContextMenuEvents', () => {
         .mockResolvedValue(true as never);
     });
     it('should show warning through cadLog if menuId given is unknown', () => {
+      TestStore.changeSetting(SettingID.DEBUG_MODE, true);
       ContextMenuEvents.onContextMenuClicked(defaultOnClickData, sampleTab);
       expect(
         spyLib.cadLog.mock.calls[1][0].msg.indexOf('unknown menu id'),
