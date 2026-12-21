@@ -256,6 +256,7 @@ describe('ContextMenuEvents', () => {
         expect.any(Object),
         'All',
         expect.any(String),
+        false,
       );
       expect(spyCleanupService.clearCookiesForThisDomain).toHaveBeenCalledTimes(
         1,
@@ -291,6 +292,7 @@ describe('ContextMenuEvents', () => {
         expect.any(Object),
         'Cache',
         expect.any(String),
+        false,
       );
     });
     it('Trigger Clear Cookies For This Domain', () => {
@@ -315,6 +317,7 @@ describe('ContextMenuEvents', () => {
         expect.any(Object),
         'IndexedDB',
         expect.any(String),
+        false,
       );
     });
     it('Trigger Clear LocalStorage For This Domain', () => {
@@ -341,6 +344,7 @@ describe('ContextMenuEvents', () => {
         expect.any(Object),
         'PluginData',
         expect.any(String),
+        false,
       );
     });
     it('Trigger Clear Service Workers For This Domain', () => {
@@ -355,6 +359,7 @@ describe('ContextMenuEvents', () => {
         expect.any(Object),
         'ServiceWorkers',
         expect.any(String),
+        false,
       );
     });
     it('Unknown Site Data Type was pass in.  Extreme case.', () => {

@@ -977,6 +977,25 @@ describe('CleanupService', () => {
         .mockReturnValue('0');
     });
 
+    it.each([
+      [true, '1'],
+      [false, '0'],
+    ])(
+      'should use the cookie store of a Chrome tab (incognito: %s)',
+      async (incognito, storeId) => {
+        global.browser.cookies.getAll.mockResolvedValue([]);
+        await clearCookiesForThisDomain(
+          { ...initialState, cache: { browserDetect: browserName.Chrome } },
+          { ...googleTab, cookieStoreId: undefined, incognito },
+        );
+        expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
+          domain: 'google.com',
+          partitionKey: {},
+          storeId,
+        });
+      },
+    );
+
     it('should clean all cookies for active tab domain and show notification.', async () => {
       when(global.browser.cookies.getAll)
         .calledWith({
@@ -1117,9 +1136,9 @@ describe('CleanupService', () => {
 
   describe('clearSiteDataForThisDomain()', () => {
     it('should return false if hostname is empty', async () => {
-      expect(await clearSiteDataForThisDomain(initialState, 'All', '')).toBe(
-        false,
-      );
+      expect(
+        await clearSiteDataForThisDomain(initialState, 'All', '', false),
+      ).toBe(false);
     });
     it('should return false if hostname only has whitespaces', async () => {
       expect(
@@ -1127,8 +1146,21 @@ describe('CleanupService', () => {
           initialState,
           SiteDataType.CACHE,
           '  ',
+          false,
         ),
       ).toBe(false);
+    });
+    it('should leave the regular profile alone when cleaning a Chrome Incognito tab', async () => {
+      const cache = { browserDetect: browserName.Chrome } as CacheMap;
+      expect(
+        await clearSiteDataForThisDomain(
+          { ...initialState, cache },
+          SiteDataType.INDEXEDDB,
+          'example.com',
+          true,
+        ),
+      ).toBe(false);
+      expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
     });
   });
 

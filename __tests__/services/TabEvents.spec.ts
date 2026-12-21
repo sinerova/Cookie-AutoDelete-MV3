@@ -203,6 +203,20 @@ describe('TabEvents', () => {
       },
     );
 
+    it('should not leave a cookie behind for a private tab', async () => {
+      TestStore.changeSetting(SettingID.CLEANUP_LOCALSTORAGE, true);
+      await TabEvents.getAllCookieActions({
+        ...sampleTab,
+        cookieStoreId: undefined,
+        incognito: true,
+        url: 'http://cookie.net',
+      });
+      expect(global.browser.cookies.getAll).toHaveBeenCalledWith(
+        expect.objectContaining({ domain: 'cookie.net', storeId: '1' }),
+      );
+      expect(global.browser.cookies.set).not.toHaveBeenCalled();
+    });
+
     it('should filter out CAD browsingDataCleanup cookie from total cookie count', async () => {
       when(global.browser.cookies.getAll)
         .calledWith({
