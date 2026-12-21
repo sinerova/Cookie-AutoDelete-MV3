@@ -111,11 +111,24 @@ describe('BrowserActionService', () => {
         .color;
     };
 
+    it.each(['about:newtab', 'chrome://newtab/'])(
+      'should not show the first expression of the list for %s',
+      async (url) => {
+        await badgeColorFor(url);
+        expect(global.browser.action.setTitle).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: expect.stringContaining('[NO LIST]'),
+          }),
+        );
+      },
+    );
+
     it.each([
       ['a white listed site', 'https://white.com', 3, 'blue'],
       ['a grey listed site', 'https://grey.com', 3, '#e6a32e'],
       ['an unlisted site with cookies', 'https://other.com', 3, 'red'],
       ['an unlisted site without cookies', 'https://other.com', 0, 'blue'],
+      ['a blank tab', 'about:newtab', undefined, 'blue'],
     ])('should color %s %s', async (_, url, cookieLength, color) => {
       expect(await badgeColorFor(url, cookieLength)).toBe(color);
     });

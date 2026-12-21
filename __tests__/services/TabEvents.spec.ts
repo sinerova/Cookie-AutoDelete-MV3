@@ -519,6 +519,27 @@ describe('TabEvents', () => {
       expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
     });
 
+    it.each(['about:blank', 'chrome://newtab/'])(
+      'should not trigger cleaning for a new tab that starts at %s and then opens a site',
+      (url) => {
+        TestStore.changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
+        const open = (newUrl: string) =>
+          TabEvents.onDomainChange(99, sampleChangeInfo, {
+            ...sampleTab,
+            status: 'complete',
+            url: newUrl,
+          });
+        open(url);
+        open('https://example.com');
+        expect(TestTabEvents.getTabToDomain()[99]).toBe('example.com');
+        expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
+        TabEvents.onDomainChangeRemove(99, {
+          isWindowClosing: false,
+          windowId: 1,
+        });
+      },
+    );
+
     it('should not trigger if next domain is an empty string (highly unlikely scenario)', () => {
       TestStore.changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
       // reuse previous tabId to go from domain to empty string...which usually doesn't happen
