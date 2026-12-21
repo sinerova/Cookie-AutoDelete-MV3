@@ -162,8 +162,12 @@ const initialize = async (): Promise<AppStore> => {
     await persistStateNow(store);
     await setSession({ cadSessionStarted: true });
   }
-  // A cleanup may have come due while the background was suspended.
-  await CleanupScheduler.resume();
+  // A cleanup may have come due while the background was suspended. Not awaited:
+  // the popup and every listener would wait for it, and break if it failed.
+  CleanupScheduler.resume().catch((e) => {
+    // eslint-disable-next-line no-console
+    console.error('Cookie AutoDelete failed to resume a cleanup', e);
+  });
 
   cadLog(
     {

@@ -60,7 +60,10 @@ export default class CleanupScheduler extends StoreUser {
 
   /** Runs the pending cleanup now (timer, alarm and start-up all end up here). */
   public static async run(): Promise<void> {
-    if (CleanupScheduler.running) return;
+    if (CleanupScheduler.running) {
+      CleanupScheduler.missed = true;
+      return;
+    }
     CleanupScheduler.running = true;
     try {
       CleanupScheduler.disarm();
@@ -78,6 +81,10 @@ export default class CleanupScheduler extends StoreUser {
       }
     } finally {
       CleanupScheduler.running = false;
+      if (CleanupScheduler.missed) {
+        CleanupScheduler.missed = false;
+        await CleanupScheduler.run();
+      }
     }
   }
 
@@ -122,6 +129,8 @@ export default class CleanupScheduler extends StoreUser {
 
   // Bumped by cancel(), so a schedule() that was in flight can tell.
   private static generation = 0;
+  // Set when a cleanup came due while another one was running.
+  private static missed = false;
   private static running = false;
   private static scheduling = false;
   private static timer: ReturnType<typeof setTimeout> | undefined;
