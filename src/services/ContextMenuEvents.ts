@@ -22,6 +22,7 @@ import {
   getHostname,
   getSetting,
   getSupportedSiteDataTypes,
+  getTabCookieStoreId,
   localFileToRegex,
   parseCookieStoreId,
   showNotification,
@@ -318,7 +319,7 @@ export default class ContextMenuEvents extends StoreUser {
       },
       debug,
     );
-    const cookieStoreId = (tab && tab.cookieStoreId) || '';
+    const cookieStoreId = getTabCookieStoreId(tab);
     const selectionText = (info && info.selectionText) || '';
     if (
       info.menuItemId

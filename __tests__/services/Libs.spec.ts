@@ -1636,6 +1636,18 @@ describe('Library Functions', () => {
       expect(parseCookieStoreId(false, 'abcde')).toEqual('default');
     });
 
+    it.each([
+      ['firefox-private', 'firefox-private'],
+      ['1', 'private'],
+    ])(
+      'should use the list that a cleanup reads for private store %p',
+      (cookieStoreId, list) => {
+        for (const containers of [true, false]) {
+          expect(parseCookieStoreId(containers, cookieStoreId)).toEqual(list);
+        }
+      },
+    );
+
     it('should return default if contextualIdentities is true and cookieStoreId is "firefox-default"', () => {
       expect(parseCookieStoreId(true, 'firefox-default')).toEqual('default');
     });
