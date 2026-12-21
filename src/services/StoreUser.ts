@@ -14,7 +14,9 @@
  */
 import { Store } from 'redux';
 import { ThunkDispatch } from 'redux-thunk';
+import { SettingID } from '../typings/Enums';
 import { ReduxAction } from '../typings/ReduxConstants';
+import { debugLog, getSetting } from './Libs';
 
 /** The background store: Redux with thunk middleware, so thunks can be dispatched. */
 export type AppStore = Store<State, ReduxAction> & {
@@ -26,4 +28,18 @@ export default class StoreUser {
     StoreUser.store = store as AppStore;
   }
   protected static store: AppStore;
+
+  /** debugLog() of Libs.ts, for the current debug mode setting. */
+  protected static debugLog(
+    msg: string,
+    data?: () => unknown,
+    type?: string,
+  ): void {
+    debugLog(
+      getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE) as boolean,
+      msg,
+      data,
+      type,
+    );
+  }
 }

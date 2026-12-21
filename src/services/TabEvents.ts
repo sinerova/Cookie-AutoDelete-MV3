@@ -18,7 +18,6 @@ import {
 } from './BrowserActionService';
 import {
   CADCOOKIENAME,
-  cadLog,
   createPartialTabInfo,
   extractMainDomain,
   getAllCookiesForDomain,
@@ -42,10 +41,17 @@ const BLANK_OR_NTP_URLS = new Set([
   'brave://newtab/',
 ]);
 
-const sanitizeChangeInfoForLog = (
+const tabLogData = (
+  tabId: number,
   changeInfo: browser.tabs.TabChangeInfo,
-): browser.tabs.TabChangeInfo =>
-  changeInfo.favIconUrl ? { ...changeInfo, favIconUrl: '***' } : changeInfo;
+  tab: browser.tabs.Tab,
+) => ({
+  tabId,
+  changeInfo: changeInfo.favIconUrl
+    ? { ...changeInfo, favIconUrl: '***' }
+    : changeInfo,
+  partialTabInfo: createPartialTabInfo(tab),
+});
 
 export default class TabEvents extends StoreUser {
   public static onTabDiscarded(
@@ -54,36 +60,16 @@ export default class TabEvents extends StoreUser {
     tab: browser.tabs.Tab,
   ): void {
     if (getSetting(StoreUser.store.getState(), SettingID.CLEAN_DISCARDED)) {
-      const debug = getSetting(
-        StoreUser.store.getState(),
-        SettingID.DEBUG_MODE,
-      ) as boolean;
       if (changeInfo.discarded === true) {
-        if (debug) {
-          cadLog(
-            {
-              msg: 'TabEvents.onTabDiscarded: Tab was discarded.  Executing cleanFromTabEvents',
-              x: {
-                tabId,
-                changeInfo: sanitizeChangeInfoForLog(changeInfo),
-                partialTabInfo: createPartialTabInfo(tab),
-              },
-            },
-            true,
-          );
-        }
+        TabEvents.debugLog(
+          'TabEvents.onTabDiscarded: Tab was discarded.  Executing cleanFromTabEvents',
+          () => tabLogData(tabId, changeInfo, tab),
+        );
         void TabEvents.cleanFromTabEvents();
-      } else if (debug) {
-        cadLog(
-          {
-            msg: 'TabEvents.onTabDiscarded:  Tab was not discarded.',
-            x: {
-              tabId,
-              changeInfo: sanitizeChangeInfoForLog(changeInfo),
-              partialTabInfo: createPartialTabInfo(tab),
-            },
-          },
-          true,
+      } else {
+        TabEvents.debugLog(
+          'TabEvents.onTabDiscarded:  Tab was not discarded.',
+          () => tabLogData(tabId, changeInfo, tab),
         );
       }
     }
@@ -101,77 +87,46 @@ export default class TabEvents extends StoreUser {
     ) {
       return;
     }
-    const debug = getSetting(
-      StoreUser.store.getState(),
-      SettingID.DEBUG_MODE,
-    ) as boolean;
     // CookieEvents already coalesces cookie bursts, so skip the delay below.
     if (changeInfo.cookieChanged) {
       TabEvents.getAllCookieActions(tab).catch((e) => {
-        if (debug) {
-          cadLog(
-            {
-              msg: `TabEvents.onTabUpdate: getAllCookieActions failed: ${e}`,
-              type: 'warn',
-            },
-            true,
-          );
-        }
+        TabEvents.debugLog(
+          `TabEvents.onTabUpdate: getAllCookieActions failed: ${e}`,
+          undefined,
+          'warn',
+        );
       });
       return;
     }
-    const debugInfo = debug
-      ? {
-          tabId,
-          changeInfo: sanitizeChangeInfoForLog(changeInfo),
-          partialTabInfo: createPartialTabInfo(tab),
-        }
-      : undefined;
+    const logData = () => tabLogData(tabId, changeInfo, tab);
     if (!TabEvents.pendingTabUpdates.has(tabId)) {
       TabEvents.pendingTabUpdates.add(tabId);
-      if (debugInfo) {
-        cadLog(
-          {
-            msg: 'TabEvents.onTabUpdate: action delay has been set for ~750 ms.',
-            x: debugInfo,
-          },
-          true,
-        );
-      }
+      TabEvents.debugLog(
+        'TabEvents.onTabUpdate: action delay has been set for ~750 ms.',
+        logData,
+      );
       setTimeout(() => {
         TabEvents.pendingTabUpdates.delete(tabId);
-        if (debugInfo) {
-          cadLog(
-            {
-              msg: 'TabEvents.onTabUpdate: actions will now commence.',
-              x: debugInfo,
-            },
-            true,
-          );
-        }
+        TabEvents.debugLog(
+          'TabEvents.onTabUpdate: actions will now commence.',
+          logData,
+        );
         // Read the tab again: it may have navigated or closed during the delay.
         browser.tabs
           .get(tabId)
           .then((currentTab) => TabEvents.getAllCookieActions(currentTab))
           .catch((e) => {
-            if (debug) {
-              cadLog(
-                {
-                  msg: `TabEvents.onTabUpdate: skipped or failed for tab ${tabId}: ${e}`,
-                  type: 'warn',
-                },
-                true,
-              );
-            }
+            TabEvents.debugLog(
+              `TabEvents.onTabUpdate: skipped or failed for tab ${tabId}: ${e}`,
+              undefined,
+              'warn',
+            );
           });
       }, 750);
-    } else if (debugInfo) {
-      cadLog(
-        {
-          msg: 'TabEvents.onTabUpdate: actions delay is pending already.',
-          x: debugInfo,
-        },
-        true,
+    } else {
+      TabEvents.debugLog(
+        'TabEvents.onTabUpdate: actions delay is pending already.',
+        logData,
       );
     }
   }
@@ -183,26 +138,12 @@ export default class TabEvents extends StoreUser {
   ): void {
     if (tab.status !== 'complete') return;
     if (changeInfo.status === undefined && changeInfo.url === undefined) return;
-    const debug = getSetting(
-      StoreUser.store.getState(),
-      SettingID.DEBUG_MODE,
-    ) as boolean;
     const mainDomain = extractMainDomain(getHostname(tab.url));
     if (TabEvents.tabToDomain[tabId] === undefined && mainDomain !== '') {
-      if (debug) {
-        cadLog(
-          {
-            msg: 'TabEvents.onDomainChange: First mainDomain set.',
-            x: {
-              tabId,
-              changeInfo: sanitizeChangeInfoForLog(changeInfo),
-              mainDomain,
-              partialTabInfo: createPartialTabInfo(tab),
-            },
-          },
-          true,
-        );
-      }
+      TabEvents.debugLog(
+        'TabEvents.onDomainChange: First mainDomain set.',
+        () => ({ ...tabLogData(tabId, changeInfo, tab), mainDomain }),
+      );
       TabEvents.tabToDomain[tabId] = mainDomain;
       TabEvents.persist();
     } else if (
@@ -217,64 +158,35 @@ export default class TabEvents extends StoreUser {
         getSetting(StoreUser.store.getState(), SettingID.CLEAN_DOMAIN_CHANGE)
       ) {
         if (oldMainDomain === '') {
-          if (debug) {
-            cadLog(
-              {
-                msg: 'TabEvents.onDomainChange: mainDomain has changed, but previous domain may have been a blank or new tab.  Not executing domainChangeCleanup',
-                x: {
-                  tabId,
-                  changeInfo: sanitizeChangeInfoForLog(changeInfo),
-                  partialTabInfo: createPartialTabInfo(tab),
-                },
-              },
-              true,
-            );
-          }
+          TabEvents.debugLog(
+            'TabEvents.onDomainChange: mainDomain has changed, but previous domain may have been a blank or new tab.  Not executing domainChangeCleanup',
+            () => tabLogData(tabId, changeInfo, tab),
+          );
           return;
         }
-        if (debug) {
-          cadLog(
-            {
-              msg: 'TabEvents.onDomainChange: mainDomain has changed.  Executing domainChangeCleanup',
-              x: {
-                tabId,
-                changeInfo: sanitizeChangeInfoForLog(changeInfo),
-                oldMainDomain,
-                mainDomain,
-                partialTabInfo: createPartialTabInfo(tab),
-              },
-            },
-            true,
-          );
-        }
+        TabEvents.debugLog(
+          'TabEvents.onDomainChange: mainDomain has changed.  Executing domainChangeCleanup',
+          () => ({
+            ...tabLogData(tabId, changeInfo, tab),
+            oldMainDomain,
+            mainDomain,
+          }),
+        );
         void TabEvents.cleanFromTabEvents();
-      } else if (debug) {
-        cadLog(
-          {
-            msg: 'TabEvents.onDomainChange: mainDomain has changed, but cleanOnDomainChange is not enabled.  Not cleaning.',
-            x: {
-              tabId,
-              changeInfo: sanitizeChangeInfoForLog(changeInfo),
-              oldMainDomain,
-              mainDomain,
-              partialTabInfo: createPartialTabInfo(tab),
-            },
-          },
-          true,
+      } else {
+        TabEvents.debugLog(
+          'TabEvents.onDomainChange: mainDomain has changed, but cleanOnDomainChange is not enabled.  Not cleaning.',
+          () => ({
+            ...tabLogData(tabId, changeInfo, tab),
+            oldMainDomain,
+            mainDomain,
+          }),
         );
       }
-    } else if (debug) {
-      cadLog(
-        {
-          msg: 'TabEvents.onDomainChange: mainDomain has not changed yet.',
-          x: {
-            tabId,
-            changeInfo: sanitizeChangeInfoForLog(changeInfo),
-            mainDomain,
-            partialTabInfo: createPartialTabInfo(tab),
-          },
-        },
-        true,
+    } else {
+      TabEvents.debugLog(
+        'TabEvents.onDomainChange: mainDomain has not changed yet.',
+        () => ({ ...tabLogData(tabId, changeInfo, tab), mainDomain }),
       );
     }
   }
@@ -287,38 +199,23 @@ export default class TabEvents extends StoreUser {
     },
   ): void {
     if (!(tabId in TabEvents.tabToDomain)) return;
-    if (getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE)) {
-      cadLog(
-        {
-          msg: 'TabEvents.onDomainChangeRemove: Tab was closed.  Removing old tabToDomain info.',
-          x: { tabId, mainDomain: TabEvents.tabToDomain[tabId], removeInfo },
-        },
-        true,
-      );
-    }
+    TabEvents.debugLog(
+      'TabEvents.onDomainChangeRemove: Tab was closed.  Removing old tabToDomain info.',
+      () => ({ tabId, mainDomain: TabEvents.tabToDomain[tabId], removeInfo }),
+    );
     delete TabEvents.tabToDomain[tabId];
     TabEvents.persist();
   }
 
   public static cleanFromTabEvents = async (): Promise<void> => {
-    const debug = getSetting(
-      StoreUser.store.getState(),
-      SettingID.DEBUG_MODE,
-    ) as boolean;
     if (getSetting(StoreUser.store.getState(), SettingID.ACTIVE_MODE)) {
       if (await CleanupScheduler.isPending()) {
-        cadLog(
-          {
-            msg: 'TabEvents.cleanFromTabEvents:  A cleanup is scheduled already.  Cleaning will commence soon.',
-          },
-          debug,
+        TabEvents.debugLog(
+          'TabEvents.cleanFromTabEvents:  A cleanup is scheduled already.  Cleaning will commence soon.',
         );
       } else {
-        cadLog(
-          {
-            msg: 'TabEvents.cleanFromTabEvents:  No cleanup scheduled.  Scheduling cleanup...',
-          },
-          debug,
+        TabEvents.debugLog(
+          'TabEvents.cleanFromTabEvents:  No cleanup scheduled.  Scheduling cleanup...',
         );
         await CleanupScheduler.schedule();
       }
@@ -330,10 +227,6 @@ export default class TabEvents extends StoreUser {
   ): Promise<void> => {
     if (!tab.url || tab.url === '') return;
     if (isInternalURL(tab.url)) return;
-    const debug = getSetting(
-      StoreUser.store.getState(),
-      SettingID.DEBUG_MODE,
-    ) as boolean;
     const partialTabInfo = createPartialTabInfo(tab);
     const cookies = await getAllCookiesForDomain(
       StoreUser.store.getState(),
@@ -341,12 +234,9 @@ export default class TabEvents extends StoreUser {
     );
 
     if (!cookies) {
-      cadLog(
-        {
-          msg: 'TabEvents.getAllCookieActions: Libs.getAllCookiesForDomain returned undefined.  Skipping Cookie Actions.',
-          x: { partialTabInfo },
-        },
-        debug,
+      TabEvents.debugLog(
+        'TabEvents.getAllCookieActions: Libs.getAllCookiesForDomain returned undefined.  Skipping Cookie Actions.',
+        () => ({ partialTabInfo }),
       );
       return;
     }
@@ -391,40 +281,31 @@ export default class TabEvents extends StoreUser {
       );
       try {
         await browser.cookies.set({ ...cookiesAttributes, url: tab.url });
-        cadLog(
-          {
-            msg: 'TabEvents.getAllCookieActions:  A temporary cookie has been set for future BrowsingData cleaning as the site did not set any cookies yet.',
-            x: { partialTabInfo, cadLSCookie: cookiesAttributes },
-          },
-          debug,
+        TabEvents.debugLog(
+          'TabEvents.getAllCookieActions:  A temporary cookie has been set for future BrowsingData cleaning as the site did not set any cookies yet.',
+          () => ({ partialTabInfo, cadLSCookie: cookiesAttributes }),
         );
       } catch (e) {
-        cadLog(
-          {
-            msg: `TabEvents.getAllCookieActions: could not set temporary cookie: ${e}`,
-            type: 'warn',
-            x: { partialTabInfo },
-          },
-          debug,
+        TabEvents.debugLog(
+          `TabEvents.getAllCookieActions: could not set temporary cookie: ${e}`,
+          () => ({ partialTabInfo }),
+          'warn',
         );
       }
     }
     // Filter out cookie(s) that were set by this extension.
     const cookieLength = cookies.length - internalCookies.length;
     if (cookies.length !== cookieLength) {
-      cadLog(
-        {
-          msg: 'TabEvents.getAllCookieActions:  New Cookie Count after filtering out cookie set by extension',
-          x: { preFilterCount: cookies.length, newCookieCount: cookieLength },
-        },
-        debug,
+      TabEvents.debugLog(
+        'TabEvents.getAllCookieActions:  New Cookie Count after filtering out cookie set by extension',
+        () => ({
+          preFilterCount: cookies.length,
+          newCookieCount: cookieLength,
+        }),
       );
     }
-    cadLog(
-      {
-        msg: 'TabEvents.getAllCookieActions: executing checkIfProtected to update Icons and Title.',
-      },
-      debug,
+    TabEvents.debugLog(
+      'TabEvents.getAllCookieActions: executing checkIfProtected to update Icons and Title.',
     );
     await checkIfProtected(StoreUser.store.getState(), tab, cookieLength);
 
@@ -433,11 +314,8 @@ export default class TabEvents extends StoreUser {
       getSetting(StoreUser.store.getState(), SettingID.NUM_COOKIES_ICON) &&
       (StoreUser.store.getState().cache.platformOs || '') !== 'android'
     ) {
-      cadLog(
-        {
-          msg: 'TabEvents.getAllCookieActions: executing showNumberOfCookiesInIcon.',
-        },
-        debug,
+      TabEvents.debugLog(
+        'TabEvents.getAllCookieActions: executing showNumberOfCookiesInIcon.',
       );
       showNumberOfCookiesInIcon(tab, cookieLength);
     }
