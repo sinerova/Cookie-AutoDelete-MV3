@@ -282,7 +282,6 @@ describe('CleanupService', () => {
 
     const removeCookies: CleanReasonObject[] = cookies.map((cookie) => {
       return {
-        cached: false,
         cleanCookie: true,
         cookie,
         reason: ReasonClean.NoMatchedExpression,
@@ -325,7 +324,6 @@ describe('CleanupService', () => {
       };
       await cleanCookies(initialState, [
         {
-          cached: false,
           cleanCookie: true,
           cookie: partitionedCookie,
           openTabStatus: OpenTabStatus.TabsWasNotIgnored,
@@ -838,7 +836,6 @@ describe('CleanupService', () => {
       spyCleanupService.removeSiteData.mockRestore();
     });
     const mockCleanReasonObj: CleanReasonObject = {
-      cached: false,
       cleanCookie: true,
       cookie: {
         ...youtubeCookie,
@@ -1168,7 +1165,6 @@ describe('CleanupService', () => {
   describe('filterSiteData()', () => {
     it('should return false for a blank cookie hostname', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1183,7 +1179,6 @@ describe('CleanupService', () => {
 
     it('should return true because of no matched expression', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1196,7 +1191,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of no matched expression on a CAD Cookie', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1209,7 +1203,6 @@ describe('CleanupService', () => {
     });
     it('should return true for an expired cookie without any expression', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1221,7 +1214,6 @@ describe('CleanupService', () => {
     });
     it('should return false for a reason that is not a no-list cleanup, even without an expression', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1233,7 +1225,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of no matched expression on a CAD Cookie on restart', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1246,7 +1237,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of matched expression on a CAD Cookie on restart', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1263,7 +1253,6 @@ describe('CleanupService', () => {
 
     it('should return false because of a matched expression but cleanLocalStorage was undefined', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...youtubeCookie,
@@ -1280,7 +1269,6 @@ describe('CleanupService', () => {
 
     it('should return true because of a matched expression but do not keep localstorage', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...youtubeCookie,
@@ -1298,7 +1286,6 @@ describe('CleanupService', () => {
 
     it('should return false because of a matched expression but do not keep localstorage + in an open tab', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...youtubeCookie,
@@ -1316,7 +1303,6 @@ describe('CleanupService', () => {
 
     it('should skip cadLog allocations if debug is off', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1329,7 +1315,6 @@ describe('CleanupService', () => {
     });
     it('should sanitize cookie value in cadLog if debug is on', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1344,7 +1329,6 @@ describe('CleanupService', () => {
     });
     it('should return false because of greyList expression for localstorage', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...restartCleanCookie,
@@ -1360,7 +1344,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of greyList expression for localstorage and is restart cleanup mode', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...restartCleanCookie,
@@ -1376,7 +1359,6 @@ describe('CleanupService', () => {
     });
     it('should return false because of whiteList expression with localstorage checked and is restart cleanup mode', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1392,7 +1374,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of whiteList expression with localstorage unchecked and is restart cleanup mode', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -1409,7 +1390,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of greyList expression for localstorage, unchecked localstorage and is not restart cleanup.', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...restartCleanCookie,
@@ -1426,7 +1406,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of greyList expression for localstorage, checked localstorage and is restart cleanup with expired cookie.', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...restartCleanCookie,
@@ -1443,7 +1422,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of greyList expression for localstorage, checked localstorage (always clean) and is expired cookie but not restart cleanup.', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...restartCleanCookie,
@@ -1460,7 +1438,6 @@ describe('CleanupService', () => {
     });
     it('should return false because of greyList expression and is not restart cleanup but has expired cookie.', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...restartCleanCookie,
@@ -1476,7 +1453,6 @@ describe('CleanupService', () => {
     });
     it('should return true because of restart cleanup and is expired cookie on restart.  Edge case => usually notInAnyList takes precidence already.', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...restartCleanCookie,
@@ -1489,7 +1465,6 @@ describe('CleanupService', () => {
     });
     it('should return false because of whitelist expression and is expired cookie.', () => {
       const cleanReasonObj: CleanReasonObject = {
-        cached: false,
         cleanCookie: true,
         cookie: {
           ...mockCookie,
@@ -2093,7 +2068,6 @@ describe('CleanupService', () => {
     it('should share prepared cleanup domains across all enabled site data types', async () => {
       const objects: CleanReasonObject[] = [
         {
-          cached: false,
           cleanCookie: true,
           cookie: { ...mockCookie, domain: '.shared.com' },
           openTabStatus: OpenTabStatus.TabsWasNotIgnored,
