@@ -33,7 +33,6 @@ interface CleanupPropertiesInternal extends CleanupProperties {
 }
 
 interface CleanReasonObject {
-  cached: boolean;
   cleanCookie: boolean;
   reason: import('./Enums').ReasonKeep | import('./Enums').ReasonClean;
   openTabStatus: import('./Enums').OpenTabStatus;

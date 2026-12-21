@@ -14,6 +14,7 @@
 import {
   CADCOOKIENAME,
   cadLog,
+  debugLog,
   detectBrowser,
   extractMainDomain,
   getHostname,
@@ -58,6 +59,12 @@ const hasOpenTabDomain = (
   return set.has(mainDomain);
 };
 
+/** A copy that is safe to log. */
+const withoutValue = (obj: CleanReasonObject): CleanReasonObject => ({
+  ...obj,
+  cookie: { ...obj.cookie, value: '***' },
+});
+
 /** Prepare a cookie for deletion */
 export const prepareCookie = (
   cookie: browser.cookies.Cookie,
@@ -78,263 +85,106 @@ export const prepareCookie = (
     );
     cookieProperties.mainDomain = extractMainDomain(cookieProperties.hostname);
   }
-  if (debug) {
-    cadLog(
-      {
-        msg: 'CleanupService.prepareCookie: results',
-        x: {
-          domain: cookie.domain,
-          path: cookie.path,
-          preparedCookieDomain: cookieProperties.preparedCookieDomain,
-          mainDomain: cookieProperties.mainDomain,
-          hostname: cookieProperties.hostname,
-        },
-      },
-      debug,
-    );
-  }
+  debugLog(debug, 'CleanupService.prepareCookie: results', () => ({
+    domain: cookie.domain,
+    path: cookie.path,
+    preparedCookieDomain: cookieProperties.preparedCookieDomain,
+    mainDomain: cookieProperties.mainDomain,
+    hostname: cookieProperties.hostname,
+  }));
   return cookieProperties;
 };
 
-/** Returns an object representing the cookie with internal flags */
+/** Decides whether to clean a cookie, and why. The first reason that applies wins. */
 export const isSafeToClean = (
   state: State,
   cookieProperties: CookiePropertiesCleanup,
   cleanupProperties: CleanupPropertiesInternal,
 ): CleanReasonObject => {
-  const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
-  const {
-    mainDomain,
-    storeId,
-    hostname,
-    name,
-    expirationDate,
-    firstPartyDomain,
-    session,
-  } = cookieProperties;
-  const partialCookieInfo = debug
-    ? {
-        mainDomain,
-        storeId,
-        hostname,
-        name,
-        expirationDate,
-        firstPartyDomain,
-        session,
-      }
-    : undefined;
-  const { greyCleanup, openTabDomains, ignoreOpenTabs } = cleanupProperties;
-  const openTabStatus = ignoreOpenTabs
-    ? OpenTabStatus.TabsWereIgnored
-    : OpenTabStatus.TabsWasNotIgnored;
-  if (debug) {
-    cadLog(
-      {
-        msg: 'CleanupService.isSafeToClean:  Properties Debug',
-        x: { partialCookieInfo, cleanupProperties, openTabStatus },
-      },
-      debug,
-    );
-  }
-
+  const { greyCleanup, ignoreOpenTabs, openTabDomains } = cleanupProperties;
+  const { expirationDate, hostname, mainDomain, name, storeId } =
+    cookieProperties;
   // Tests if the main domain is open on that specific storeId/container
-  if (hasOpenTabDomain(openTabDomains[storeId], mainDomain)) {
-    if (debug) {
-      cadLog(
-        {
-          msg: `CleanupService.isSafeToClean:  mainDomain found in openTabsDomain[${storeId}] - not cleaning.`,
-          x: { partialCookieInfo, openTabsInStoreId: openTabDomains[storeId] },
-        },
-        debug,
-      );
-    }
-    return {
-      cached: false,
-      cleanCookie: false,
-      cookie: cookieProperties,
-      openTabStatus,
-      reason: ReasonKeep.OpenTabs,
+  const isOpen = hasOpenTabDomain(openTabDomains[storeId], mainDomain);
+  const expression = isOpen
+    ? undefined
+    : returnMatchedExpressionObject(state, storeId, hostname);
+
+  const result = (reason: ReasonKeep | ReasonClean): CleanReasonObject => {
+    const decision = {
+      cleanCookie:
+        reason !== ReasonKeep.OpenTabs &&
+        reason !== ReasonKeep.MatchedExpression,
+      expression,
+      openTabStatus: ignoreOpenTabs
+        ? OpenTabStatus.TabsWereIgnored
+        : OpenTabStatus.TabsWasNotIgnored,
+      reason,
     };
-  }
+    debugLog(
+      getSetting(state, SettingID.DEBUG_MODE) as boolean,
+      `CleanupService.isSafeToClean:  ${reason} for ${name} of ${hostname}`,
+      () => ({
+        ...decision,
+        cleanupProperties,
+        cookie: { ...cookieProperties, value: '***' },
+      }),
+    );
+    return { ...decision, cookie: cookieProperties };
+  };
 
-  // Checks the list for the first available match
-  const matchedExpression = returnMatchedExpressionObject(
-    state,
-    storeId,
-    hostname,
-  );
+  if (isOpen) return result(ReasonKeep.OpenTabs);
 
-  // Internal CAD Cookie Checks
+  // Our own marker cookie: removing it triggers the browsingData cleanups.
   if (
-    matchedExpression &&
-    cookieProperties.name === CADCOOKIENAME &&
-    (matchedExpression.listType === ListType.WHITE ||
-      (matchedExpression.listType === ListType.GREY &&
-        (greyCleanup ||
-          (matchedExpression.cleanSiteData &&
-            matchedExpression.cleanSiteData.length !== 0))))
+    name === CADCOOKIENAME &&
+    expression &&
+    (expression.listType === ListType.WHITE ||
+      greyCleanup ||
+      expression.cleanSiteData?.length)
   ) {
-    if (debug) {
-      cadLog(
-        {
-          msg: 'CleanupService.isSafeToClean:  Internal CAD Cookie.  Removing Cookie to trigger browsingData cleanups.',
-          x: {
-            partialCookieInfo,
-            cleanSiteData: matchedExpression.cleanSiteData,
-          },
-        },
-        debug,
-      );
-    }
-    return {
-      cached: false,
-      cleanCookie: true,
-      cookie: cookieProperties,
-      expression: matchedExpression,
-      openTabStatus,
-      reason: greyCleanup
+    return result(
+      greyCleanup
         ? ReasonClean.CADSiteDataCookieRestart
         : ReasonClean.CADSiteDataCookie,
-    };
-  }
-
-  // Check if cookie is expired.
-  if (getSetting(state, SettingID.CLEAN_EXPIRED) as boolean) {
-    const now = Math.ceil(Date.now() / 1000);
-    if (expirationDate && expirationDate < now) {
-      if (debug) {
-        cadLog(
-          {
-            msg: `CleanupService.isSafeToClean:  Cookie Expired since ${expirationDate}.  Date.now is ${now}`,
-            x: {
-              partialCookieInfo,
-              cleanSiteData: matchedExpression?.cleanSiteData,
-            },
-          },
-          debug,
-        );
-      }
-      return {
-        cached: false,
-        cleanCookie: true,
-        cookie: cookieProperties,
-        expression: matchedExpression,
-        openTabStatus,
-        reason: greyCleanup
-          ? ReasonClean.ExpiredCookieRestart
-          : ReasonClean.ExpiredCookie,
-      };
-    }
-  }
-
-  // Startup cleanup checks
-  if (greyCleanup && !matchedExpression) {
-    if (debug) {
-      cadLog(
-        {
-          msg: 'CleanupService.isSafeToClean:  unmatched and greyCleanup.  Safe to Clean',
-          x: partialCookieInfo,
-        },
-        debug,
-      );
-    }
-    return {
-      cached: false,
-      cleanCookie: true,
-      cookie: cookieProperties,
-      openTabStatus,
-      reason: ReasonClean.StartupNoMatchedExpression,
-    };
-  }
-
-  if (
-    greyCleanup &&
-    matchedExpression &&
-    matchedExpression.listType === ListType.GREY &&
-    // Tests the cleanAllCookies flag and if it doesn't include that name or if there is no cookieNames
-    ((matchedExpression.cleanAllCookies ?? true) ||
-      (matchedExpression.cookieNames &&
-        !matchedExpression.cookieNames.includes(cookieProperties.name)))
-  ) {
-    if (debug) {
-      cadLog(
-        {
-          msg: 'CleanupService.isSafeToClean:  greyCleanup - matching Expression and cookie name was unchecked.  Safe to Clean.',
-          x: { partialCookieInfo, matchedExpression },
-        },
-        debug,
-      );
-    }
-    return {
-      cached: false,
-      cleanCookie: true,
-      cookie: cookieProperties,
-      expression: matchedExpression,
-      openTabStatus,
-      reason: ReasonClean.StartupCleanupAndGreyList,
-    };
-  }
-
-  // Normal cleanup checks
-  if (!matchedExpression) {
-    if (debug) {
-      cadLog(
-        {
-          msg: 'CleanupService.isSafeToClean:  unmatched Expression.  Safe to Clean.',
-          x: partialCookieInfo,
-        },
-        debug,
-      );
-    }
-    return {
-      cached: false,
-      cleanCookie: true,
-      cookie: cookieProperties,
-      openTabStatus,
-      reason: ReasonClean.NoMatchedExpression,
-    };
-  }
-  if (
-    matchedExpression &&
-    !(matchedExpression.cleanAllCookies ?? true) &&
-    matchedExpression.cookieNames &&
-    !matchedExpression.cookieNames.includes(cookieProperties.name)
-  ) {
-    if (debug) {
-      cadLog(
-        {
-          msg: 'CleanupService.isSafeToClean:  matched Expression but unchecked cookie name.  Safe to Clean.',
-          x: { partialCookieInfo, matchedExpression },
-        },
-        debug,
-      );
-    }
-    return {
-      cached: false,
-      cleanCookie: true,
-      cookie: cookieProperties,
-      expression: matchedExpression,
-      openTabStatus,
-      reason: ReasonClean.MatchedExpressionButNoCookieName,
-    };
-  }
-  if (debug) {
-    cadLog(
-      {
-        msg: 'CleanupService.isSafeToClean:  Matched Expression and cookie name.  Cookie stays!',
-        x: { partialCookieInfo, matchedExpression },
-      },
-      debug,
     );
   }
-  return {
-    cached: false,
-    cleanCookie: false,
-    cookie: cookieProperties,
-    expression: matchedExpression,
-    openTabStatus,
-    reason: ReasonKeep.MatchedExpression,
-  };
+
+  if (
+    getSetting(state, SettingID.CLEAN_EXPIRED) &&
+    expirationDate &&
+    expirationDate < Math.ceil(Date.now() / 1000)
+  ) {
+    return result(
+      greyCleanup
+        ? ReasonClean.ExpiredCookieRestart
+        : ReasonClean.ExpiredCookie,
+    );
+  }
+
+  if (!expression) {
+    return result(
+      greyCleanup
+        ? ReasonClean.StartupNoMatchedExpression
+        : ReasonClean.NoMatchedExpression,
+    );
+  }
+
+  const keepsAllCookies = expression.cleanAllCookies ?? true;
+  const isNameUnticked =
+    !keepsAllCookies && expression.cookieNames?.includes(name) === false;
+  if (
+    greyCleanup &&
+    expression.listType === ListType.GREY &&
+    (keepsAllCookies || isNameUnticked)
+  ) {
+    return result(ReasonClean.StartupCleanupAndGreyList);
+  }
+  return result(
+    isNameUnticked
+      ? ReasonClean.MatchedExpressionButNoCookieName
+      : ReasonKeep.MatchedExpression,
+  );
 };
 
 /** Removes the cookies. Returns those that were removed, and reports a failure. */
@@ -358,15 +208,11 @@ export const cleanCookies = async (
         url: string;
       };
       // url: "http://domain.com" + cookies[i].path
-      if (debug) {
-        cadLog(
-          {
-            msg: 'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
-            x: cookieRemove,
-          },
-          debug,
-        );
-      }
+      debugLog(
+        debug,
+        'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
+        () => cookieRemove,
+      );
       try {
         await browser.cookies.remove(cookieRemove);
         return true;
@@ -539,11 +385,9 @@ export const clearSiteDataForThisDomain = async (
 ): Promise<boolean> => {
   if (hostname.trim() === '') return false;
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
-  cadLog(
-    {
-      msg: `CleanupService.clearSiteDataForThisDomain: Received ${siteData} clean request for ${hostname}.`,
-    },
+  debugLog(
     debug,
+    `CleanupService.clearSiteDataForThisDomain: Received ${siteData} clean request for ${hostname}.`,
   );
   const domains = prepareCleanupDomains(hostname, state.cache.browserDetect);
   const supportedSiteDataTypes = getSupportedSiteDataTypes(state.cache);
@@ -608,12 +452,10 @@ export const removeSiteData = async (
     }
   })(bName);
   const sd = siteDataToBrowser(siteData);
-  cadLog(
-    {
-      msg: `CleanupService.removeSiteData: Cleanup of ${listName} in ${bName} for ${sd}:`,
-      x: domains,
-    },
+  debugLog(
     debug,
+    `CleanupService.removeSiteData: Cleanup of ${listName} in ${bName} for ${sd}:`,
+    () => domains,
   );
   try {
     await browser.browsingData.remove(
@@ -636,13 +478,11 @@ export const removeSiteData = async (
     }
     return true;
   } catch (e: unknown) {
-    cadLog(
-      {
-        msg: `CleanupService.removeSiteData:  browser.browsingData.remove of ${listName} for ${sd} returned an error:`,
-        type: 'error',
-        x: e,
-      },
+    debugLog(
       debug,
+      `CleanupService.removeSiteData:  browser.browsingData.remove of ${listName} for ${sd} returned an error:`,
+      () => e,
+      'error',
     );
     if (e instanceof Error) {
       throwErrorNotification(
@@ -790,41 +630,21 @@ export const filterSiteData = (
   const r =
     (notInAnyLists || (notProtectedByOpenTab && canCleanSiteData)) &&
     nonBlankCookieHostName;
-  if (debug) {
-    const cro: CleanReasonObject = {
-      ...obj,
-      cookie: {
-        ...obj.cookie,
-        value: '***',
-      },
-    };
-    cadLog(
-      {
-        msg: 'CleanupService.filterSiteData: debug data.',
-        x: {
-          notProtectedByOpenTab,
-          notInAnyLists,
-          siteData,
-          isExpiredNotRestart,
-          isExpiredRestart,
-          isCADCookieNoExpression,
-          cleanSiteDataInExpression,
-          isRestartCleanup,
-          canCleanSiteData,
-          nonBlankCookieHostName,
-          notOpenTabAndCanClean: notProtectedByOpenTab && canCleanSiteData,
-          CleanReasonObject: cro,
-        },
-      },
-      debug,
-    );
-    cadLog(
-      {
-        msg: `CleanupService.filterSiteData: ${siteData} cleanup returned ${r} for ${cro.cookie.hostname}`,
-      },
-      debug,
-    );
-  }
+  debugLog(
+    debug,
+    `CleanupService.filterSiteData: ${siteData} cleanup returned ${r} for ${obj.cookie.hostname}`,
+    () => ({
+      notProtectedByOpenTab,
+      notInAnyLists,
+      isExpiredNotRestart,
+      isExpiredRestart,
+      isCADCookieNoExpression,
+      cleanSiteDataInExpression,
+      isRestartCleanup,
+      nonBlankCookieHostName,
+      CleanReasonObject: withoutValue(obj),
+    }),
+  );
   return r;
 };
 
@@ -983,56 +803,26 @@ export const cleanCookiesOperation = async (
         ),
       );
 
-      if (debug) {
-        // We need deep copying object to as to not change actual cookies
-        const sanitized: CleanReasonObject[] = isSafeToCleanObjects.map(
-          (obj) => ({
-            ...obj,
-            cookie: {
-              ...obj.cookie,
-              value: '***',
-            },
-          }),
-        );
-        cadLog(
-          {
-            msg: 'CleanupService.cleanCookiesOperation:  isSafeToCleanObjects Result',
-            x: sanitized,
-          },
-          debug,
-        );
-      }
+      debugLog(
+        debug,
+        'CleanupService.cleanCookiesOperation:  isSafeToCleanObjects Result',
+        () => isSafeToCleanObjects.map(withoutValue),
+      );
 
       const markedForDeletion = isSafeToCleanObjects.filter((obj) => {
         const r = obj.cleanCookie && obj.cookie.hostname.trim() !== '';
-        if (debug) {
-          cadLog(
-            {
-              msg: `CleanupService.cleanCookiesOperation: Clean Cookies returned ${r} for ${obj.cookie.hostname}`,
-            },
-            debug,
-          );
-        }
+        debugLog(
+          debug,
+          `CleanupService.cleanCookiesOperation: Clean Cookies returned ${r} for ${obj.cookie.hostname}`,
+        );
         return r;
       });
 
-      if (debug) {
-        // We need deep copying object to as to not change actual cookies
-        const sanitized: CleanReasonObject[] = markedForDeletion.map((obj) => ({
-          ...obj,
-          cookie: {
-            ...obj.cookie,
-            value: '***',
-          },
-        }));
-        cadLog(
-          {
-            msg: 'CleanupService.cleanCookiesOperation:  Cookies markedForDeletion Result',
-            x: sanitized,
-          },
-          debug,
-        );
-      }
+      debugLog(
+        debug,
+        'CleanupService.cleanCookiesOperation:  Cookies markedForDeletion Result',
+        () => markedForDeletion.map(withoutValue),
+      );
 
       // Extract away the CAD Internal Cookie from Clean Entries.
       const removedCookies = (

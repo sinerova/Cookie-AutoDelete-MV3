@@ -44,7 +44,6 @@ const cleaned = (
   c: CookiePropertiesCleanup,
   reason: ReasonClean | ReasonKeep = ReasonClean.NoMatchedExpression,
 ): CleanReasonObject => ({
-  cached: false,
   cleanCookie: true,
   cookie: c,
   openTabStatus: OpenTabStatus.TabsWasNotIgnored,
