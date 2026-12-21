@@ -218,11 +218,8 @@ export default class ContextMenuEvents extends StoreUser {
 
   public static async menuClear(): Promise<void> {
     await browser.contextMenus.removeAll();
-    cadLog(
-      {
-        msg: `ContextMenuEvents.menuClear:  Context Menu has been removed.`,
-      },
-      getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE) as boolean,
+    ContextMenuEvents.debugLog(
+      `ContextMenuEvents.menuClear:  Context Menu has been removed.`,
     );
   }
 
@@ -251,31 +248,19 @@ export default class ContextMenuEvents extends StoreUser {
       .then(ContextMenuEvents.onCreatedOrUpdated)
       .catch((e) => {
         // e.g. the menu does not exist because context menus are disabled.
-        cadLog(
-          {
-            msg: `ContextMenuEvents.updateMenuItemCheckbox: could not update "${id}": ${e}`,
-            type: 'warn',
-          },
-          getSetting(
-            StoreUser.store.getState(),
-            SettingID.DEBUG_MODE,
-          ) as boolean,
+        ContextMenuEvents.debugLog(
+          `ContextMenuEvents.updateMenuItemCheckbox: could not update "${id}": ${e}`,
+          undefined,
+          'warn',
         );
       });
-    cadLog(
-      {
-        msg: `ContextMenuEvents.updateMenuItemCheckbox: Updated Menu Item.`,
-        x: { id, checked },
-      },
-      getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE) as boolean,
+    ContextMenuEvents.debugLog(
+      `ContextMenuEvents.updateMenuItemCheckbox: Updated Menu Item.`,
+      () => ({ id, checked }),
     );
   }
 
   public static onCreatedOrUpdated(): void {
-    const debug = getSetting(
-      StoreUser.store.getState(),
-      SettingID.DEBUG_MODE,
-    ) as boolean;
     if (browser.runtime.lastError) {
       cadLog(
         {
@@ -285,11 +270,8 @@ export default class ContextMenuEvents extends StoreUser {
         true,
       );
     } else {
-      cadLog(
-        {
-          msg: `ContextMenuEvents.onCreatedOrUpdated:  Create/Update contextMenuItem was successful.`,
-        },
-        debug,
+      ContextMenuEvents.debugLog(
+        `ContextMenuEvents.onCreatedOrUpdated:  Create/Update contextMenuItem was successful.`,
       );
     }
   }
@@ -298,20 +280,13 @@ export default class ContextMenuEvents extends StoreUser {
     info: browser.contextMenus.OnClickData,
     tab: browser.tabs.Tab,
   ): Promise<void> {
-    const debug = getSetting(
-      StoreUser.store.getState(),
-      SettingID.DEBUG_MODE,
-    ) as boolean;
     const contextualIdentities = getSetting(
       StoreUser.store.getState(),
       SettingID.CONTEXTUAL_IDENTITIES,
     ) as boolean;
-    cadLog(
-      {
-        msg: `ContextMenuEvents.onContextMenuClicked:  Data received`,
-        x: { info, tab },
-      },
-      debug,
+    ContextMenuEvents.debugLog(
+      `ContextMenuEvents.onContextMenuClicked:  Data received`,
+      () => ({ info, tab }),
     );
     const cookieStoreId = getTabCookieStoreId(tab);
     const selectionText = (info && info.selectionText) || '';
@@ -325,13 +300,10 @@ export default class ContextMenuEvents extends StoreUser {
         .slice(ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA.length);
       const hostname = getHostname(tab.url);
       if (!hostname) {
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked cannot clean ${siteData} from tab:`,
-            type: 'warn',
-            x: { tab },
-          },
-          debug,
+        ContextMenuEvents.debugLog(
+          `ContextMenuEvents.onContextMenuClicked cannot clean ${siteData} from tab:`,
+          () => ({ tab }),
+          'warn',
         );
         const siteDataLabelKey =
           siteData === 'All'
@@ -353,11 +325,8 @@ export default class ContextMenuEvents extends StoreUser {
         });
         return;
       }
-      cadLog(
-        {
-          msg: `ContextMenuEvents.onContextMenuClicked triggered Clean Site Data (${siteData}) For This Domain.`,
-        },
-        debug,
+      ContextMenuEvents.debugLog(
+        `ContextMenuEvents.onContextMenuClicked triggered Clean Site Data (${siteData}) For This Domain.`,
       );
       if (siteData === 'Cookies') {
         await clearCookiesForThisDomain(StoreUser.store.getState(), tab);
@@ -390,13 +359,10 @@ export default class ContextMenuEvents extends StoreUser {
           await clearLocalStorageForThisDomain(StoreUser.store.getState(), tab);
           break;
         default:
-          cadLog(
-            {
-              msg: `ContextMenuEvents.onContextMenuClicked received unknown manual clean site data type: ${info.menuItemId}`,
-              type: 'warn',
-              x: { info, tab },
-            },
-            debug,
+          ContextMenuEvents.debugLog(
+            `ContextMenuEvents.onContextMenuClicked received unknown manual clean site data type: ${info.menuItemId}`,
+            () => ({ info, tab }),
+            'warn',
           );
           break;
       }
@@ -406,22 +372,18 @@ export default class ContextMenuEvents extends StoreUser {
     const rule = ContextMenuEvents.expressionRule(info.menuItemId);
     if (rule) {
       const url = rule.source.key === 'LINK' ? info.linkUrl : info.pageUrl;
-      cadLog(
-        {
-          msg: `ContextMenuEvents.onContextMenuClicked:  menuItemId was ${rule.name}.`,
-          x: {
-            selectionText: info.selectionText,
-            url,
-            hostname:
-              rule.source.key === 'SELECT' ? undefined : getHostname(url),
+      ContextMenuEvents.debugLog(
+        `ContextMenuEvents.onContextMenuClicked:  menuItemId was ${rule.name}.`,
+        () => ({
+          selectionText: info.selectionText,
+          url,
+          hostname: rule.source.key === 'SELECT' ? undefined : getHostname(url),
+          cookieStoreId,
+          parsedCookieStoreId: parseCookieStoreId(
+            contextualIdentities,
             cookieStoreId,
-            parsedCookieStoreId: parseCookieStoreId(
-              contextualIdentities,
-              cookieStoreId,
-            ),
-          },
-        },
-        debug,
+          ),
+        }),
       );
       const prefix = rule.scope.subs ? '*.' : '';
       if (rule.source.key === 'SELECT') {
@@ -448,11 +410,8 @@ export default class ContextMenuEvents extends StoreUser {
 
     switch (info.menuItemId) {
       case ContextMenuEvents.MenuID.CLEAN:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked triggered Normal Clean.`,
-          },
-          debug,
+        ContextMenuEvents.debugLog(
+          `ContextMenuEvents.onContextMenuClicked triggered Normal Clean.`,
         );
         StoreUser.store.dispatch(
           cookieCleanup({
@@ -462,11 +421,8 @@ export default class ContextMenuEvents extends StoreUser {
         );
         break;
       case ContextMenuEvents.MenuID.CLEAN_OPEN:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked triggered Clean, include open tabs.`,
-          },
-          debug,
+        ContextMenuEvents.debugLog(
+          `ContextMenuEvents.onContextMenuClicked triggered Clean, include open tabs.`,
         );
         StoreUser.store.dispatch(
           cookieCleanup({
@@ -481,11 +437,8 @@ export default class ContextMenuEvents extends StoreUser {
           Object.prototype.hasOwnProperty.call(info, 'wasChecked') &&
           info.checked !== info.wasChecked
         ) {
-          cadLog(
-            {
-              msg: `ContextMenuEvents.onContextMenuClicked changed Automatic Cleaning value to:  ${info.checked}.`,
-            },
-            debug,
+          ContextMenuEvents.debugLog(
+            `ContextMenuEvents.onContextMenuClicked changed Automatic Cleaning value to:  ${info.checked}.`,
           );
           // Setting Updated.
           StoreUser.store.dispatch(
@@ -497,11 +450,8 @@ export default class ContextMenuEvents extends StoreUser {
         }
         break;
       case ContextMenuEvents.MenuID.SETTINGS:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked triggered Open Settings.`,
-          },
-          debug,
+        ContextMenuEvents.debugLog(
+          `ContextMenuEvents.onContextMenuClicked triggered Open Settings.`,
         );
         await browser.tabs.create({
           index: tab.index + 1,
@@ -509,13 +459,10 @@ export default class ContextMenuEvents extends StoreUser {
         });
         break;
       default:
-        cadLog(
-          {
-            msg: `ContextMenuEvents.onContextMenuClicked received unknown menu id: ${info.menuItemId}`,
-            type: 'warn',
-            x: { info, tab },
-          },
-          debug,
+        ContextMenuEvents.debugLog(
+          `ContextMenuEvents.onContextMenuClicked received unknown menu id: ${info.menuItemId}`,
+          () => ({ info, tab }),
+          'warn',
         );
         break;
     }
@@ -547,12 +494,9 @@ export default class ContextMenuEvents extends StoreUser {
         cookieStoreId,
       ),
     };
-    cadLog(
-      {
-        msg: `background.addNewExpression - Parsed from Right-Click:`,
-        x: payload,
-      },
-      getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE) as boolean,
+    ContextMenuEvents.debugLog(
+      `background.addNewExpression - Parsed from Right-Click:`,
+      () => payload,
     );
     const cache = StoreUser.store.getState().cache;
     showNotification({
