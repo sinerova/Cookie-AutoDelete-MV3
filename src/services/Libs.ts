@@ -198,6 +198,19 @@ export const cadLog = (x: CADLogItem, output: boolean): void => {
 };
 
 /**
+ * Logs in debug mode only. The data is a function, so building it costs nothing
+ * when debug mode is off.
+ */
+export const debugLog = (
+  debug: boolean,
+  msg: string,
+  data?: () => unknown,
+  type = 'debug',
+): void => {
+  if (debug) cadLog({ msg, type, x: data?.() }, true);
+};
+
+/**
  * Create Partial Cookie info for debug
  */
 export const createPartialTabInfo = (
