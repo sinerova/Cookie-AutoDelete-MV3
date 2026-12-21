@@ -728,14 +728,14 @@ describe('Library Functions', () => {
     });
 
     it.each([
-      // Plain lowercase ASCII fast-path cases
+      // Plain lowercase ASCII
       ['https://example.com?a=1', 'example.com'],
       ['https://example.com#section', 'example.com'],
       ['https://medium.com/@user/post', 'medium.com'],
       ['https://en.wikipedia.org/wiki/Category:Cats', 'en.wikipedia.org'],
       ['http://localhost/app', 'localhost'],
       ['https://123.example.com/path', '123.example.com'],
-      // Fallback-to-URL cases (uppercase, IDN/punycode, ports, credentials, IPv6, IPv4/numeric, dots, backslash)
+      // Everything else (uppercase, IDN/punycode, ports, credentials, IPv6, IPv4/numeric, dots, backslash)
       ['https://WWW.EXAMPLE.COM/Path', 'example.com'],
       ['https://münchen.de/path', 'xn--mnchen-3ya.de'],
       ['https://xn--mnchen-3ya.de/path', 'xn--mnchen-3ya.de'],
@@ -752,37 +752,8 @@ describe('Library Functions', () => {
       ['https://example.com\\path', 'example.com'],
       ['https:///empty-host', 'empty-host'],
       ['https://', ''],
-    ])(
-      'should parse %p to %p across ASCII fast path and URL fallback',
-      (url, expected) => {
-        expect(getHostname(url)).toEqual(expected);
-      },
-    );
-
-    it('should avoid new URL() on plain ASCII http(s) URLs and delegate punycode/unusual hosts to URL', () => {
-      const OriginalURL = global.URL;
-      const urlSpy = jest
-        .spyOn(global, 'URL')
-        .mockImplementation((...args: unknown[]) => new OriginalURL(...args));
-      try {
-        expect(getHostname('https://www.example.com/path?a=1')).toEqual(
-          'example.com',
-        );
-        expect(getHostname('http://sub.domain.co.uk/test')).toEqual(
-          'sub.domain.co.uk',
-        );
-        expect(urlSpy).not.toHaveBeenCalled();
-
-        expect(getHostname('https://xn--mnchen-3ya.de/path')).toEqual(
-          'xn--mnchen-3ya.de',
-        );
-        expect(getHostname('https://example.com:8443/path')).toEqual(
-          'example.com',
-        );
-        expect(urlSpy).toHaveBeenCalledTimes(2);
-      } finally {
-        urlSpy.mockRestore();
-      }
+    ])('should parse %p to %p', (url, expected) => {
+      expect(getHostname(url)).toEqual(expected);
     });
   });
 

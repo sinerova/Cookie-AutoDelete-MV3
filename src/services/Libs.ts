@@ -48,55 +48,7 @@ const STRIP_WWW_RE = /^www[a-z0-9]?\.(?=[^.]+\.)/;
 // Strip "www." (or www1., wwws., ...) only when another domain label follows,
 // so domains like "www.com" are not stripped to "com".
 const stripWwwPrefix = (hostname: string): string =>
-  hostname.startsWith('www') ? hostname.replace(STRIP_WWW_RE, '') : hostname;
-
-// Conservative ASCII fast path for plain lowercase http(s) URLs.
-// Falls back to `new URL()` (by returning undefined) for uppercase, non-ASCII,
-// punycode (xn--), ports, credentials, IPv6, numeric-starting TLDs (IPv4/octal/
-// hex), or empty/dot-bounded labels.
-const extractPlainHttpHostname = (url: string): string | undefined => {
-  let start: number;
-  if (url.startsWith('https://')) {
-    start = 8;
-  } else if (url.startsWith('http://')) {
-    start = 7;
-  } else {
-    return undefined;
-  }
-
-  let end = start;
-  let lastLabelStart = start;
-  const len = url.length;
-  while (end < len) {
-    const c = url.charCodeAt(end);
-    if (c === 47 || c === 63 || c === 35) {
-      // '/', '?', '#' terminate the authority
-      break;
-    }
-    if (c === 46) {
-      // Reject leading or consecutive dots.
-      if (end === lastLabelStart) return undefined;
-      lastLabelStart = end + 1;
-    } else if (!(
-      (c >= 97 && c <= 122) || // a-z
-      (c >= 48 && c <= 57) || // 0-9
-      c === 45 // '-'
-    )) {
-      return undefined;
-    }
-    end++;
-  }
-
-  // Reject empty host, trailing dot, or non-letter-starting last label (IPv4/octal/hex).
-  if (end === lastLabelStart) return undefined;
-  const lastLabelFirst = url.charCodeAt(lastLabelStart);
-  if (lastLabelFirst < 97 || lastLabelFirst > 122) return undefined;
-
-  const host = url.slice(start, end);
-  // Let `new URL()` validate IDNA/punycode labels.
-  if (host.includes('xn--')) return undefined;
-  return host;
-};
+  hostname.replace(STRIP_WWW_RE, '');
 
 const INTERNAL_URL_PREFIXES = [
   'about:',
@@ -447,10 +399,6 @@ export const getHostname = (urlToGetHostName: string | undefined): string => {
     // This assumes the browser supplied us with a valid local file url.
     // E.g. file:///C:/test.html or file:///home/user/test.html
     return urlToGetHostName.slice(0, urlToGetHostName.lastIndexOf('/'));
-  }
-  const plainHost = extractPlainHttpHostname(urlToGetHostName);
-  if (plainHost !== undefined) {
-    return stripWwwPrefix(plainHost);
   }
   try {
     const hostname = stripWwwPrefix(new URL(urlToGetHostName).hostname);
