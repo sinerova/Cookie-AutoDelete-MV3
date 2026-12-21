@@ -15,7 +15,6 @@ import { applyMiddleware, legacy_createStore, Middleware } from 'redux';
 import reducer from '../../src/redux/Reducers';
 import { initialState } from '../../src/redux/State';
 import { actions } from '../../src/redux/Store';
-import { clearFirstPartyIsolateCache } from '../../src/services/Libs';
 import { browserName, SettingID } from '../../src/typings/Enums';
 
 export const CHROME: CacheMap = {
@@ -63,7 +62,6 @@ const createPort = ({ name }: { name: string }): FakePort => {
 
 beforeEach(() => {
   ports.length = 0;
-  clearFirstPartyIsolateCache();
   // Substitutions may be one string or a list, as in the WebExtensions API.
   global.browser.i18n.getMessage.mockImplementation(
     (key: string, args?: string | string[]) => {
