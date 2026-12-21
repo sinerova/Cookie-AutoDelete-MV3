@@ -1010,7 +1010,8 @@ export const prepareCleanupDomains = (
   domain: string,
   bName: browserName = detectBrowser(),
 ): string[] => {
-  let d = domain.trim();
+  // Chrome writes an IPv6 cookie domain in brackets.
+  let d = domain.trim().replace(/^\[(.*)\]$/, '$1');
   if (d === '') return [];
   const isChromeBrowser = bName === browserName.Chrome;
   if (mayBeIP(d)) {
