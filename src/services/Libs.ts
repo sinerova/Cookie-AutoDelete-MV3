@@ -1032,16 +1032,20 @@ export const matchIPInExpression = (
 };
 
 /**
- * Parse cookieStoreId for use in addExpressionUI...
+ * The expression list for a tab's cookieStoreId. Private windows have a list of
+ * their own with or without containers, as in getStoreId().
  */
 export const parseCookieStoreId = (
   contextualIdentities: boolean,
   cookieStoreId: string | undefined,
 ): string => {
+  if (cookieStoreId === 'firefox-private') return cookieStoreId;
+  if (cookieStoreId === '1') return 'private';
   return !contextualIdentities ||
-    (cookieStoreId && cookieStoreId === 'firefox-default')
+    !cookieStoreId ||
+    cookieStoreId === 'firefox-default'
     ? 'default'
-    : cookieStoreId || 'default';
+    : cookieStoreId;
 };
 
 /**

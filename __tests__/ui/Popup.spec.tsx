@@ -98,6 +98,30 @@ describe('site header', () => {
     expect(rows).toEqual(hostnames);
   });
 
+  it.each([
+    [FIREFOX, 'firefox-private', 'firefox-private'],
+    [CHROME, undefined, 'private'],
+  ])(
+    'adds a site from a private window to the private list',
+    (cache, cookieStoreId, storeId) => {
+      const { dispatch } = renderWithStore(
+        <App
+          initialTab={tab('https://example.com/', {
+            cookieStoreId,
+            incognito: true,
+          })}
+        />,
+        { state: { cache } },
+      );
+      fireEvent.click(screen.getAllByTitle('toWhiteListText')[0]);
+      expect(dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ storeId }),
+        }),
+      );
+    },
+  );
+
   it('counts the site cookies the background reports, without its own', async () => {
     global.browser.cookies.getAll.mockResolvedValue([
       { name: 'a' },

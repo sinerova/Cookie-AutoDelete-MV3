@@ -27,6 +27,7 @@ import {
   getAllCookiesForDomain,
   getHostname,
   getSetting,
+  getTabCookieStoreId,
   isAnIP,
   isChrome,
   isFirefoxNotAndroid,
@@ -87,11 +88,11 @@ class App extends Component<PopupAppComponentProps, InitialState> {
   }
 
   private tabStoreId() {
-    const { cache, contextualIdentities, initialTab: tab } = this.props;
-    const rawStoreId = tab?.cookieStoreId || (tab?.incognito ? '1' : undefined);
-    return rawStoreId === '1' && isChrome(cache)
-      ? 'private'
-      : parseCookieStoreId(contextualIdentities, rawStoreId);
+    const { contextualIdentities, initialTab: tab } = this.props;
+    return parseCookieStoreId(
+      contextualIdentities,
+      tab && getTabCookieStoreId(tab),
+    );
   }
 
   public componentDidMount() {

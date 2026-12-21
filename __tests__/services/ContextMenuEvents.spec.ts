@@ -374,6 +374,18 @@ describe('ContextMenuEvents', () => {
         spyCleanupService.clearSiteDataForThisDomain,
       ).not.toHaveBeenCalled();
     });
+    it('should add a site from a Chrome Incognito tab to the private list', async () => {
+      await ContextMenuEvents.onContextMenuClicked(
+        {
+          ...sampleClickLink,
+          menuItemId: ContextMenuEvents.MenuID.LINK_ADD_WHITE_DOMAIN,
+        },
+        { ...sampleTab, cookieStoreId: undefined, incognito: true },
+      );
+      expect(spyActions.addExpression).toHaveBeenCalledWith(
+        expect.objectContaining({ storeId: 'private' }),
+      );
+    });
     // Add Expression via link
     it('Trigger LINK_ADD_GREY_DOMAIN', () => {
       ContextMenuEvents.onContextMenuClicked(
@@ -542,7 +554,7 @@ describe('ContextMenuEvents', () => {
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         '*.selectedText',
         ListType.WHITE,
-        '',
+        '0',
       );
     });
     it('Trigger SELECT_ADD_WHITE_SUBS with undefined inputs to addNewExpression', () => {
@@ -557,7 +569,7 @@ describe('ContextMenuEvents', () => {
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         '*.',
         ListType.WHITE,
-        '',
+        '0',
       );
       expect(spyActions.addExpression).not.toHaveBeenCalled();
     });
