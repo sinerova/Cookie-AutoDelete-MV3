@@ -27,7 +27,7 @@ interface OwnProps {
   hostname?: string;
   onClick?: () => Promise<boolean>;
   siteData?: SiteDataType | 'All';
-  tab?: browser.tabs.Tab;
+  tab: browser.tabs.Tab;
   title?: string;
   text?: string;
 }
@@ -41,12 +41,16 @@ const cleanSiteDataUI = async (
   state: SettingsAndCache,
   siteData: SiteDataType | 'All',
   hostname: string,
-  tab?: browser.tabs.Tab,
+  tab: browser.tabs.Tab,
 ): Promise<boolean> => {
   if (!hostname) return false;
-  let result = await clearSiteDataForThisDomain(state, siteData, hostname);
+  let result = await clearSiteDataForThisDomain(
+    state,
+    siteData,
+    hostname,
+    tab.incognito,
+  );
   if (siteData === 'All') {
-    if (!tab) return false;
     const cookieSuccess = await clearCookiesForThisDomain(state, tab);
     const localStorageSuccess = await clearLocalStorageForThisDomain(
       state,

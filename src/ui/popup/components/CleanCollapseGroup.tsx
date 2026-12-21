@@ -62,6 +62,7 @@ const CleanCollapseGroup: React.FunctionComponent<
     >
       <div className="btn-group-vertical">
         <CleanDataButton
+          tab={tab}
           btnColor="btn-warning"
           onClick={async () => {
             onCookieCleanup({
@@ -81,13 +82,15 @@ const CleanCollapseGroup: React.FunctionComponent<
         >
           {browser.i18n.getMessage('cleanupActionsBypass')}
         </button>
-        <CleanDataButton siteData="All" hostname={hostname} tab={tab} />
+        <CleanDataButton tab={tab} siteData="All" hostname={hostname} />
         <CleanDataButton
+          tab={tab}
           altColor
           siteData={SiteDataType.CACHE}
           hostname={hostname}
         />
         <CleanDataButton
+          tab={tab}
           onClick={async () => {
             return await clearCookiesForThisDomain(state, tab);
           }}
@@ -97,11 +100,13 @@ const CleanCollapseGroup: React.FunctionComponent<
           text={browser.i18n.getMessage('manualCleanSiteDataCookies')}
         />
         <CleanDataButton
+          tab={tab}
           altColor
           siteData={SiteDataType.INDEXEDDB}
           hostname={hostname}
         />
         <CleanDataButton
+          tab={tab}
           onClick={async () => {
             return await clearLocalStorageForThisDomain(state, tab);
           }}
@@ -110,12 +115,14 @@ const CleanCollapseGroup: React.FunctionComponent<
         />
         {showPluginData && (
           <CleanDataButton
+            tab={tab}
             altColor
             siteData={SiteDataType.PLUGINDATA}
             hostname={hostname}
           />
         )}
         <CleanDataButton
+          tab={tab}
           altColor={!showPluginData}
           siteData={SiteDataType.SERVICEWORKERS}
           hostname={hostname}

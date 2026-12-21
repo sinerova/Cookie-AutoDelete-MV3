@@ -19,6 +19,7 @@ import {
   getHostname,
   getSetting,
   getSupportedSiteDataTypes,
+  getTabCookieStoreId,
   isAWebpage,
   isChrome,
   isFirefoxNotAndroid,
@@ -382,7 +383,7 @@ export const clearCookiesForThisDomain = async (
       // Include partitioned cookies (CHIPS, Total Cookie Protection).
       partitionKey: {},
       domain: hostname,
-      storeId: tab.cookieStoreId,
+      storeId: getTabCookieStoreId(tab),
     }),
   );
   // Filter out our own CAD cookie that cleans up other Browsing Data
@@ -512,7 +513,19 @@ export const clearSiteDataForThisDomain = async (
   state: SettingsAndCache,
   siteData: SiteDataType | 'All',
   hostname: string,
+  incognito: boolean,
 ): Promise<boolean> => {
+  if (incognito && isChrome(state.cache)) {
+    // Chrome's browsingData API only reaches the regular profile.
+    showNotification(
+      {
+        duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
+        msg: browser.i18n.getMessage('incognitoSiteDataText'),
+      },
+      getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
+    );
+    return false;
+  }
   if (hostname.trim() === '') return false;
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   cadLog(
@@ -822,8 +835,7 @@ export const returnContainersOfOpenTabDomains = async (
   const openTabs: { [k: string]: Set<string> } = {};
   for (const tab of tabs) {
     if (isAWebpage(tab.url) && (!cleanDiscardedTabs || !tab.discarded)) {
-      // Chrome doesn't have tab.cookieStoreId, so rely on tab.incognito
-      const cookieStoreId = tab.cookieStoreId || (tab.incognito ? '1' : '0');
+      const cookieStoreId = getTabCookieStoreId(tab);
       if (!openTabs[cookieStoreId]) {
         openTabs[cookieStoreId] = new Set<string>();
       }

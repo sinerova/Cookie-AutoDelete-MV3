@@ -265,6 +265,15 @@ export const extractMainDomain = (domain: string): string => {
 };
 
 /**
+ * The id of the cookie store a tab uses. Chrome tabs have no cookieStoreId, and
+ * its cookies API falls back to the regular store when it is not given one, so
+ * an Incognito tab must always name its own.
+ */
+export const getTabCookieStoreId = (
+  tab: Pick<browser.tabs.Tab, 'cookieStoreId' | 'incognito'>,
+): string => tab.cookieStoreId || (tab.incognito ? '1' : '0');
+
+/**
  * This fetches all (first party) cookies for a given tab domain
  * @param state The webextension state
  * @param tab The tab to fetch all (first party) cookies for.
@@ -277,7 +286,8 @@ export const getAllCookiesForDomain = async (
   if (isInternalURL(tab.url)) return;
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const partialTabInfo = createPartialTabInfo(tab);
-  const { cookieStoreId, url } = tab;
+  const { url } = tab;
+  const cookieStoreId = getTabCookieStoreId(tab);
   const hostname = getHostname(url);
   if (hostname === '') {
     cadLog(

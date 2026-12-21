@@ -314,7 +314,12 @@ describe('cleaning options', () => {
       const { cache, settings } = store.getState();
       const state = { cache, settings };
       expect(clearSiteData.mock.calls).toEqual(
-        siteDataTypes.map((siteData) => [state, siteData, 'example.com']),
+        siteDataTypes.map((siteData) => [
+          state,
+          siteData,
+          'example.com',
+          false,
+        ]),
       );
       expect(clearCookies.mock.calls).toEqual(
         cookies ? [[state, activeTab]] : [],

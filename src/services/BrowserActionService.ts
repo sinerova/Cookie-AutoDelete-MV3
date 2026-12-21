@@ -11,7 +11,11 @@
  * SOFTWARE.
  */
 
-import { getHostname, returnMatchedExpressionObject } from './Libs';
+import {
+  getHostname,
+  getTabCookieStoreId,
+  returnMatchedExpressionObject,
+} from './Libs';
 import { ListType, SettingID } from '../typings/Enums';
 
 // Show the # of cookies in icon
@@ -169,10 +173,9 @@ export const checkIfProtected = async (
 
   await Promise.allSettled(
     activeTabs.map(async (aTab) => {
-      const storeId = aTab.cookieStoreId || (aTab.incognito ? '1' : 'default');
       const matchedExpression = returnMatchedExpressionObject(
         state,
-        storeId,
+        getTabCookieStoreId(aTab),
         getHostname(aTab.url || ''),
       );
 

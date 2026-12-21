@@ -413,6 +413,10 @@
       }
     }
   },
+  "incognitoSiteDataText": {
+    "message": "This browser cannot clean site data of Incognito tabs. It is removed when you close all Incognito windows.",
+    "description": "This browser cannot clean site data of Incognito tabs. It is removed when you close all Incognito windows. Shown in a notification after a manual clean in Chrome."
+  },
   "indexedDBCleanupText": {
     "message": "Enable IndexedDB Cleanup (Firefox 77+, Chrome 74+)",
     "description": "Enable IndexedDB Cleanup (Firefox 77+, Chrome 74+). Found in CAD Settings."

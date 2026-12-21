@@ -369,7 +369,10 @@ export default class TabEvents extends StoreUser {
           SettingID.CLEANUP_SERVICEWORKERS,
         )) &&
       isAWebpage(tab.url) &&
-      !tab.url.startsWith('file:')
+      !tab.url.startsWith('file:') &&
+      // Site data of private tabs is never cleaned automatically, so a marker
+      // would only leave a trace of the visit.
+      !tab.incognito
     ) {
       const cookiesAttributes = returnOptionalCookieAPIAttributes(
         StoreUser.store.getState(),
