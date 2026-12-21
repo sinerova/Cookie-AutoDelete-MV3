@@ -185,7 +185,10 @@ export const checkIfProtected = async (
       // Can't set icons on Android.
       if (state.cache.platformOs === 'android') return;
 
-      const color = listColor(matchedExpression?.listType, cookieLength);
+      // A blank tab has no site whose cookies could be at risk.
+      const color = getHostname(aTab.url)
+        ? listColor(matchedExpression?.listType, cookieLength)
+        : 'default';
       if (active) {
         setIconColor(
           aTab,

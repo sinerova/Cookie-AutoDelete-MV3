@@ -430,7 +430,8 @@ export const getContainerExpressionDefault = (
  *   - file:///D:/user/documents/file.html ==> file:///D:/user/documents
  */
 export const getHostname = (urlToGetHostName: string | undefined): string => {
-  if (!urlToGetHostName) {
+  // Internal pages such as chrome://newtab/ have a hostname, but are not a site.
+  if (!urlToGetHostName || !isAWebpage(urlToGetHostName)) {
     return '';
   }
   if (urlToGetHostName.startsWith('file:')) {
@@ -1104,9 +1105,7 @@ export const returnMatchedExpressionObject = (
   hostname: string,
 ): Expression | undefined => {
   const expressions = state.lists[getStoreId(state, cookieStoreId)] || [];
-  if (expressions.length === 0 || !hostname || hostname.trim().length === 0) {
-    return expressions[0];
-  }
+  if (expressions.length === 0 || hostname.trim() === '') return undefined;
   const compiled = compiledList(expressions);
   const iip =
     compiled.ipEntries.length > 0 ? parseInputIP(hostname) : undefined;

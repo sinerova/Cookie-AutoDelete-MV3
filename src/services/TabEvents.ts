@@ -210,7 +210,8 @@ export default class TabEvents extends StoreUser {
       (mainDomain !== '' ||
         (tab.url !== undefined && BLANK_OR_NTP_URLS.has(tab.url)))
     ) {
-      const oldMainDomain = TabEvents.tabToDomain[tabId];
+      // Unknown for a new tab that starts out blank.
+      const oldMainDomain = TabEvents.tabToDomain[tabId] ?? '';
       TabEvents.tabToDomain[tabId] = mainDomain;
       TabEvents.persist();
       if (
