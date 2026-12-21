@@ -52,6 +52,32 @@ let appStore: AppStore;
 const SAVE_DEBOUNCE_MS = 250;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let lastSavedState: State | undefined;
+let lastSavedLog: State['activityLog'] | undefined;
+
+// The cleanup log holds whole cookies, so it can take megabytes, and Chrome gives
+// an extension 10 MB. Keep room for everything else.
+const MAX_LOG_SIZE = 5 * 1024 * 1024;
+/** The newest entries that fit. The log is ordered newest first. */
+const trimLog = (log: State['activityLog']): State['activityLog'] => {
+  let size = 0;
+  const end = log.findIndex((entry) => {
+    size += JSON.stringify(entry).length;
+    return size > MAX_LOG_SIZE;
+  });
+  return end === -1 ? log : log.slice(0, end);
+};
+
+const save = async (items: { [key: string]: unknown }): Promise<boolean> => {
+  try {
+    await browser.storage.local.set(items);
+    return true;
+  } catch (e) {
+    // eslint-disable-next-line no-console
+    console.error('Cookie AutoDelete failed to save state', e);
+    return false;
+  }
+};
+
 const persistStateNow = async (store: AppStore = appStore): Promise<void> => {
   if (saveTimer !== undefined) {
     clearTimeout(saveTimer);
@@ -59,14 +85,15 @@ const persistStateNow = async (store: AppStore = appStore): Promise<void> => {
   }
   const state = store.getState();
   if (state === lastSavedState) return;
-  try {
-    await browser.storage.local.set({
-      state: JSON.stringify(state),
-    });
-    lastSavedState = state;
-  } catch (e) {
-    // eslint-disable-next-line no-console
-    console.error('Cookie AutoDelete failed to save state', e);
+  const { activityLog, ...rest } = state;
+  if (!(await save({ state: JSON.stringify(rest) }))) return;
+  lastSavedState = state;
+  // On its own, so a log that cannot be saved never costs settings or expressions.
+  if (
+    activityLog !== lastSavedLog &&
+    (await save({ activityLog: trimLog(activityLog) }))
+  ) {
+    lastSavedLog = activityLog;
   }
 };
 const saveToStorage = () => {
@@ -133,19 +160,25 @@ const startSessionUI = async (store: AppStore) => {
 };
 
 const initialize = async (): Promise<AppStore> => {
-  const [{ state: rawState }, sessionStarted] = await Promise.all([
-    browser.storage.local.get('state'),
+  const [{ activityLog, state: rawState }, sessionStarted] = await Promise.all([
+    browser.storage.local.get(['activityLog', 'state']),
     getSession('cadSessionStarted'),
     // Does not need the store.
     TabEvents.restore(),
   ]);
-  const store = createStore(parseState(rawState));
+  const savedLog = activityLog as State['activityLog'] | undefined;
+  // Up to version 4.2.0 the log was saved inside the state.
+  const store = createStore({
+    ...parseState(rawState),
+    ...(savedLog && { activityLog: savedLog }),
+  });
   const isNewSession = !sessionStarted;
 
   if (isNewSession) {
     await startSessionCache(store);
   } else {
     lastSavedState = store.getState();
+    lastSavedLog = savedLog;
   }
 
   // This is important to initialize the Store for all classes that extend from this

@@ -248,6 +248,75 @@ describe('background (MV3 lifecycle)', () => {
     });
   });
 
+  describe('cleanup log persistence', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+      global.browser.storage.local.set.mockReset();
+    });
+
+    // A log entry of about `size` characters.
+    const logEntry = (dateTime: string, size = 10) => ({
+      dateTime,
+      recentlyCleaned: 1,
+      siteDataCleaned: true,
+      storeIds: { default: 'x'.repeat(size) },
+    });
+    const saved = () =>
+      Object.assign(
+        {},
+        ...global.browser.storage.local.set.mock.calls.map(
+          ([items]: [object]) => items,
+        ),
+      );
+    const add = (store: AppStore, payload: unknown) =>
+      store.dispatch({
+        payload,
+        type: ReduxConstants.ADD_ACTIVITY_LOG,
+      } as never);
+
+    it('should still save everything else when the log cannot be saved', async () => {
+      const store = await loadBackground({ sessionStarted: true });
+      global.browser.storage.local.set.mockImplementation(
+        async (items: object) => {
+          if ('activityLog' in items) throw new Error('QUOTA_BYTES exceeded');
+        },
+      );
+      add(store, logEntry('now'));
+      store.dispatch({
+        payload: 5,
+        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
+      });
+      await jest.advanceTimersByTimeAsync(250);
+      const state = JSON.parse(saved().state);
+      expect(state.cookieDeletedCounterTotal).toBe(5);
+      expect(state).not.toHaveProperty('activityLog');
+    });
+
+    it('should drop the oldest entries of a log that is too large', async () => {
+      const store = await loadBackground({ sessionStarted: true });
+      const size = 2 * 1024 * 1024;
+      ['1', '2', '3'].forEach((date) => add(store, logEntry(date, size)));
+      await jest.advanceTimersByTimeAsync(250);
+      expect(
+        saved().activityLog.map((l: { dateTime: string }) => l.dateTime),
+      ).toEqual(['3', '2']);
+    });
+
+    it('should move the log out of a state saved by version 4.2.0', async () => {
+      const log = [logEntry('old')];
+      const store = await loadBackground({
+        sessionStarted: false,
+        state: { activityLog: log },
+      });
+      expect(store.getState().activityLog).toEqual(log);
+      expect(saved().activityLog).toEqual(log);
+      expect(JSON.parse(saved().state)).not.toHaveProperty('activityLog');
+    });
+  });
+
   describe('debounced state persistence', () => {
     beforeEach(() => {
       jest.useFakeTimers({ doNotFake: ['setImmediate'] });
