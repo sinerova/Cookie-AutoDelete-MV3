@@ -30,6 +30,7 @@ import {
   resetSettings,
   updateExpression,
   updateSetting,
+  updateSettings,
 } from './Actions';
 import reducer from './Reducers';
 
@@ -49,6 +50,7 @@ export const actions: { [key in ReduxConstants]?: any } = {
   RESET_SETTINGS: resetSettings,
   UPDATE_EXPRESSION: updateExpression,
   UPDATE_SETTING: updateSetting,
+  UPDATE_SETTINGS: updateSettings,
 };
 
 export default (state = {}): AppStore =>
