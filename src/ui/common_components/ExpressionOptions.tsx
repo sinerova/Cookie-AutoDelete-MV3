@@ -20,6 +20,7 @@ import { updateExpressionUI } from '../../redux/Actions';
 import {
   getSupportedSiteDataTypes,
   isChrome,
+  CADCOOKIENAME,
   isFirefox,
   isFirefoxNotAndroid,
   returnOptionalCookieAPIAttributes,
@@ -68,8 +69,8 @@ class ExpressionOptions extends React.PureComponent<
   }
   /** Converts an expression default storeId to the defaults of the browser */
   public toPublicStoreId(storeId: string) {
-    if (storeId === 'default' && isChrome(this.props.cache)) {
-      return '0';
+    if (isChrome(this.props.cache)) {
+      return storeId === 'private' ? '1' : '0';
     }
     if (storeId === 'default' && isFirefox(this.props.cache)) {
       return 'firefox-default';
@@ -173,7 +174,10 @@ class ExpressionOptions extends React.PureComponent<
         ...(expression.cookieNames || []),
         ...cookies.map((a) => a.name),
       ]),
-    ).sort((a, b) => a.localeCompare(b));
+    )
+      // Our own marker cookie is not one of the site's.
+      .filter((name) => name !== CADCOOKIENAME)
+      .sort((a, b) => a.localeCompare(b));
     return cookieNames.map((name) => {
       const checked = cookieNamesSet.has(name);
       const key = `${expression.id}-${name}`;
