@@ -18,6 +18,7 @@ import {
   SiteDataType,
   browserName,
 } from '../typings/Enums';
+import { COUNTRY_SUFFIXES } from './CountrySuffixes';
 
 /* --- CONSTANTS --- */
 export const CADCOOKIENAME = 'CookieAutoDeleteBrowsingDataCleanup';
@@ -41,6 +42,17 @@ const SECOND_LEVEL_DOMAINS = new Set([
   'police',
   'school',
 ]);
+
+/** Whether second.top is a public suffix, e.g. co.uk, com.br or ne.jp. */
+const isCountrySuffix = (second: string, top: string | undefined): boolean => {
+  if (top?.length !== 2) return false;
+  const suffixes = COUNTRY_SUFFIXES[top] ?? '';
+  return (
+    suffixes === '*' ||
+    suffixes.split(' ').includes(second) ||
+    SECOND_LEVEL_DOMAINS.has(second)
+  );
+};
 
 const WWW_PREFIX_RE = /^www[0-9a-z]?\./i;
 const STRIP_WWW_RE = /^www[a-z0-9]?\.(?=[^.]+\.)/;
@@ -176,53 +188,17 @@ export const createPartialTabInfo = (
  * Local html directory/files will return itself
  */
 export const extractMainDomain = (domain: string): string => {
-  if (domain === '') return '';
   // return itself if it is a local html file or IP Address.
   if (
+    domain === '' ||
     domain.startsWith('file://') ||
     (mayBeIP(domain) && ipaddr.isValid(domain))
   )
     return domain;
-
-  // Find bounds without leading/trailing dots, preserving a single trailing dot if present.
-  const eDot = domain.charCodeAt(domain.length - 1) === 46;
-  let start = 0;
-  let end = domain.length;
-  while (start < end && domain.charCodeAt(start) === 46) start++;
-  while (end > start && domain.charCodeAt(end - 1) === 46) end--;
-  if (start === end) return eDot ? '.' : '';
-
-  let sliceStart = start;
-  const lastDot = domain.lastIndexOf('.', end - 1);
-  if (lastDot >= start) {
-    const secondLastDot =
-      lastDot > start ? domain.lastIndexOf('.', lastDot - 1) : -1;
-    if (secondLastDot >= start) {
-      const topLevelLen = end - lastDot - 1;
-      const secondLevelLen = lastDot - secondLastDot - 1;
-      // Check for country-code top level domain (e.g. .co.uk, .com.br, .ne.jp)
-      if (
-        topLevelLen === 2 &&
-        (secondLevelLen === 2 ||
-          (secondLevelLen >= 3 &&
-            secondLevelLen <= 6 &&
-            SECOND_LEVEL_DOMAINS.has(domain.slice(secondLastDot + 1, lastDot))))
-      ) {
-        const thirdLastDot =
-          secondLastDot > start
-            ? domain.lastIndexOf('.', secondLastDot - 1)
-            : -1;
-        sliceStart = thirdLastDot >= start ? thirdLastDot + 1 : start;
-      } else {
-        sliceStart = secondLastDot + 1;
-      }
-    }
-  }
-
-  if (!eDot || end + 1 === domain.length) {
-    return sliceStart === 0 ? domain : domain.slice(sliceStart);
-  }
-  return `${domain.slice(sliceStart, end)}.`;
+  const labels = trimDot(domain).split('.');
+  const [second, top] = labels.slice(-2);
+  const mainDomain = labels.slice(isCountrySuffix(second, top) ? -3 : -2);
+  return `${mainDomain.join('.')}${domain.endsWith('.') ? '.' : ''}`;
 };
 
 /**

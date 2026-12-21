@@ -345,6 +345,21 @@ describe('Library Functions', () => {
     });
 
     it.each([
+      ['mail.ya.ru', 'ya.ru'],
+      ['api.id.me', 'id.me'],
+      ['dev.hs.fi', 'hs.fi'],
+      ['a.example.ne.jp', 'example.ne.jp'],
+      ['a.example.me.uk', 'example.me.uk'],
+      ['a.example.mi.it', 'example.mi.it'],
+      ['a.example.co.ck', 'example.co.ck'],
+    ])(
+      'should tell a two-letter site from a country suffix (%p)',
+      (input, expected) => {
+        expect(extractMainDomain(input)).toEqual(expected);
+      },
+    );
+
+    it.each([
       ['sub.example.com..', 'example.com.'],
       ['..sub.example.co.uk..', 'example.co.uk.'],
       ['..domain.com', 'domain.com'],
