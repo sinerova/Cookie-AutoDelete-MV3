@@ -394,5 +394,37 @@ describe('background (MV3 lifecycle)', () => {
         'activeModeAlarm',
       );
     });
+
+    it('should serve the popup while an overdue cleanup is slow, and after it fails', async () => {
+      const { initialState } = require('../src/redux/State');
+      const state = JSON.parse(JSON.stringify(initialState));
+      state.settings[SettingID.ACTIVE_MODE].value = true;
+      let fail: (e: Error) => void = () => undefined;
+      global.browser.cookies.getAllCookieStores.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+      );
+      await loadBackground({
+        pendingCleanupAt: Date.now() - 1000,
+        sessionStarted: true,
+        state,
+      });
+      const connect = async () => {
+        const port = {
+          name: 'cad-store',
+          onDisconnect: { addListener: jest.fn() },
+          onMessage: { addListener: jest.fn() },
+          postMessage: jest.fn(),
+        };
+        global.browser.runtime.onConnect.addListener.mock.calls.at(-1)[0](port);
+        await flush();
+        return port.postMessage;
+      };
+      expect(await connect()).toHaveBeenCalledTimes(1);
+      fail(new Error('test'));
+      await flush();
+      expect(await connect()).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -119,6 +119,26 @@ describe('CleanupScheduler', () => {
     expect(await CleanupScheduler.isPending()).toBe(false);
   });
 
+  it('should still run a cleanup that comes due while another one is running', async () => {
+    let finish: () => void = () => undefined;
+    cleanup.mockReturnValueOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await CleanupScheduler.schedule();
+    await jest.advanceTimersByTimeAsync(15_000);
+    // Another tab closes, and its delay ends before the first cleanup does.
+    await CleanupScheduler.schedule();
+    await jest.advanceTimersByTimeAsync(15_000);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    finish();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(cleanup).toHaveBeenCalledTimes(2);
+    expect(await CleanupScheduler.isPending()).toBe(false);
+  });
+
   it('should drop a pending cleanup on cancel', async () => {
     await CleanupScheduler.schedule();
     await CleanupScheduler.cancel();
