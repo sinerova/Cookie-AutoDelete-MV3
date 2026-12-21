@@ -179,7 +179,7 @@ describe('ContextMenuEvents', () => {
   // While the above test does also call onCreatedOrUpdated, we need a fail catch
   describe('onCreatedOrUpdated', () => {
     it('should show error if failed', () => {
-      global.browser.runtime.lastError = 'testError';
+      global.browser.runtime.lastError = { message: 'testError' };
       ContextMenuEvents.onCreatedOrUpdated();
       // The if statements both perform cadLog, so we need to check for the error one.
       expect(spyLib.cadLog.mock.calls[0][0].msg.indexOf('testError')).not.toBe(

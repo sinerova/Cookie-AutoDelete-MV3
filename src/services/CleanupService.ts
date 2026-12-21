@@ -337,38 +337,62 @@ export const isSafeToClean = (
   };
 };
 
-/** Clean cookies */
+/** Removes the cookies. Returns those that were removed, and reports a failure. */
 export const cleanCookies = async (
   state: State,
   markedForDeletion: CleanReasonObject[],
-): Promise<void> => {
+): Promise<CleanReasonObject[]> => {
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
-  const promiseArr: Promise<unknown>[] = [];
-  for (const obj of markedForDeletion) {
-    const cookieProperties = obj.cookie;
-    const cookieRemove = returnOptionalCookieAPIAttributes(state, {
-      firstPartyDomain: cookieProperties.firstPartyDomain,
-      name: cookieProperties.name,
-      partitionKey: cookieProperties.partitionKey,
-      storeId: cookieProperties.storeId,
-      url: cookieProperties.preparedCookieDomain,
-    }) as {
-      name: string;
-      url: string;
-    };
-    // url: "http://domain.com" + cookies[i].path
-    if (debug) {
-      cadLog(
-        {
-          msg: 'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
-          x: cookieRemove,
-        },
-        debug,
+  const errors: unknown[] = [];
+  const removed = await Promise.all(
+    markedForDeletion.map(async (obj) => {
+      const cookieProperties = obj.cookie;
+      const cookieRemove = returnOptionalCookieAPIAttributes(state, {
+        firstPartyDomain: cookieProperties.firstPartyDomain,
+        name: cookieProperties.name,
+        partitionKey: cookieProperties.partitionKey,
+        storeId: cookieProperties.storeId,
+        url: cookieProperties.preparedCookieDomain,
+      }) as {
+        name: string;
+        url: string;
+      };
+      // url: "http://domain.com" + cookies[i].path
+      if (debug) {
+        cadLog(
+          {
+            msg: 'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
+            x: cookieRemove,
+          },
+          debug,
+        );
+      }
+      try {
+        await browser.cookies.remove(cookieRemove);
+        return true;
+      } catch (e: unknown) {
+        errors.push(e);
+        return false;
+      }
+    }),
+  );
+  if (errors.length > 0) {
+    cadLog(
+      {
+        msg: `CleanupService.cleanCookies: ${errors.length} of ${removed.length} cookies could not be removed. The first error was:`,
+        type: 'error',
+        x: errors[0],
+      },
+      true,
+    );
+    if (errors[0] instanceof Error) {
+      throwErrorNotification(
+        errors[0],
+        getSetting(state, SettingID.NOTIFY_DURATION) as number,
       );
     }
-    promiseArr.push(browser.cookies.remove(cookieRemove));
   }
-  await Promise.all(promiseArr);
+  return markedForDeletion.filter((_, i) => removed[i]);
 };
 
 // Cleanup of all cookies for domain.
@@ -1018,28 +1042,10 @@ export const cleanCookiesOperation = async (
         );
       }
 
-      try {
-        await cleanCookies(state, markedForDeletion);
-      } catch (e: unknown) {
-        cadLog(
-          {
-            type: 'error',
-            x: e,
-          },
-          true,
-        );
-        if (e instanceof Error) {
-          throwErrorNotification(
-            e,
-            getSetting(state, SettingID.NOTIFY_DURATION) as number,
-          );
-        }
-      }
-
       // Extract away the CAD Internal Cookie from Clean Entries.
-      const removedCookies = markedForDeletion.filter(
-        (c) => c.cookie.name !== CADCOOKIENAME,
-      );
+      const removedCookies = (
+        await cleanCookies(state, markedForDeletion)
+      ).filter((c) => c.cookie.name !== CADCOOKIENAME);
 
       return { id, isSafeToCleanObjects, removedCookies };
     }),

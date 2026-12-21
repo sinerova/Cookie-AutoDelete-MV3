@@ -303,17 +303,19 @@ describe('CleanupService', () => {
       expect(global.browser.cookies.remove).toHaveBeenCalledTimes(5);
     });
 
-    it('should throw an error for cookies.remove', async () => {
+    it('should return only the cookies that were removed and report a failure once', async () => {
       when(global.browser.cookies.remove)
         .calledWith(expect.any(Object))
         .mockResolvedValueOnce(true as never)
-        .mockRejectedValueOnce(new Error('test') as never);
-      await expect(cleanCookies(initialState, removeCookies)).rejects.toThrow();
-      expect(global.browser.cookies.remove.mock.results[2].value).toEqual(
-        undefined,
+        .mockRejectedValueOnce(new Error('test') as never)
+        .mockRejectedValueOnce(new Error('test 2') as never);
+      const removed = await cleanCookies(initialState, removeCookies);
+      expect(removed).toEqual(
+        removeCookies.filter((_, i) => i !== 1 && i !== 2),
       );
-      expect(global.browser.cookies.remove.mock.results[3].value).toEqual(
-        undefined,
+      expect(spyLib.throwErrorNotification).toHaveBeenCalledTimes(1);
+      expect(global.console.error).toHaveBeenCalledWith(
+        expect.stringMatching(/2 of 5 cookies[^]*Error: test/),
       );
     });
     it('should forward partitionKey when removing partitioned cookies', async () => {
@@ -775,13 +777,12 @@ describe('CleanupService', () => {
         const result = await opPromise;
         expect(spyLib.throwErrorNotification).toHaveBeenCalledTimes(1);
         expect(Object.keys(result.cachedResults.storeIds)).toEqual([
-          'firefox-default',
           'firefox-container-1',
         ]);
         expect(result.setOfDeletedDomainCookies).toEqual([
-          'test.com (default)',
           'container.example (Personal)',
         ]);
+        expect(result.cachedResults.recentlyCleaned).toBe(1);
       });
     });
 
