@@ -1683,6 +1683,19 @@ describe('Library Functions', () => {
       );
     });
 
+    it.each(['[::1]', '::1'])(
+      'should only return origins that exist for IPv6 address %p',
+      (domain) => {
+        expect(prepareCleanupDomains(domain, browserName.Chrome)).toEqual([
+          'http://[::1]',
+          'https://[::1]',
+        ]);
+        expect(prepareCleanupDomains(domain, browserName.Firefox)).toEqual([
+          '[::1]',
+        ]);
+      },
+    );
+
     it('should return cleanup domains from example.com for Chrome without leading-dot origins', () => {
       expect(prepareCleanupDomains('example.com', browserName.Chrome)).toEqual([
         'http://example.com',
