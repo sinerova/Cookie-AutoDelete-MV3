@@ -669,9 +669,8 @@ export const returnContainersOfOpenTabDomains = async (
   if (ignoreOpenTabs) {
     return {};
   }
-  const tabs = await browser.tabs.query({
-    windowType: 'normal',
-  });
+  // Every kind of window counts: login popups and installed web apps are open sites too.
+  const tabs = await browser.tabs.query({});
   const openTabs: { [k: string]: Set<string> } = {};
   for (const tab of tabs) {
     if (isAWebpage(tab.url) && (!cleanDiscardedTabs || !tab.discarded)) {

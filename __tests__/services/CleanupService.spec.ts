@@ -2285,6 +2285,26 @@ describe('CleanupService', () => {
         ] as never);
     });
 
+    it('should count sites open in popup and app windows', async () => {
+      const windows = {
+        app: 'https://webapp.com',
+        normal: 'https://site.com',
+        popup: 'https://login.com',
+      };
+      when(global.browser.tabs.query)
+        .calledWith(expect.any(Object))
+        .mockImplementation((async ({ windowType }: { windowType?: string }) =>
+          Object.entries(windows)
+            .filter(([type]) => !windowType || type === windowType)
+            .map(([, url]) => ({
+              cookieStoreId: 'firefox-default',
+              url,
+            }))) as never);
+      expect(await returnContainersOfOpenTabDomains(false, false)).toEqual({
+        'firefox-default': ['webapp.com', 'site.com', 'login.com'],
+      });
+    });
+
     it('should return empty object if ignoreOpenTabs is true and cleanDiscardedTabs is false', () => {
       return returnContainersOfOpenTabDomains(true, false).then((results) => {
         expect(Object.keys(results).length).toEqual(0);
