@@ -914,16 +914,6 @@ export const isFirefoxNotAndroid = (cache: CacheMap): boolean => {
   );
 };
 
-// The probe below returns every cookie in Firefox, so its answer is reused for a minute.
-const FPI_CACHE_TTL_MS = 60_000;
-let fpiCache: { value: boolean; expiresAt: number } | undefined;
-let fpiProbe: Promise<boolean> | undefined;
-
-export const clearFirstPartyIsolateCache = (): void => {
-  fpiCache = undefined;
-  fpiProbe = undefined;
-};
-
 /**
  * Test for FirstPartyIsolation (Firefox).
  * Workaround for not needing Firefox 'Privacy' permission.
@@ -934,29 +924,17 @@ export const isFirstPartyIsolate = async (
   // Chrome has no first party isolation; skip the probe call there.
   // An unknown browser is still probed.
   if (cache && isChrome(cache)) return false;
-  if (fpiCache && Date.now() < fpiCache.expiresAt) return fpiCache.value;
-  if (!fpiProbe) {
-    const probe = browser.cookies
-      .getAll({ domain: '' })
-      .then(
-        // No error = most likely not enabled.
-        () => false,
-        // With first party isolation on, the call fails asking for firstPartyDomain.
-        (e: unknown) =>
-          String(e instanceof Error ? e.message : e).includes(
-            'firstPartyDomain',
-          ),
-      )
-      .then((value) => {
-        if (fpiProbe === probe) {
-          fpiCache = { value, expiresAt: Date.now() + FPI_CACHE_TTL_MS };
-          fpiProbe = undefined;
-        }
-        return value;
-      });
-    fpiProbe = probe;
+  try {
+    // Asking for one host that cannot exist is cheap: Firefox looks up just that host.
+    await browser.cookies.getAll({ domain: 'cad.invalid' });
+    // No error = most likely not enabled.
+    return false;
+  } catch (e: unknown) {
+    // With first party isolation on, the call fails asking for firstPartyDomain.
+    return String(e instanceof Error ? e.message : e).includes(
+      'firstPartyDomain',
+    );
   }
-  return fpiProbe;
 };
 
 /*

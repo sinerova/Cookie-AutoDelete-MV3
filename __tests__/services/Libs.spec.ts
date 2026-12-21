@@ -16,7 +16,6 @@ import { initialState } from '../../src/redux/State';
 import {
   detectBrowser,
   cadLog,
-  clearFirstPartyIsolateCache,
   createPartialTabInfo,
   extractMainDomain,
   getAllCookiesForDomain,
@@ -354,9 +353,6 @@ describe('Library Functions', () => {
   });
 
   describe('getAllCookiesForDomain()', () => {
-    beforeEach(() => {
-      clearFirstPartyIsolateCache();
-    });
     beforeAll(() => {
       when(global.browser.cookies.getAll)
         .calledWith({
@@ -390,7 +386,7 @@ describe('Library Functions', () => {
           { ...testCookie, domain: '', path: '/test/' },
         ] as never);
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: '' })
+        .calledWith({ domain: 'cad.invalid' })
         .mockResolvedValue([] as never);
       when(global.browser.cookies.getAll)
         .calledWith({
@@ -502,9 +498,7 @@ describe('Library Functions', () => {
 
     it('should fetch additional FPI Cookies (use_site enabled) as needed', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: '',
-        })
+        .calledWith({ domain: 'cad.invalid' })
         .mockRejectedValueOnce(new Error('firstPartyDomain') as never);
       when(global.browser.cookies.getAll)
         .calledWith({
@@ -533,9 +527,7 @@ describe('Library Functions', () => {
     });
     it('should fetch additional FPI Cookies (use_site enabled) with a port in URL as needed', async () => {
       when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: '',
-        })
+        .calledWith({ domain: 'cad.invalid' })
         .mockRejectedValueOnce(new Error('firstPartyDomain') as never);
       when(global.browser.cookies.getAll)
         .calledWith({
@@ -1458,10 +1450,9 @@ describe('Library Functions', () => {
 
   describe('isFirstPartyIsolate()', () => {
     beforeEach(() => {
-      clearFirstPartyIsolateCache();
       resetAllWhenMocks();
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: '' })
+        .calledWith({ domain: 'cad.invalid' })
         .mockResolvedValueOnce([] as never)
         .mockRejectedValueOnce(new Error('firstPartyDomain') as never)
         .mockRejectedValueOnce(new Error('Error') as never);
@@ -1471,25 +1462,21 @@ describe('Library Functions', () => {
     });
     it('should return true if error was caught and message contained "firstPartyDomain"', async () => {
       await isFirstPartyIsolate(); // consume first mock
-      clearFirstPartyIsolateCache();
       return expect(isFirstPartyIsolate()).resolves.toEqual(true);
     });
     it('should return false if error was caught and message did not contain "firstPartyIsolate"', async () => {
       await isFirstPartyIsolate(); // consume first mock
-      clearFirstPartyIsolateCache();
       await isFirstPartyIsolate(); // consume second mock
-      clearFirstPartyIsolateCache();
       return expect(isFirstPartyIsolate()).resolves.toEqual(false);
     });
   });
 
   describe('isFirstPartyIsolate() browser gating', () => {
     beforeEach(() => {
-      clearFirstPartyIsolateCache();
       // Drop the queued answers of the tests above.
       resetAllWhenMocks();
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: '' })
+        .calledWith({ domain: 'cad.invalid' })
         .mockResolvedValue([] as never);
     });
     it('should not even probe the cookies API outside of Firefox', async () => {
@@ -1502,59 +1489,13 @@ describe('Library Functions', () => {
       await expect(isFirstPartyIsolate({})).resolves.toEqual(false);
       expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
     });
-    it('should probe the cookies API in Firefox and cache subsequent calls', async () => {
-      await expect(
-        isFirstPartyIsolate({ browserDetect: browserName.Firefox }),
-      ).resolves.toEqual(false);
-      await expect(
-        isFirstPartyIsolate({ browserDetect: browserName.Firefox }),
-      ).resolves.toEqual(false);
-      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
-    });
-    it('should deduplicate concurrent in-flight probes', async () => {
-      let resolveProbe!: (value: never) => void;
-      when(global.browser.cookies.getAll)
-        .calledWith({ domain: '' })
-        .mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              resolveProbe = resolve;
-            }) as never,
-        );
+    it('should notice when the setting is turned on', async () => {
       const cache = { browserDetect: browserName.Firefox };
-      const first = isFirstPartyIsolate(cache);
-      const second = isFirstPartyIsolate(cache);
-      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
-      resolveProbe([] as never);
-      await expect(Promise.all([first, second])).resolves.toEqual([
-        false,
-        false,
-      ]);
-    });
-    it('should allow a fresh probe if clearFirstPartyIsolateCache is called mid-flight', async () => {
-      let resolveFirst!: (value: never) => void;
-      when(global.browser.cookies.getAll)
-        .calledWith({ domain: '' })
-        .mockImplementationOnce(
-          () =>
-            new Promise((resolve) => {
-              resolveFirst = resolve;
-            }) as never,
-        )
-        .mockRejectedValueOnce(new Error('firstPartyDomain') as never);
-
-      const cache = { browserDetect: browserName.Firefox };
-      const first = isFirstPartyIsolate(cache);
-      clearFirstPartyIsolateCache();
-      const second = await isFirstPartyIsolate(cache);
-      expect(second).toBe(true);
-      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2);
-
-      // Settling the stale probe must not overwrite the newer cached value.
-      resolveFirst([] as never);
-      await expect(first).resolves.toBe(false);
-      await expect(isFirstPartyIsolate(cache)).resolves.toBe(true);
-      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2);
+      await expect(isFirstPartyIsolate(cache)).resolves.toEqual(false);
+      global.browser.cookies.getAll.mockRejectedValueOnce(
+        new Error('firstPartyDomain'),
+      );
+      await expect(isFirstPartyIsolate(cache)).resolves.toEqual(true);
     });
   });
 

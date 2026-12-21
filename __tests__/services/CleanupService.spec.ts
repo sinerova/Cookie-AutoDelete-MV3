@@ -253,7 +253,7 @@ describe('CleanupService', () => {
   beforeEach(() => {
     // For First Party Isolations not enabled
     when(global.browser.cookies.getAll)
-      .calledWith({ domain: '' })
+      .calledWith({ domain: 'cad.invalid' })
       .mockResolvedValue([] as never);
     when(global.browser.runtime.getManifest)
       .calledWith()
@@ -967,7 +967,7 @@ describe('CleanupService', () => {
       // timer from outliving the test.
       jest.useFakeTimers();
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: '' })
+        .calledWith({ domain: 'cad.invalid' })
         .mockResolvedValue([] as never);
       when(global.browser.i18n.getMessage)
         .calledWith(expect.any(String), [

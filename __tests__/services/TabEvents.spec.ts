@@ -122,7 +122,7 @@ describe('TabEvents', () => {
   describe('getAllCookieActions', () => {
     beforeAll(() => {
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: '' })
+        .calledWith({ domain: 'cad.invalid' })
         .mockResolvedValue([] as never);
       when(global.browser.cookies.getAll)
         .calledWith({
@@ -233,7 +233,6 @@ describe('TabEvents', () => {
     });
 
     it('should create a cookie with firstPartyDomain if FPI is enabled', async () => {
-      Lib.clearFirstPartyIsolateCache();
       when(global.browser.cookies.getAll)
         .calledWith({
           domain: 'cookie.net',
@@ -251,7 +250,7 @@ describe('TabEvents', () => {
         })
         .mockResolvedValue([] as never);
       when(global.browser.cookies.getAll)
-        .calledWith({ domain: '' })
+        .calledWith({ domain: 'cad.invalid' })
         .mockRejectedValue(new Error('firstPartyDomain') as never);
       TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
       TestStore.addCache({ key: 'browserDetect', value: browserName.Firefox });
@@ -264,7 +263,6 @@ describe('TabEvents', () => {
       expect(global.browser.cookies.set.mock.calls[0][0]).toHaveProperty(
         'firstPartyDomain',
       );
-      Lib.clearFirstPartyIsolateCache();
     });
   });
 
