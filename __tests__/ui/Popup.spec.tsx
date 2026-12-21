@@ -295,16 +295,6 @@ describe('cleaning options', () => {
     expect(isOpen()).toBe(false);
   });
 
-  it.each([
-    [CHROME, false],
-    [FIREFOX, true],
-  ])('offer plugin data on %p: %s', (cache, shown) => {
-    renderPopup(undefined, { state: { cache } });
-    expect(screen.queryByText('manualCleanSiteDataPluginData') !== null).toBe(
-      shown,
-    );
-  });
-
   it('clean ignoring open tabs', async () => {
     const { dispatch } = renderPopup();
     fireEvent.click(screen.getByText('cleanIgnoringOpenTabsText'));
@@ -323,7 +313,6 @@ describe('cleaning options', () => {
     ['Cookies', [], true, false],
     ['IndexedDB', ['IndexedDB'], false, false],
     ['LocalStorage', [], false, true],
-    ['PluginData', ['PluginData'], false, false],
     ['ServiceWorkers', ['ServiceWorkers'], false, false],
   ])(
     'clean %s through CleanupService',

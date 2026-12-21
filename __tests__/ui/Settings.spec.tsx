@@ -49,7 +49,6 @@ describe('platform options', () => {
       {
         containers: true,
         siteData: true,
-        pluginData: true,
         cookieCountIcon: true,
         keepDefaultIcon: true,
         contextMenus: true,
@@ -63,7 +62,6 @@ describe('platform options', () => {
       {
         containers: false,
         siteData: true,
-        pluginData: false,
         cookieCountIcon: true,
         keepDefaultIcon: true,
         contextMenus: true,
@@ -77,7 +75,6 @@ describe('platform options', () => {
       {
         containers: false,
         siteData: false,
-        pluginData: false,
         cookieCountIcon: false,
         keepDefaultIcon: false,
         contextMenus: false,
@@ -94,7 +91,6 @@ describe('platform options', () => {
     expect({
       containers: has(SettingID.CONTEXTUAL_IDENTITIES),
       siteData: has(SettingID.CLEANUP_CACHE),
-      pluginData: has(SettingID.CLEANUP_PLUGINDATA),
       cookieCountIcon: has(SettingID.NUM_COOKIES_ICON),
       keepDefaultIcon: has(SettingID.KEEP_DEFAULT_ICON),
       contextMenus: has(SettingID.CONTEXT_MENUS),

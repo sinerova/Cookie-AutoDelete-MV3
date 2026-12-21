@@ -61,6 +61,15 @@ describe('Migrate', () => {
       expect(result.lists?.default[1]).toBe(lists.default[1]);
     });
 
+    it('should drop plugin data from the site data an expression cleans', () => {
+      const lists = {
+        default: [{ cleanSiteData: ['Cache', 'PluginData'], expression: 'a' }],
+      } as unknown as State['lists'];
+      expect(sanitizeState({ lists }).lists?.default[0].cleanSiteData).toEqual([
+        'Cache',
+      ]);
+    });
+
     it('should not change the state it was given', () => {
       const lists = {
         default: [{ cleanLocalStorage: false, expression: 'a', id: '1' }],

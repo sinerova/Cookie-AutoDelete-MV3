@@ -92,10 +92,6 @@ export const initialState: State = {
       name: SettingID.NOTIFY_DURATION,
       value: 3,
     },
-    [SettingID.CLEANUP_PLUGINDATA]: {
-      name: SettingID.CLEANUP_PLUGINDATA,
-      value: false,
-    },
     [SettingID.CLEANUP_SERVICEWORKERS]: {
       name: SettingID.CLEANUP_SERVICEWORKERS,
       value: false,

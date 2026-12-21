@@ -373,7 +373,6 @@ describe('ExpressionOptions', () => {
         'keepCacheText',
         'keepIndexedDBText',
         'keepLocalstorageText',
-        'keepPluginDataText',
         'keepServiceWorkersText',
         'keepAllCookiesText',
       ],

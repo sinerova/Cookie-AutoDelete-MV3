@@ -509,14 +509,6 @@
     "message": "Keep LocalStorage until restart",
     "description": "Keep LocalStorage until restart. Found in Expression Options. For Greylist entries."
   },
-  "keepPluginDataText": {
-    "message": "Keep Plugin Data",
-    "description": "Keep Plugin Data. Found in Expression Options. For Whitelist entries."
-  },
-  "keepPluginDataGreyText": {
-    "message": "Keep Plugin Data until restart",
-    "description": "Keep Plugin Data until restart. Found in Expression Options. For Greylist entries."
-  },
   "keepServiceWorkersText": {
     "message": "Keep Service Workers",
     "description": "Keep Service Workers. Found in Expression Options. For Whitelist entries."
@@ -649,20 +641,6 @@
       }
     }
   },
-  "manualCleanSiteDataPluginData": {
-    "message": "Clean Plugin Data for this domain",
-    "description": "Clean Plugin Data for this domain. Found in Popup clean dropdown menu."
-  },
-  "manualCleanSiteDataPluginDataDomain": {
-    "message": "Clear all Plugin Data for $domain$",
-    "description": "Clear all Plugin Data for $domain$. Found in Popup clean dropdown menu as mouseover.",
-    "placeholders": {
-      "domain": {
-        "content": "$1",
-        "example": "example.com"
-      }
-    }
-  },
   "manualCleanSiteDataServiceWorkers": {
     "message": "Clean Service Workers for this domain",
     "description": "Clean Service Workers for this domain. Found in Popup clean dropdown menu."
@@ -780,14 +758,6 @@
   "optionsText": {
     "message": "Options",
     "description": "Options"
-  },
-  "pluginDataCleanupText": {
-    "message": "Enable Plugin Data Cleanup (Firefox 78+, Chrome 74+)",
-    "description": "Enable Plugin Data Cleanup (Firefox 78+, Chrome 74+). Found in CAD Settings."
-  },
-  "pluginDataText": {
-    "message": "Plugin Data",
-    "description": "Plugin Data. Primarily used in notifications."
   },
   "popupCookieCountText": {
     "message": "Cookies",

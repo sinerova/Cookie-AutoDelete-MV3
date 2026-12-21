@@ -30,7 +30,7 @@ Websites leave cookies, local storage and other data behind long after you close
 - **Automatic cleaning** of cookies from closed tabs, after a delay you choose. It also runs when a tab changes domain, when a tab is discarded, and at browser startup.
 - **Whitelist and greylist**: keep a site's data for good (whitelist), or only until the browser restarts (greylist).
 - **Flexible expressions**: wildcards (`*.example.com`), raw regular expressions, and IP addresses or CIDR ranges.
-- **More than cookies**: also cleans localStorage, IndexedDB, cache, plugin data and service workers, per expression.
+- **More than cookies**: also cleans localStorage, IndexedDB, cache and service workers, per expression.
 - **Manual cleaning** from the popup, for the whole browser or for one domain.
 - **Firefox container tabs**: separate lists for each container.
 - **Cleanup log** that shows what each cleanup removed or kept, and why.
@@ -65,12 +65,12 @@ The **Clean** button in the popup runs a cleanup now, and its dropdown can also 
 
 Each list entry is an expression. A cookie is kept if its domain has an open tab, or if it matches a whitelist expression, or a greylist one outside of startup.
 
-| Expression | Matches |
-| --- | --- |
-| `example.com` | Only `example.com` |
-| `*.example.com` | `example.com` and every subdomain |
+| Expression               | Matches                              |
+| ------------------------ | ------------------------------------ |
+| `example.com`            | Only `example.com`                   |
+| `*.example.com`          | `example.com` and every subdomain    |
 | `/(^\|\.)example\.com$/` | A regular expression between slashes |
-| `192.168.0.0/16` | An IP address range |
+| `192.168.0.0/16`         | An IP address range                  |
 
 Every expression has its own options: which site data to keep, whether to keep all cookies, and optional cookie names. When two expressions match, the whitelist wins over the greylist, then the first alphabetically. The original project's [wiki](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/wiki/Documentation) explains expressions and settings in more depth.
 
@@ -78,15 +78,15 @@ Every expression has its own options: which site data to keep, whether to keep a
 
 Open **Settings** from the popup. Settings are saved in the browser, and can be exported and imported as JSON.
 
-| Setting | What it does |
-| --- | --- |
-| Automatic cleaning, delay | Turns cleaning on and sets how many seconds to wait after a tab closes. |
-| Discarded tabs, domain change, startup | Extra events that trigger a cleanup. |
-| Other browsing data | Cleans localStorage, IndexedDB, cache, plugin data and service workers too. |
-| Container tabs | Separate lists per Firefox container. Firefox only. |
-| Cleanup log | Records what each cleanup removed. Not recorded in private windows. |
-| Theme | **Automatic**, **Light** or **Dark**. Automatic follows your system and changes live. |
-| Size of popup and settings | Font size of the interface. |
+| Setting                                | What it does                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| Automatic cleaning, delay              | Turns cleaning on and sets how many seconds to wait after a tab closes.               |
+| Discarded tabs, domain change, startup | Extra events that trigger a cleanup.                                                  |
+| Other browsing data                    | Cleans localStorage, IndexedDB, cache and service workers too.                        |
+| Container tabs                         | Separate lists per Firefox container. Firefox only.                                   |
+| Cleanup log                            | Records what each cleanup removed. Not recorded in private windows.                   |
+| Theme                                  | **Automatic**, **Light** or **Dark**. Automatic follows your system and changes live. |
+| Size of popup and settings             | Font size of the interface.                                                           |
 
 ## Development
 

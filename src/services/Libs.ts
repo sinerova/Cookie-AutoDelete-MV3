@@ -25,17 +25,8 @@ export const SITEDATATYPES = [
   SiteDataType.CACHE,
   SiteDataType.INDEXEDDB,
   SiteDataType.LOCALSTORAGE,
-  SiteDataType.PLUGINDATA,
   SiteDataType.SERVICEWORKERS,
 ];
-
-/** Site data types supported for per-domain/origin removal on this browser. */
-export const getSupportedSiteDataTypes = (
-  cache: CacheMap,
-): readonly SiteDataType[] =>
-  isChrome(cache)
-    ? SITEDATATYPES.filter((sd) => sd !== SiteDataType.PLUGINDATA)
-    : SITEDATATYPES;
 
 // https://en.wikipedia.org/wiki/Second-level_domain
 const SECOND_LEVEL_DOMAINS = new Set([

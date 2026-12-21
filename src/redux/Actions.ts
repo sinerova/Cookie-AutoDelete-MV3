@@ -331,10 +331,7 @@ export const validateSettings: ActionCreator<
   // defaults added above are included.
   const unusable: SettingID[] = [];
   if (isChrome(cache)) {
-    unusable.push(
-      SettingID.CONTEXTUAL_IDENTITIES,
-      SettingID.CLEANUP_PLUGINDATA,
-    );
+    unusable.push(SettingID.CONTEXTUAL_IDENTITIES);
   }
   if (isFirefoxAndroid(cache)) {
     unusable.push(
