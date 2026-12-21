@@ -217,6 +217,7 @@ export default class ContextMenuEvents extends StoreUser {
   }
 
   public static async menuClear(): Promise<void> {
+    if (!browser.contextMenus) return;
     await browser.contextMenus.removeAll();
     ContextMenuEvents.debugLog(
       `ContextMenuEvents.menuClear:  Context Menu has been removed.`,
@@ -241,6 +242,7 @@ export default class ContextMenuEvents extends StoreUser {
   }
 
   public static updateMenuItemCheckbox(id: string, checked: boolean): void {
+    if (!browser.contextMenus) return;
     browser.contextMenus
       .update(id, {
         checked,

@@ -198,6 +198,20 @@ describe('SettingService', () => {
       );
       expect(spyBrowserActions.setGlobalIcon).toHaveBeenCalledWith(false);
     });
+    it('should finish applying changes on Firefox Android, which has no context menus', async () => {
+      const { contextMenus } = global.browser;
+      global.browser.contextMenus = undefined;
+      spyBrowserActions.checkIfProtected.mockClear();
+      TestStore.changeSetting(SettingID.ACTIVE_MODE, true);
+      TestStore.changeSetting(SettingID.CONTEXT_MENUS, false);
+      await SettingService.onSettingsChange();
+      global.browser.contextMenus = contextMenus;
+      expect(global.console.error).not.toHaveBeenCalled();
+      expect(spyBrowserActions.checkIfProtected).toHaveBeenCalledTimes(1);
+      TestStore.resetSetting();
+      await SettingService.onSettingsChange();
+      global.browser.contextMenus.removeAll.mockClear();
+    });
     it('should clear contextMenus if recently disabled', async () => {
       TestStore.changeSetting(SettingID.CONTEXT_MENUS, false);
       await SettingService.onSettingsChange();
