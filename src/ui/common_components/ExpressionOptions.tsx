@@ -21,6 +21,7 @@ import {
   isChrome,
   isFirefox,
   isFirefoxNotAndroid,
+  normalizeExpression,
   returnOptionalCookieAPIAttributes,
   SITEDATATYPES,
 } from '../../services/Libs';
@@ -79,7 +80,7 @@ class ExpressionOptions extends React.PureComponent<
 
   public async getAllCookies() {
     const { cache, expression } = this.props;
-    const exp = expression.expression;
+    const exp = normalizeExpression(expression.expression);
     const stateLike = { cache };
     // Every getAll below passes partitionKey: {} so partitioned cookies are included.
     let cookies: browser.cookies.CookieProperties[] = [];

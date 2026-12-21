@@ -414,6 +414,37 @@ interface CompiledSearchQuery {
 const compiledLists = new WeakMap<ReadonlyArray<Expression>, CompiledList>();
 const MAX_CACHED_MATCHES = 1000;
 
+/**
+ * The form of an expression that can match a hostname from getHostname().
+ * People also type "Example.com", "www.example.com", "münchen.de" or paste a
+ * whole URL. None of those equals a hostname, so the site would lose its cookies
+ * while it looks protected. Regular expressions, files and CIDR ranges stay as is.
+ */
+export const normalizeExpression = (
+  expression: Expression['expression'],
+): string => {
+  const trimmed = expression.trim();
+  if (
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('file:') ||
+    trimmed.startsWith('_Default:') ||
+    (mayBeIP(trimmed) &&
+      (ipaddr.isValid(trimmed) || ipaddr.isValidCIDR(trimmed)))
+  )
+    return trimmed;
+  const host = trimmed
+    .toLowerCase()
+    .replace(/^[a-z*][a-z0-9+.*-]*:\/\//, '')
+    .replace(/[/?#].*$/, '');
+  const isWildcard = host.startsWith('*.');
+  const name = isWildcard ? host.slice(2) : host;
+  if (name.includes('*')) return host;
+  // The URL parser drops the port and converts to punycode, as it did for hostnames.
+  if (isWildcard && URL.canParse(`http://${name}`))
+    return `*.${new URL(`http://${name}`).hostname}`;
+  return getHostname(`http://${name}`) || host;
+};
+
 const isFallbackPattern = (trimmed: string): boolean =>
   (trimmed.startsWith('/') && trimmed.endsWith('/')) ||
   trimmed.startsWith('file:') ||
@@ -461,20 +492,20 @@ const compiledList = (list: ReadonlyArray<Expression>): CompiledList => {
     for (let i = 0; i < list.length; i++) {
       const raw = list[i].expression;
       if (mayBeIP(raw)) ipEntries.push(i);
-      const trimmed = raw.trim();
-      if (isFallbackPattern(trimmed)) {
+      const pattern = normalizeExpression(raw);
+      if (isFallbackPattern(pattern)) {
         try {
           fallbacks.push({
             index: i,
-            regExp: new RegExp(globExpressionToRegExp(raw)),
+            regExp: new RegExp(globExpressionToRegExp(pattern)),
           });
         } catch {
           // Invalid raw /regex/ never matches in non-search mode.
         }
-      } else if (trimmed.startsWith('*.')) {
-        addIndex(suffix, trimmed.slice(2), i);
+      } else if (pattern.startsWith('*.')) {
+        addIndex(suffix, pattern.slice(2), i);
       } else {
-        addIndex(exact, trimmed, i);
+        addIndex(exact, pattern, i);
       }
     }
     compiled = {
@@ -1179,7 +1210,13 @@ export const trimDot = (str: string): string => str.replace(/^[.]+|[.]+$/g, '');
 export const validateExpressionDomain = (input: string): string => {
   const inputTrim = input.trim();
   if (!inputTrim) return browser.i18n.getMessage('inputErrorEmpty');
-  if (inputTrim.startsWith('/') && inputTrim.endsWith('/')) {
+  // An empty regular expression would match, and so keep, every site.
+  if (inputTrim === '//') return browser.i18n.getMessage('inputErrorEmpty');
+  if (
+    inputTrim.length > 1 &&
+    inputTrim.startsWith('/') &&
+    inputTrim.endsWith('/')
+  ) {
     // Regular Expression
     try {
       new RegExp(inputTrim.slice(1, -1));

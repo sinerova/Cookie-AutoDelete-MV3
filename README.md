@@ -72,6 +72,8 @@ Each list entry is an expression. A cookie is kept if its domain has an open tab
 | `/(^\|\.)example\.com$/` | A regular expression between slashes |
 | `192.168.0.0/16`         | An IP address range                  |
 
+Upper case, a leading `www.`, and a scheme, port or path make no difference: `https://www.Example.com/shop` is the same as `example.com`.
+
 Every expression has its own options: which site data to keep, whether to keep all cookies, and optional cookie names. When two expressions match, the whitelist wins over the greylist, then the first alphabetically. The original project's [wiki](https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/wiki/Documentation) explains expressions and settings in more depth.
 
 ## Settings
