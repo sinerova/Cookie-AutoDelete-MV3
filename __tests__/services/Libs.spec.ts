@@ -1809,6 +1809,31 @@ describe('Library Functions', () => {
         ],
       },
     };
+    it.each([
+      ['Example.com', 'https://example.com/'],
+      ['www.example.com', 'https://www.example.com/'],
+      ['https://example.com/path?a=b', 'https://example.com/'],
+      ['example.com:8080', 'http://example.com:8080/'],
+      ['localhost:3000', 'http://localhost:3000/'],
+      ['münchen.de', 'https://münchen.de/'],
+      ['*.München.de', 'https://a.münchen.de/'],
+      ['https://*.example.com/*', 'https://a.example.com/'],
+      ['*.Exam*ple.com', 'https://a.exam-ple.com/'],
+      ['[::1]', 'http://[::1]/'],
+      ['http://10.0.0.1:81/', 'http://10.0.0.1/'],
+      ['/^Example/', 'https://Example.com/', false],
+      ['*.www.example.com', 'https://example.com/', false],
+      ['example.com', 'https://a.example.com/', false],
+    ])('should let %p match %p (%p)', (expression, url, matches = true) => {
+      const exp = { expression, listType: ListType.WHITE, storeId: 'default' };
+      expect(
+        returnMatchedExpressionObject(
+          { ...state, lists: { default: [exp] } },
+          'default',
+          getHostname(url),
+        ),
+      ).toBe(matches ? exp : undefined);
+    });
     it('should return a matched expression', () => {
       const results = returnMatchedExpressionObject(
         state,
@@ -2284,6 +2309,13 @@ describe('Library Functions', () => {
       expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
         'inputErrorSlashStartMissingEnd',
       );
+    });
+    it.each([
+      ['/', 'inputErrorSlashStartMissingEnd'],
+      ['//', 'inputErrorEmpty'],
+    ])('should reject %p, which would match every site', (input, message) => {
+      validateExpressionDomain(input);
+      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(message);
     });
     it('should return invalid message on end slash missing start slash', () => {
       validateExpressionDomain('abc/');

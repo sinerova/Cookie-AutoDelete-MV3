@@ -119,7 +119,7 @@ const exampleWithCookieName: Expression = {
 const exampleWithCookieNameCleanAllCookiesTrue: Expression = {
   ...exampleWithCookieName,
   cleanAllCookies: true,
-  expression: 'exampleWithCookieNameCleanAllCookiesTrue.com',
+  expression: 'example-with-cookie-name-clean-all-cookies-true.com',
   id: '8',
 };
 
@@ -1670,11 +1670,11 @@ describe('CleanupService', () => {
       expect(result.cleanCookie).toBe(true);
     });
 
-    it('should return false for exampleWithCookieNameCleanAllCookiesTrue.com because of (keepAllCookies: true)', () => {
+    it('should return false for example-with-cookie-name-clean-all-cookies-true.com because of (keepAllCookies: true)', () => {
       const cookieProperty = {
         ...mockCookie,
-        hostname: 'exampleWithCookieNameCleanAllCookiesTrue.com',
-        mainDomain: 'exampleWithCookieNameCleanAllCookiesTrue.com',
+        hostname: 'example-with-cookie-name-clean-all-cookies-true.com',
+        mainDomain: 'example-with-cookie-name-clean-all-cookies-true.com',
         name: 'not-in-cookie-names',
       };
 
