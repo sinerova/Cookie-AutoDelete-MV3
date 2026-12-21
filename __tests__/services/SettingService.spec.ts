@@ -25,6 +25,7 @@ import {
   clearExpressionsUI,
   resetSettings,
   updateSetting,
+  updateSettings,
 } from '../../src/redux/Actions';
 import { SettingID } from '../../src/typings/Enums';
 
@@ -41,6 +42,14 @@ class TestStore extends StoreUser {
     value: string | boolean | number,
   ) {
     StoreUser.store.dispatch(updateSetting({ name, value }));
+  }
+
+  public static importSettings(settings: Setting[]) {
+    StoreUser.store.dispatch(updateSettings(settings));
+  }
+
+  public static subscribe() {
+    return StoreUser.store.subscribe(SettingService.onSettingsChange);
   }
 
   public static changeLists(lists: StoreIdToExpressionList) {
@@ -160,6 +169,19 @@ describe('SettingService', () => {
       await SettingService.onSettingsChange();
       TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
       await SettingService.onSettingsChange();
+      expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
+    });
+    it('should keep existing site data when an import enables its cleanup but not cleaning on enable', async () => {
+      TestSettingService.setIsInitialized(false);
+      await SettingService.onSettingsChange();
+      global.browser.browsingData.remove.mockClear();
+      const unsubscribe = TestStore.subscribe();
+      TestStore.importSettings([
+        { name: SettingID.CLEANUP_LOCALSTORAGE, value: true },
+        { name: SettingID.SITEDATA_EMPTY_ON_ENABLE, value: false },
+      ]);
+      await SettingService.onSettingsChange();
+      unsubscribe();
       expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
     });
     it('should enable global icon if active mode was recently enabled', async () => {

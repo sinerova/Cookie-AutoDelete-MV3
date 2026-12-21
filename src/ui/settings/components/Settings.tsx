@@ -15,7 +15,11 @@ import { SettingID } from '../../../typings/Enums';
 import * as React from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
-import { resetSettings, updateSetting } from '../../../redux/Actions';
+import {
+  resetSettings,
+  updateSetting,
+  updateSettings,
+} from '../../../redux/Actions';
 import { isObsoleteSetting } from '../../../redux/Migrate';
 import { initialState } from '../../../redux/State';
 import {
@@ -63,6 +67,7 @@ interface StateProps {
 
 interface DispatchProps {
   onUpdateSetting: (setting: Setting) => void;
+  onUpdateSettings: (settings: Setting[]) => void;
   onResetButtonClick: () => void;
 }
 
@@ -104,7 +109,7 @@ class Settings extends React.Component<SettingProps> {
       );
       return;
     }
-    const { onUpdateSetting } = this.props;
+    const { onUpdateSettings } = this.props;
     const initialSettingKeys = Object.keys(initialState.settings);
     const reader = new FileReader();
     reader.onload = (file) => {
@@ -165,6 +170,7 @@ class Settings extends React.Component<SettingProps> {
           );
           return;
         }
+        const changed: Setting[] = [];
         settingKeys.forEach((setting) => {
           if (settings[setting]?.value !== newSettings[setting].value) {
             cadLog(
@@ -173,7 +179,7 @@ class Settings extends React.Component<SettingProps> {
               },
               debug,
             );
-            onUpdateSetting(newSettings[setting]);
+            changed.push(newSettings[setting]);
           } else {
             cadLog(
               {
@@ -183,6 +189,7 @@ class Settings extends React.Component<SettingProps> {
             );
           }
         });
+        if (changed.length > 0) onUpdateSettings(changed);
         this.setState({
           error: '',
           success: browser.i18n.getMessage('importCoreSettingsText'),
@@ -715,6 +722,9 @@ const mapStateToProps = (state: State) => {
 const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
   onUpdateSetting(newSetting: Setting) {
     dispatch(updateSetting(newSetting));
+  },
+  onUpdateSettings(newSettings: Setting[]) {
+    dispatch(updateSettings(newSettings));
   },
   onResetButtonClick() {
     dispatch(resetSettings());

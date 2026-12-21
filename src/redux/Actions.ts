@@ -42,6 +42,7 @@ import {
   RESET_SETTINGS,
   UPDATE_EXPRESSION,
   UPDATE_SETTING,
+  UPDATE_SETTINGS,
 } from '../typings/ReduxConstants';
 import { initialState } from './State';
 import { ListType, SettingID } from '../typings/Enums';
@@ -268,6 +269,15 @@ export const resetCookieDeletedCounter = (): RESET_COOKIE_DELETED_COUNTER => ({
 export const updateSetting = (payload: Setting): UPDATE_SETTING => ({
   payload,
   type: ReduxConstants.UPDATE_SETTING,
+});
+
+// Changes many settings with one state update, e.g. an import, so side effects
+// see the final values and not a mix of old and new ones.
+export const updateSettings = (
+  payload: ReadonlyArray<Setting>,
+): UPDATE_SETTINGS => ({
+  payload,
+  type: ReduxConstants.UPDATE_SETTINGS,
 });
 
 export const resetSettings = (): RESET_SETTINGS => ({

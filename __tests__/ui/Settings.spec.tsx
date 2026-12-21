@@ -240,8 +240,15 @@ describe('importing settings', () => {
       'successText importCoreSettingsText',
     );
     expect(dispatch.mock.calls).toEqual([
-      [updated(SettingID.ACTIVE_MODE, true)],
-      [updated(SettingID.CLEAN_DELAY, 60)],
+      [
+        {
+          type: ReduxConstants.UPDATE_SETTINGS,
+          payload: [
+            { name: SettingID.ACTIVE_MODE, value: true },
+            { name: SettingID.CLEAN_DELAY, value: 60 },
+          ],
+        },
+      ],
     ]);
   });
 
@@ -257,7 +264,12 @@ describe('importing settings', () => {
       'successText importCoreSettingsText',
     );
     expect(dispatch.mock.calls).toEqual([
-      [updated(SettingID.ACTIVE_MODE, true)],
+      [
+        {
+          type: ReduxConstants.UPDATE_SETTINGS,
+          payload: [{ name: SettingID.ACTIVE_MODE, value: true }],
+        },
+      ],
     ]);
   });
 

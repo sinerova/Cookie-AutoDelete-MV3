@@ -193,6 +193,12 @@ export const settings = (
       return newObject;
     }
 
+    case ReduxConstants.UPDATE_SETTINGS:
+      return {
+        ...state,
+        ...Object.fromEntries(action.payload.map((s) => [s.name, { ...s }])),
+      };
+
     case ReduxConstants.RESET_ALL:
     case ReduxConstants.RESET_SETTINGS:
       return initialState.settings;
