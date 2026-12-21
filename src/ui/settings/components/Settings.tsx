@@ -20,10 +20,10 @@ import { isObsoleteSetting } from '../../../redux/Migrate';
 import { initialState } from '../../../redux/State';
 import {
   cadLog,
-  getSupportedSiteDataTypes,
   isChrome,
   isFirefox,
   isFirefoxNotAndroid,
+  SITEDATATYPES,
   siteDataToBrowser,
 } from '../../../services/Libs';
 import { ReduxAction } from '../../../typings/ReduxConstants';
@@ -443,7 +443,7 @@ class Settings extends React.Component<SettingProps> {
                 }Warning`,
               )}
             </div>
-            {getSupportedSiteDataTypes(cache).map((siteData) => {
+            {SITEDATATYPES.map((siteData) => {
               const name = siteDataToBrowser(siteData);
               return (
                 <div className="mb-2" key={siteData}>

@@ -1990,16 +1990,6 @@ describe('CleanupService', () => {
         },
       },
     };
-    const pluginDataState = {
-      ...ffState,
-      settings: {
-        ...initialState.settings,
-        [SettingID.CLEANUP_PLUGINDATA]: {
-          name: SettingID.CLEANUP_PLUGINDATA,
-          value: true,
-        },
-      },
-    };
     const serviceWorkersState = {
       ...ffState,
       settings: {
@@ -2026,7 +2016,6 @@ describe('CleanupService', () => {
       ['Cache', cacheState],
       ['IndexedDB', indexedDBState],
       ['LocalStorage', localStorageState],
-      ['PluginData', pluginDataState],
       ['ServiceWorkers', serviceWorkersState],
     ];
 
@@ -2041,7 +2030,6 @@ describe('CleanupService', () => {
                 SettingID.CLEANUP_CACHE,
                 SettingID.CLEANUP_INDEXEDDB,
                 SettingID.CLEANUP_LOCALSTORAGE,
-                SettingID.CLEANUP_PLUGINDATA,
                 SettingID.CLEANUP_SERVICEWORKERS,
               ].map((name) => [name, { name, value: true }]),
             ),
@@ -2056,13 +2044,13 @@ describe('CleanupService', () => {
       expect(spyCleanupService.cleanSiteData).not.toHaveBeenCalled();
     });
 
-    describe.each(sites)('%s', (siteName, enabledState) => {
+    describe.each(sites)('%s', (_, enabledState) => {
       it('should call cleanSiteData in Firefox if its setting is true', async () => {
         await otherBrowsingDataCleanup(enabledState, []);
         expect(spyCleanupService.cleanSiteData).toHaveBeenCalledTimes(1);
       });
 
-      it('should call cleanSiteData in Chrome if its setting is true (skipping unsupported PluginData)', async () => {
+      it('should call cleanSiteData in Chrome if its setting is true', async () => {
         await otherBrowsingDataCleanup(
           {
             ...enabledState,
@@ -2072,9 +2060,7 @@ describe('CleanupService', () => {
           },
           [],
         );
-        expect(spyCleanupService.cleanSiteData).toHaveBeenCalledTimes(
-          siteName === SiteDataType.PLUGINDATA ? 0 : 1,
-        );
+        expect(spyCleanupService.cleanSiteData).toHaveBeenCalledTimes(1);
       });
     });
 

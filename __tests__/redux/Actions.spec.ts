@@ -59,13 +59,11 @@ describe('validateSettings', () => {
     const settings = settingsAfterValidation(
       {
         [SettingID.CONTEXTUAL_IDENTITIES]: true,
-        [SettingID.CLEANUP_PLUGINDATA]: true,
         [SettingID.CONTEXT_MENUS]: true,
       },
       { browserDetect: browserName.Chrome },
     );
     expect(settings[SettingID.CONTEXTUAL_IDENTITIES].value).toBe(false);
-    expect(settings[SettingID.CLEANUP_PLUGINDATA].value).toBe(false);
     expect(settings[SettingID.CONTEXT_MENUS].value).toBe(true);
   });
 
@@ -246,7 +244,7 @@ describe('addExpressions', () => {
       // Duplicate _Default:WHITE for default must be ignored.
       {
         cleanAllCookies: true,
-        cleanSiteData: [SiteDataType.PLUGINDATA],
+        cleanSiteData: [SiteDataType.SERVICEWORKERS],
         expression: '_Default:WHITE',
         listType: white,
         storeId: 'default',

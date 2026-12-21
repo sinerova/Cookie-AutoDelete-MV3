@@ -156,7 +156,7 @@ describe('ContextMenuEvents', () => {
       TestStore.changeSetting(SettingID.CONTEXT_MENUS, true);
       await ContextMenuEvents.menuRebuild();
       expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
-      expect(global.browser.contextMenus.create).toHaveBeenCalledTimes(35);
+      expect(global.browser.contextMenus.create).toHaveBeenCalledTimes(34);
     });
     it('should only remove menus if the setting is disabled', async () => {
       TestStore.changeSetting(SettingID.CONTEXT_MENUS, false);
@@ -331,21 +331,6 @@ describe('ContextMenuEvents', () => {
       expect(
         spyCleanupService.clearLocalStorageForThisDomain,
       ).toHaveBeenCalledTimes(1);
-    });
-    it('Trigger Clear Plugin Data For This Domain', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...defaultOnClickData,
-          menuItemId: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}PluginData`,
-        },
-        sampleTab,
-      );
-      expect(spyCleanupService.clearSiteDataForThisDomain).toHaveBeenCalledWith(
-        expect.any(Object),
-        'PluginData',
-        expect.any(String),
-        false,
-      );
     });
     it('Trigger Clear Service Workers For This Domain', () => {
       ContextMenuEvents.onContextMenuClicked(

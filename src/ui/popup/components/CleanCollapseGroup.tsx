@@ -21,7 +21,6 @@ import {
   clearCookiesForThisDomain,
   clearLocalStorageForThisDomain,
 } from '../../../services/CleanupService';
-import { isChrome } from '../../../services/Libs';
 import { ReduxAction } from '../../../typings/ReduxConstants';
 import CleanDataButton from './CleanDataButton';
 
@@ -47,7 +46,6 @@ const CleanCollapseGroup: React.FunctionComponent<
 > = (props) => {
   const { cache, hostname, open, settings, tab, onCookieCleanup } = props;
   const state = { cache, settings };
-  const showPluginData = !isChrome(cache);
   return (
     <div
       className={`row justify-content-center collapse${open ? ' show' : ''}`}
@@ -113,17 +111,9 @@ const CleanCollapseGroup: React.FunctionComponent<
           siteData={SiteDataType.LOCALSTORAGE}
           hostname={hostname}
         />
-        {showPluginData && (
-          <CleanDataButton
-            tab={tab}
-            altColor
-            siteData={SiteDataType.PLUGINDATA}
-            hostname={hostname}
-          />
-        )}
         <CleanDataButton
           tab={tab}
-          altColor={!showPluginData}
+          altColor
           siteData={SiteDataType.SERVICEWORKERS}
           hostname={hostname}
         />

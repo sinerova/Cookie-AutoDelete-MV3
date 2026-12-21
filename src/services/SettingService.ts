@@ -15,7 +15,7 @@ import CleanupScheduler from './CleanupScheduler';
 import StoreUser from './StoreUser';
 import ContextualIdentitiesEvents from './ContextualIdentitiesEvents';
 import { validateSettings } from '../redux/Actions';
-import { cadLog, getSupportedSiteDataTypes, siteDataToBrowser } from './Libs';
+import { cadLog, SITEDATATYPES, siteDataToBrowser } from './Libs';
 import { checkIfProtected, setGlobalIcon } from './BrowserActionService';
 import ContextMenuEvents from './ContextMenuEvents';
 import { SettingID } from '../typings/Enums';
@@ -32,7 +32,7 @@ export default class SettingService extends StoreUser {
       SettingService.init();
     }
     const previous = SettingService.current;
-    const { cache, lists, settings } = StoreUser.store.getState();
+    const { lists, settings } = StoreUser.store.getState();
     const listsChanged = lists !== SettingService.currentLists;
     SettingService.currentLists = lists;
     // Most state changes (cookie counters, activity log, ...) touch neither.
@@ -45,7 +45,7 @@ export default class SettingService extends StoreUser {
     }
     SettingService.current = settings;
     return SettingService.enqueue(() =>
-      SettingService.applyChanges(previous, settings, cache),
+      SettingService.applyChanges(previous, settings),
     );
   }
 
@@ -61,7 +61,6 @@ export default class SettingService extends StoreUser {
   private static async applyChanges(
     previous: MapToSettingObject,
     settings: MapToSettingObject,
-    cache: CacheMap,
   ): Promise<void> {
     const debug = Boolean(settings[SettingID.DEBUG_MODE]?.value);
 
@@ -81,7 +80,7 @@ export default class SettingService extends StoreUser {
     }
 
     // BrowsingData Settings Check
-    for (const siteData of getSupportedSiteDataTypes(cache)) {
+    for (const siteData of SITEDATATYPES) {
       const sd = `${siteDataToBrowser(siteData)}Cleanup`;
       if (
         (previous[sd] === undefined || !previous[sd].value) &&

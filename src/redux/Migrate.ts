@@ -4,30 +4,37 @@
  */
 
 /**
- * Settings that were removed in 4.0.0. They only existed to carry the
- * "clean localStorage" option over from versions before 3.5.0.
+ * Settings that were removed. The first three only existed to carry the "clean
+ * localStorage" option over from versions before 3.5.0. Browsers no longer have
+ * plugins, so there is no plugin data to clean either.
  */
 export const OBSOLETE_SETTINGS: readonly string[] = [
   'localstorageCleanup',
   'greyCleanLocalstorage',
   'whiteCleanLocalstorage',
+  'pluginDataCleanup',
 ];
 
 export const isObsoleteSetting = (name: string): boolean =>
   OBSOLETE_SETTINGS.includes(name);
 
-/** Drops the per-expression `cleanLocalStorage` flag of older versions. */
+/** Drops the `cleanLocalStorage` flag and the plugin data type of older versions. */
 export const sanitizeExpression = (expression: Expression): Expression => {
-  if (!('cleanLocalStorage' in expression)) return expression;
+  const siteData: string[] | undefined = expression.cleanSiteData;
+  const cleansPluginData = siteData?.includes('PluginData');
+  if (!('cleanLocalStorage' in expression) && !cleansPluginData)
+    return expression;
   const copy: { [key: string]: unknown } = { ...expression };
   delete copy.cleanLocalStorage;
+  if (cleansPluginData)
+    copy.cleanSiteData = siteData?.filter((sd) => sd !== 'PluginData');
   return copy as unknown as Expression;
 };
 
 /**
  * Cleans up stored state from older versions so the rest of the code can
- * ignore it: the obsolete settings and the per-expression `cleanLocalStorage`
- * flag are dropped. Everything else is kept exactly as stored.
+ * ignore it: the obsolete settings and what sanitizeExpression() removes are
+ * dropped. Everything else is kept exactly as stored.
  */
 export const sanitizeState = (raw: Partial<State>): Partial<State> => {
   const state = { ...raw };

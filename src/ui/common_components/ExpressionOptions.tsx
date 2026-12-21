@@ -18,11 +18,11 @@ import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
 import { updateExpressionUI } from '../../redux/Actions';
 import {
-  getSupportedSiteDataTypes,
   isChrome,
   isFirefox,
   isFirefoxNotAndroid,
   returnOptionalCookieAPIAttributes,
+  SITEDATATYPES,
 } from '../../services/Libs';
 import { ReduxAction } from '../../typings/ReduxConstants';
 import { toggleSiteData } from '../UILibs';
@@ -269,7 +269,7 @@ class ExpressionOptions extends React.PureComponent<
     return (
       <div>
         {canCleanSiteData &&
-          getSupportedSiteDataTypes(cache).map((siteData) => (
+          SITEDATATYPES.map((siteData) => (
             <React.Fragment key={siteData}>
               {this.createSiteDataCheckbox(siteData)}
             </React.Fragment>

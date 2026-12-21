@@ -21,11 +21,11 @@ import {
   cadLog,
   getHostname,
   getSetting,
-  getSupportedSiteDataTypes,
   getTabCookieStoreId,
   localFileToRegex,
   parseCookieStoreId,
   showNotification,
+  SITEDATATYPES,
   siteDataToBrowser,
 } from './Libs';
 import StoreUser from './StoreUser';
@@ -140,19 +140,13 @@ export default class ContextMenuEvents extends StoreUser {
     });
     // Clean all available site data for domain.
     // SiteDataType (declare enum via Global.d.ts) somehow doesn't exist through the browser...
-    [
-      ...getSupportedSiteDataTypes(StoreUser.store.getState().cache),
-      'All',
-      'Cookies',
-    ]
-      .sort()
-      .forEach((sd) => {
-        ContextMenuEvents.menuCreate({
-          id: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}${sd}`,
-          parentId: ContextMenuEvents.MenuID.PARENT_CLEAN,
-          title: browser.i18n.getMessage(`manualCleanSiteData${sd}`),
-        });
+    [...SITEDATATYPES, 'All', 'Cookies'].sort().forEach((sd) => {
+      ContextMenuEvents.menuCreate({
+        id: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}${sd}`,
+        parentId: ContextMenuEvents.MenuID.PARENT_CLEAN,
+        title: browser.i18n.getMessage(`manualCleanSiteData${sd}`),
       });
+    });
     // Separator
     ContextMenuEvents.menuCreate({
       id: ContextMenuEvents.MenuID.SEPARATOR_EXPRESSION,
@@ -384,7 +378,6 @@ export default class ContextMenuEvents extends StoreUser {
         }
         case SiteDataType.CACHE:
         case SiteDataType.INDEXEDDB:
-        case SiteDataType.PLUGINDATA:
         case SiteDataType.SERVICEWORKERS:
           await clearSiteDataForThisDomain(
             StoreUser.store.getState(),

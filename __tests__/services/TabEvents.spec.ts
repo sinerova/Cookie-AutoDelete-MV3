@@ -182,7 +182,6 @@ describe('TabEvents', () => {
       SettingID.CLEANUP_CACHE,
       SettingID.CLEANUP_INDEXEDDB,
       SettingID.CLEANUP_LOCALSTORAGE,
-      SettingID.CLEANUP_PLUGINDATA,
       SettingID.CLEANUP_SERVICEWORKERS,
     ])(
       'should create a cookie if %s was enabled and no CAD cookie was found',

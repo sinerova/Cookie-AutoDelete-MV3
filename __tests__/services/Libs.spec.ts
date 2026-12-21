@@ -603,7 +603,7 @@ describe('Library Functions', () => {
               default: [
                 {
                   expression: `_Default:${ListType.WHITE}`,
-                  cleanSiteData: [SiteDataType.PLUGINDATA],
+                  cleanSiteData: [SiteDataType.SERVICEWORKERS],
                   listType: ListType.WHITE,
                   storeId: 'default',
                 },
@@ -614,7 +614,9 @@ describe('Library Functions', () => {
           ListType.WHITE,
         ),
       ).toEqual(
-        expect.objectContaining({ cleanSiteData: [SiteDataType.PLUGINDATA] }),
+        expect.objectContaining({
+          cleanSiteData: [SiteDataType.SERVICEWORKERS],
+        }),
       );
     });
     it('should return customized default expression for non-default container from default container if non-default container is missing defaults', () => {
@@ -633,7 +635,7 @@ describe('Library Functions', () => {
               default: [
                 {
                   expression: `_Default:${ListType.WHITE}`,
-                  cleanSiteData: [SiteDataType.PLUGINDATA],
+                  cleanSiteData: [SiteDataType.SERVICEWORKERS],
                   listType: ListType.WHITE,
                   storeId: 'default',
                 },
@@ -644,7 +646,9 @@ describe('Library Functions', () => {
           ListType.WHITE,
         ),
       ).toEqual(
-        expect.objectContaining({ cleanSiteData: [SiteDataType.PLUGINDATA] }),
+        expect.objectContaining({
+          cleanSiteData: [SiteDataType.SERVICEWORKERS],
+        }),
       );
     });
     it('should return default expression for non-default container if non-default and default container is missing defaults', () => {

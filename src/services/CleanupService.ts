@@ -18,7 +18,6 @@ import {
   extractMainDomain,
   getHostname,
   getSetting,
-  getSupportedSiteDataTypes,
   getTabCookieStoreId,
   isAWebpage,
   isChrome,
@@ -535,10 +534,9 @@ export const clearSiteDataForThisDomain = async (
     debug,
   );
   const domains = prepareCleanupDomains(hostname, state.cache.browserDetect);
-  const supportedSiteDataTypes = getSupportedSiteDataTypes(state.cache);
   if (siteData === 'All') {
     await Promise.all(
-      supportedSiteDataTypes.map((sd) =>
+      SITEDATATYPES.map((sd) =>
         removeSiteData(
           state,
           sd,
@@ -549,7 +547,7 @@ export const clearSiteDataForThisDomain = async (
         ),
       ),
     );
-    const siteDataAll = supportedSiteDataTypes.map((sd) =>
+    const siteDataAll = SITEDATATYPES.map((sd) =>
       browser.i18n.getMessage(`${siteDataToBrowser(sd)}Text`),
     );
     // To consolidate the notification shown, we do it out here.
@@ -565,7 +563,6 @@ export const clearSiteDataForThisDomain = async (
       getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
     );
   } else {
-    if (!supportedSiteDataTypes.includes(siteData)) return false;
     await removeSiteData(
       state,
       siteData,
@@ -655,9 +652,8 @@ export const otherBrowsingDataCleanup = async (
     return browsingDataResult;
   }
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
-  const enabledTypes = getSupportedSiteDataTypes(state.cache).filter(
-    (siteData) =>
-      getSetting(state, `${siteDataToBrowser(siteData)}Cleanup` as SettingID),
+  const enabledTypes = SITEDATATYPES.filter((siteData) =>
+    getSetting(state, `${siteDataToBrowser(siteData)}Cleanup` as SettingID),
   );
   if (enabledTypes.length === 0) {
     return browsingDataResult;

@@ -21,7 +21,6 @@ export enum SettingID {
   CLEANUP_CACHE = 'cacheCleanup',
   CLEANUP_INDEXEDDB = 'indexedDBCleanup',
   CLEANUP_LOCALSTORAGE = 'localStorageCleanup',
-  CLEANUP_PLUGINDATA = 'pluginDataCleanup',
   CLEANUP_SERVICEWORKERS = 'serviceWorkersCleanup',
   CONTEXT_MENUS = 'contextMenus',
   CONTEXTUAL_IDENTITIES = 'contextualIdentities',
@@ -50,7 +49,6 @@ export enum SiteDataType {
   CACHE = 'Cache',
   INDEXEDDB = 'IndexedDB',
   LOCALSTORAGE = 'LocalStorage',
-  PLUGINDATA = 'PluginData',
   SERVICEWORKERS = 'ServiceWorkers',
 }
 

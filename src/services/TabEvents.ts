@@ -363,7 +363,6 @@ export default class TabEvents extends StoreUser {
           StoreUser.store.getState(),
           SettingID.CLEANUP_LOCALSTORAGE,
         ) ||
-        getSetting(StoreUser.store.getState(), SettingID.CLEANUP_PLUGINDATA) ||
         getSetting(
           StoreUser.store.getState(),
           SettingID.CLEANUP_SERVICEWORKERS,
