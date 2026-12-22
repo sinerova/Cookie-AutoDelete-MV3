@@ -15,7 +15,13 @@ import CleanupScheduler from './CleanupScheduler';
 import StoreUser from './StoreUser';
 import ContextualIdentitiesEvents from './ContextualIdentitiesEvents';
 import { validateSettings } from '../redux/Actions';
-import { cadLog, SITEDATATYPES, siteDataToBrowser } from './Libs';
+import {
+  browsingDataTypes,
+  cadLog,
+  detectBrowser,
+  SITEDATATYPES,
+  siteDataToBrowser,
+} from './Libs';
 import { checkIfProtected, setGlobalIcon } from './BrowserActionService';
 import ContextMenuEvents from './ContextMenuEvents';
 import { SettingID } from '../typings/Enums';
@@ -98,7 +104,7 @@ export default class SettingService extends StoreUser {
         }
         await browser.browsingData.remove(
           { since: 0 },
-          { [siteDataToBrowser(siteData)]: true },
+          browsingDataTypes(siteData, detectBrowser()),
         );
         cadLog(
           {

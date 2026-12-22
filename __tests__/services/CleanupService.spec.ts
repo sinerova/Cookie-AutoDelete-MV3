@@ -2155,6 +2155,26 @@ describe('CleanupService', () => {
         expect.any(Object),
       );
     });
+    it.each([
+      [browserName.Chrome, { cache: true, cacheStorage: true }],
+      // Firefox rejects a request with a type it does not know.
+      [browserName.Firefox, { cache: true }],
+    ])(
+      'should clear what sites store with the Cache API where the browser can (%s)',
+      async (bName, types) => {
+        await removeSiteData(
+          sampleState,
+          SiteDataType.CACHE,
+          bName,
+          ['test'],
+          false,
+        );
+        expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
+          expect.any(Object),
+          types,
+        );
+      },
+    );
     it('should return false if an error occurred', async () => {
       when(global.browser.browsingData.remove)
         .calledWith(expect.any(Object), expect.any(Object))

@@ -164,6 +164,18 @@ describe('SettingService', () => {
       await SettingService.onSettingsChange();
       expect(global.browser.browsingData.remove).toHaveBeenCalledTimes(1);
     });
+    it('should also empty the Cache API in Chrome when cache cleanup is enabled', async () => {
+      await SettingService.onSettingsChange();
+      global.browser.runtime.getURL.mockReturnValueOnce(
+        'chrome-extension://id/',
+      );
+      TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
+      await SettingService.onSettingsChange();
+      expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
+        { since: 0 },
+        { cache: true, cacheStorage: true },
+      );
+    });
     it('should NOT clean that site data if it was recently enabled and clean site data on enable is false', async () => {
       TestStore.changeSetting(SettingID.SITEDATA_EMPTY_ON_ENABLE, false);
       await SettingService.onSettingsChange();

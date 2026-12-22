@@ -13,6 +13,13 @@
  * SOFTWARE.
  */
 
+declare namespace browser.browsingData {
+  interface DataTypeSet {
+    /** Files stored with the Cache API. Chrome only. */
+    cacheStorage?: boolean;
+  }
+}
+
 declare namespace browser.cookies {
   interface CookieProperties extends browser.cookies.Cookie {
     firstPartyDomain?: string;
