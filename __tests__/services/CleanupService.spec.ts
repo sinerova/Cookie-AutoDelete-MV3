@@ -1412,6 +1412,30 @@ describe('CleanupService', () => {
         { indexedDB: true },
       );
     });
+    it.each([
+      [
+        browserName.Chrome,
+        'origins',
+        ['http://localhost', 'http://localhost:3000'],
+      ],
+      [browserName.Firefox, 'hostnames', ['localhost', 'localhost:3000']],
+    ])(
+      'should also clean a site with a port (%s)',
+      async (browserDetect, listName, sites) => {
+        await clearSiteDataForThisDomain(
+          { ...initialState, cache: { browserDetect } },
+          SiteDataType.INDEXEDDB,
+          'localhost',
+          { ...sampleTab, url: 'http://localhost:3000/app' },
+        );
+        expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
+          expect.objectContaining({
+            [listName]: expect.arrayContaining(sites),
+          }),
+          expect.any(Object),
+        );
+      },
+    );
   });
 
   describe('filterSiteData()', () => {
