@@ -392,7 +392,7 @@ export const clearSiteDataForThisDomain = async (
   state: SettingsAndCache,
   siteData: SiteDataType | 'All',
   hostname: string,
-  tab: Pick<browser.tabs.Tab, 'cookieStoreId' | 'incognito'>,
+  tab: Pick<browser.tabs.Tab, 'cookieStoreId' | 'incognito' | 'url'>,
 ): Promise<boolean> => {
   if (
     tab.incognito &&
@@ -416,6 +416,11 @@ export const clearSiteDataForThisDomain = async (
     `CleanupService.clearSiteDataForThisDomain: Received ${siteData} clean request for ${hostname}.`,
   );
   const domains = prepareCleanupDomains(hostname, state.cache.browserDetect);
+  if (tab.url) {
+    // Browsers keep site data per port, and a hostname has none.
+    const { host, origin, port } = new URL(tab.url);
+    if (port) domains.push(isChrome(state.cache) ? origin : host);
+  }
   if (siteData === 'All') {
     await Promise.all(
       SITEDATATYPES.map((sd) =>
