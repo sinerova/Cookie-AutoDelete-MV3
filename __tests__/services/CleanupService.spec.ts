@@ -671,6 +671,32 @@ describe('CleanupService', () => {
         ).toEqual(expect.arrayContaining(['youtube.com']));
       });
 
+      it('should clean an embedded cookie without the site data of its own open tab', async () => {
+        const partitionKey = { topLevelSite: 'https://closed.com' };
+        when(global.browser.cookies.getAll)
+          .calledWith(expect.objectContaining({ storeId: 'firefox-default' }))
+          .mockResolvedValue([
+            { ...mockCookie, domain: 'facebook.com', partitionKey },
+          ] as never);
+        await cleanCookiesOperation(
+          {
+            ...firefoxState,
+            settings: {
+              ...firefoxState.settings,
+              [SettingID.CLEANUP_LOCALSTORAGE]: {
+                name: SettingID.CLEANUP_LOCALSTORAGE,
+                value: true,
+              },
+            },
+          },
+          cleanupProperties,
+        );
+        expect(global.browser.cookies.remove).toHaveBeenCalledWith(
+          expect.objectContaining({ partitionKey }),
+        );
+        expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
+      });
+
       it('should have test.com as part of domains that has localstorage cleared', async () => {
         const ffResult = await cleanCookiesOperation(
           {
@@ -1599,6 +1625,31 @@ describe('CleanupService', () => {
       expect(result.openTabStatus).toBe(OpenTabStatus.TabsWasNotIgnored);
       expect(result.cleanCookie).toBe(false);
     });
+
+    it.each([
+      ['keep', 'pay.com', 'https://example.com', ReasonKeep.OpenTabs],
+      [
+        'clean',
+        'example.com',
+        'https://closed.com',
+        ReasonClean.NoMatchedExpression,
+      ],
+    ])(
+      'should %s a cookie of %s embedded in %s, by whether that page is open',
+      (_, hostname, topLevelSite, reason) => {
+        const result = isSafeToClean(
+          sampleState,
+          {
+            ...mockCookie,
+            hostname,
+            mainDomain: hostname,
+            partitionKey: { topLevelSite },
+          },
+          cleanupProperties,
+        );
+        expect(result.reason).toBe(reason);
+      },
+    );
 
     it('should return true for sub.example.com because tabs were ignored', () => {
       const cookieProperty = {
