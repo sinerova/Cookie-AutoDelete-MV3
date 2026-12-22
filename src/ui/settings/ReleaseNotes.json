@@ -1,6 +1,22 @@
 {
   "releases": [
     {
+      "version": "4.2.1",
+      "notes": [
+        "Fixed:  Sites stay protected while they are open in a popup window or an installed web app, and so do sites with two-letter names such as ya.ru.",
+        "Fixed:  Expressions typed with www, upper case, a port or a scheme, such as https://www.Example.com, now match their site.",
+        "Fixed:  Chrome Incognito tabs no longer touch the regular profile's cookies and site data, and sites added from a private window go to the list that private cleanups use.",
+        "Fixed:  Importing settings no longer clears site data that the imported file says to keep.",
+        "Fixed:  Settings and expressions keep saving in Chrome when the cleanup log gets very large. The log is now stored on its own and limited to 5 MB.",
+        "Fixed:  A slow or failed cleanup no longer leaves the popup blank at start-up or stops later automatic cleanups.",
+        "Fixed:  In Chrome, cache cleanup also removes what sites store with the Cache API, and an IPv6 site no longer stops site data cleanup for every other site.",
+        "Fixed:  Only cookies that were really removed are counted and logged, blank tabs are no longer treated as sites, and the extension's own marker cookie is hidden from expression options.",
+        "Fixed:  Changing automatic cleaning on Firefox for Android now applies completely, and tabs that close during an icon update no longer log errors.",
+        "Removed:  Plugin data cleanup, which browsers no longer support.",
+        "Changed:  Simplified hostname parsing, first party isolation checks, cleanup decisions and debug logging."
+      ]
+    },
+    {
       "version": "4.2.0",
       "notes": [
         "Changed:  Indexed exact and *.domain expression lists for fast host matching and Settings search, eliminating linear regex scans and >1,000-host cache thrashing on large lists and cold Manifest V3 wake-ups.",
