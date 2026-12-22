@@ -103,10 +103,14 @@ export const isSafeToClean = (
   cleanupProperties: CleanupPropertiesInternal,
 ): CleanReasonObject => {
   const { greyCleanup, ignoreOpenTabs, openTabDomains } = cleanupProperties;
-  const { expirationDate, hostname, mainDomain, name, storeId } =
+  const { expirationDate, hostname, mainDomain, name, partitionKey, storeId } =
     cookieProperties;
-  // Tests if the main domain is open on that specific storeId/container
-  const isOpen = hasOpenTabDomain(openTabDomains[storeId], mainDomain);
+  // A partitioned cookie only works on pages of the site it is embedded in.
+  const usedOn = partitionKey?.topLevelSite
+    ? extractMainDomain(getHostname(partitionKey.topLevelSite))
+    : mainDomain;
+  // Tests if that site is open on that specific storeId/container
+  const isOpen = hasOpenTabDomain(openTabDomains[storeId], usedOn);
   const expression = isOpen
     ? undefined
     : returnMatchedExpressionObject(state, storeId, hostname);
@@ -876,6 +880,14 @@ export const cleanCookiesOperation = async (
         );
       }
       for (const obj of isSafeToCleanObjects) {
+        // A site can be open while a cookie it set on another page is cleaned.
+        // Its site data stays.
+        if (
+          obj.cleanCookie &&
+          hasOpenTabDomain(openTabDomains[id], obj.cookie.mainDomain)
+        ) {
+          continue;
+        }
         nonPrivateSafeToCleanObjects.push(obj);
       }
     }
