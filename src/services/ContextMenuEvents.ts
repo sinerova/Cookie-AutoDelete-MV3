@@ -337,12 +337,7 @@ export default class ContextMenuEvents extends StoreUser {
       switch (siteData) {
         case 'All': {
           const state = StoreUser.store.getState();
-          await clearSiteDataForThisDomain(
-            state,
-            'All',
-            hostname,
-            tab.incognito,
-          );
+          await clearSiteDataForThisDomain(state, 'All', hostname, tab);
           await clearCookiesForThisDomain(state, tab);
           await clearLocalStorageForThisDomain(state, tab);
           break;
@@ -354,7 +349,7 @@ export default class ContextMenuEvents extends StoreUser {
             StoreUser.store.getState(),
             siteData,
             hostname,
-            tab.incognito,
+            tab,
           );
           break;
         case SiteDataType.LOCALSTORAGE:
