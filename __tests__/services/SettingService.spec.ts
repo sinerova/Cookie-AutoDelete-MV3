@@ -20,6 +20,7 @@ import * as BrowserActionService from '../../src/services/BrowserActionService';
 import ContextualIdentitiesEvents from '../../src/services/ContextualIdentitiesEvents';
 import SettingService from '../../src/services/SettingService';
 import StoreUser from '../../src/services/StoreUser';
+import * as VisitedSites from '../../src/services/VisitedSites';
 import { ReduxAction } from '../../src/typings/ReduxConstants';
 import {
   clearExpressionsUI,
@@ -102,6 +103,9 @@ describe('SettingService', () => {
     when(global.browser.tabs.query)
       .calledWith({ windowType: 'normal' })
       .mockResolvedValue([] as never);
+    when(global.browser.tabs.query)
+      .calledWith({})
+      .mockResolvedValue([] as never);
     when(global.browser.contextMenus.update)
       .calledWith(expect.anything(), expect.anything())
       .mockResolvedValue(null as never);
@@ -163,6 +167,13 @@ describe('SettingService', () => {
       TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
       await SettingService.onSettingsChange();
       expect(global.browser.browsingData.remove).toHaveBeenCalledTimes(1);
+    });
+    it('should remember the pages that are open when a cleanup of site data is enabled', async () => {
+      const spy = jest.spyOn(VisitedSites, 'rememberOpenTabs');
+      TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
+      await SettingService.onSettingsChange();
+      const [state] = spy.mock.calls.at(-1) as [State];
+      expect(state.settings[SettingID.CLEANUP_CACHE].value).toBe(true);
     });
     it('should also empty the Cache API in Chrome when cache cleanup is enabled', async () => {
       await SettingService.onSettingsChange();

@@ -23,10 +23,7 @@ import {
   getAllCookiesForDomain,
   getHostname,
   getSetting,
-  isAWebpage,
-  isFirstPartyIsolate,
   isInternalURL,
-  returnOptionalCookieAPIAttributes,
 } from './Libs';
 import { getSession, setSession } from './SessionState';
 import StoreUser from './StoreUser';
@@ -246,55 +243,7 @@ export default class TabEvents extends StoreUser {
       return c.name === CADCOOKIENAME;
     });
 
-    if (
-      internalCookies.length === 0 &&
-      (getSetting(StoreUser.store.getState(), SettingID.CLEANUP_CACHE) ||
-        getSetting(StoreUser.store.getState(), SettingID.CLEANUP_INDEXEDDB) ||
-        getSetting(
-          StoreUser.store.getState(),
-          SettingID.CLEANUP_LOCALSTORAGE,
-        ) ||
-        getSetting(
-          StoreUser.store.getState(),
-          SettingID.CLEANUP_SERVICEWORKERS,
-        )) &&
-      isAWebpage(tab.url) &&
-      !tab.url.startsWith('file:') &&
-      // Site data of private tabs is never cleaned automatically, so a marker
-      // would only leave a trace of the visit.
-      !tab.incognito
-    ) {
-      const cookiesAttributes = returnOptionalCookieAPIAttributes(
-        StoreUser.store.getState(),
-        {
-          expirationDate: Math.floor(Date.now() / 1000 + 31557600),
-          firstPartyDomain: (await isFirstPartyIsolate(
-            StoreUser.store.getState().cache,
-          ))
-            ? extractMainDomain(getHostname(tab.url))
-            : '',
-          name: CADCOOKIENAME,
-          path: `/${crypto.randomUUID()}`,
-          storeId: tab.cookieStoreId,
-          url: tab.url,
-          value: CADCOOKIENAME,
-        },
-      );
-      try {
-        await browser.cookies.set({ ...cookiesAttributes, url: tab.url });
-        TabEvents.debugLog(
-          'TabEvents.getAllCookieActions:  A temporary cookie has been set for future BrowsingData cleaning as the site did not set any cookies yet.',
-          () => ({ partialTabInfo, cadLSCookie: cookiesAttributes }),
-        );
-      } catch (e) {
-        TabEvents.debugLog(
-          `TabEvents.getAllCookieActions: could not set temporary cookie: ${e}`,
-          () => ({ partialTabInfo }),
-          'warn',
-        );
-      }
-    }
-    // Filter out cookie(s) that were set by this extension.
+    // Filter out cookie(s) that were set by this extension, up to version 4.2.1.
     const cookieLength = cookies.length - internalCookies.length;
     if (cookies.length !== cookieLength) {
       TabEvents.debugLog(
@@ -330,7 +279,7 @@ export default class TabEvents extends StoreUser {
     setSession({ tabToDomain: TabEvents.tabToDomain }).catch(() => undefined);
   }
 
-  // Add a delay to prevent multiple spawns of the browsingDataCleanup cookie.
+  // Add a delay so that a burst of updates is handled once.
   // Tracked per tab so that a pending update of one tab does not drop the updates of other tabs.
   protected static pendingTabUpdates = new Set<number>();
 

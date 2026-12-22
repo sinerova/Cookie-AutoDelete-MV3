@@ -24,7 +24,7 @@ import * as BrowserActionService from '../../src/services/BrowserActionService';
 import * as Lib from '../../src/services/Libs';
 import TabEvents from '../../src/services/TabEvents';
 import StoreUser from '../../src/services/StoreUser';
-import { SettingID, browserName } from '../../src/typings/Enums';
+import { SettingID } from '../../src/typings/Enums';
 
 jest.requireActual('../../src/services/CleanupScheduler');
 // Static class methods are not enumerable, so spy on them explicitly.
@@ -178,31 +178,7 @@ describe('TabEvents', () => {
       expect(spyBrowserActions.checkIfProtected.mock.calls[0][2]).toBe(1);
     });
 
-    it.each([
-      SettingID.CLEANUP_CACHE,
-      SettingID.CLEANUP_INDEXEDDB,
-      SettingID.CLEANUP_LOCALSTORAGE,
-      SettingID.CLEANUP_SERVICEWORKERS,
-    ])(
-      'should create a cookie if %s was enabled and no CAD cookie was found',
-      async (setting) => {
-        when(global.browser.cookies.getAll)
-          .calledWith({
-            domain: 'cookie.net',
-            partitionKey: {},
-            storeId: 'firefox-default',
-          })
-          .mockResolvedValue([] as never);
-        TestStore.changeSetting(setting, true);
-        await TabEvents.getAllCookieActions({
-          ...sampleTab,
-          url: 'http://cookie.net',
-        });
-        expect(global.browser.cookies.set).toHaveBeenCalledTimes(1);
-      },
-    );
-
-    it('should not leave a cookie behind for a private tab', async () => {
+    it('should count the cookies of a private tab, without adding one', async () => {
       TestStore.changeSetting(SettingID.CLEANUP_LOCALSTORAGE, true);
       await TabEvents.getAllCookieActions({
         ...sampleTab,
@@ -243,39 +219,6 @@ describe('TabEvents', () => {
       expect(
         spyBrowserActions.showNumberOfCookiesInIcon,
       ).not.toHaveBeenCalled();
-    });
-
-    it('should create a cookie with firstPartyDomain if FPI is enabled', async () => {
-      when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: 'cookie.net',
-          firstPartyDomain: undefined,
-          partitionKey: {},
-          storeId: 'firefox-default',
-        })
-        .mockResolvedValue([] as never);
-      when(global.browser.cookies.getAll)
-        .calledWith({
-          domain: 'cookie.net',
-          firstPartyDomain: expect.any(String),
-          partitionKey: {},
-          storeId: 'firefox-default',
-        })
-        .mockResolvedValue([] as never);
-      when(global.browser.cookies.getAll)
-        .calledWith({ domain: 'cad.invalid' })
-        .mockRejectedValue(new Error('firstPartyDomain') as never);
-      TestStore.changeSetting(SettingID.CLEANUP_CACHE, true);
-      TestStore.addCache({ key: 'browserDetect', value: browserName.Firefox });
-
-      await TabEvents.getAllCookieActions({
-        ...sampleTab,
-        url: 'http://cookie.net',
-      });
-      expect(global.browser.cookies.set).toHaveBeenCalledTimes(1);
-      expect(global.browser.cookies.set.mock.calls[0][0]).toHaveProperty(
-        'firstPartyDomain',
-      );
     });
   });
 

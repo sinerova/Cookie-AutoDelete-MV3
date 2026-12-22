@@ -44,4 +44,6 @@ interface CookiePropertiesCleanup extends browser.cookies.CookieProperties {
   mainDomain: string;
   hostname: string;
   preparedCookieDomain: string;
+  /** Only for a visited site: the types that were cleaned since the last visit. */
+  cleanedTypes?: import('./Enums').SiteDataType[];
 }

@@ -17,13 +17,13 @@ import {
   cadLog,
   debugLog,
   detectBrowser,
+  enabledSiteDataTypes,
   extractMainDomain,
   getHostname,
   getSetting,
   getTabCookieStoreId,
   isAWebpage,
   isChrome,
-  isFirefoxNotAndroid,
   prepareCleanupDomains,
   prepareCookieDomain,
   returnMatchedExpressionObject,
@@ -35,6 +35,11 @@ import {
   throwErrorNotification,
   trimDot,
 } from './Libs';
+import {
+  forgetCleanedSites,
+  getVisitedSites,
+  rememberOpenTabs,
+} from './VisitedSites';
 import {
   ListType,
   OpenTabStatus,
@@ -140,7 +145,7 @@ export const isSafeToClean = (
 
   if (isOpen) return result(ReasonKeep.OpenTabs);
 
-  // Our own marker cookie: removing it triggers the browsingData cleanups.
+  // A visited site, or a marker cookie of version 4.2.1 or older: not a cookie to keep.
   if (
     name === CADCOOKIENAME &&
     expression &&
@@ -533,14 +538,8 @@ export const otherBrowsingDataCleanup = async (
   isSafeToCleanObjects: CleanReasonObject[],
 ): Promise<ActivityLog['browsingDataCleanup']> => {
   const browsingDataResult: ActivityLog['browsingDataCleanup'] = {};
-  // Firefox for Android has no support for these.
-  if (!isFirefoxNotAndroid(state.cache) && !isChrome(state.cache)) {
-    return browsingDataResult;
-  }
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
-  const enabledTypes = SITEDATATYPES.filter((siteData) =>
-    getSetting(state, `${siteDataToBrowser(siteData)}Cleanup` as SettingID),
-  );
+  const enabledTypes = enabledSiteDataTypes(state);
   if (enabledTypes.length === 0) {
     return browsingDataResult;
   }
@@ -585,13 +584,21 @@ export const cleanSiteData = async (
   // One request per container where the browser can, otherwise one for all.
   const perContainer = isCleanedPerContainer(siteData, bName);
   const matchedDomains = new Map<string | undefined, Set<string>>();
+  const visitedSites = new Map<string | undefined, CookiePropertiesCleanup[]>();
   for (const obj of cleanReasonObjects) {
+    const { cleanedTypes, domain, storeId } = obj.cookie;
+    // Nothing new of this type since the last cleanup.
+    if (cleanedTypes?.includes(siteData)) continue;
     if (filterSiteData(obj, siteData, debug)) {
-      const { domain, storeId } = obj.cookie;
       if (domain.trim() !== '') {
         const container = perContainer ? storeId : undefined;
         const domains = matchedDomains.get(container) ?? new Set<string>();
         matchedDomains.set(container, domains.add(domain));
+        if (cleanedTypes) {
+          const visited = visitedSites.get(container) ?? [];
+          visited.push(obj.cookie);
+          visitedSites.set(container, visited);
+        }
       }
     }
   }
@@ -610,6 +617,13 @@ export const cleanSiteData = async (
           cleanList.add(d);
         }
       }
+      const visited = visitedSites.get(container) ?? [];
+      // A cookie domain has no port, but the origin of a visited site can.
+      for (const { preparedCookieDomain: origin } of visited) {
+        cleanList.add(
+          bName === browserName.Chrome ? origin : new URL(origin).host,
+        );
+      }
       const r = await removeSiteData(
         state,
         siteData,
@@ -619,7 +633,9 @@ export const cleanSiteData = async (
         false,
         container,
       );
-      return r ? [...domains] : [];
+      if (!r) return [];
+      visited.forEach((site) => site.cleanedTypes?.push(siteData));
+      return [...domains];
     }),
   );
   return [...new Set(cleanedDomains.flat())];
@@ -735,6 +751,8 @@ export const cleanCookiesOperation = async (
   const contextualIdentities = Boolean(
     getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
   );
+  // Before the open tabs, so a page that opens in between is not taken for closed.
+  const visitedSites = getVisitedSites();
   // These do not depend on each other, so ask the browser for all at once.
   const [
     openTabDomains,
@@ -787,6 +805,11 @@ export const cleanCookiesOperation = async (
     }
   }
 
+  // The browser has deleted what a removed container held.
+  for (const { cleanedTypes, storeId } of visitedSites) {
+    if (!cookieStoreIds.has(storeId)) cleanedTypes?.push(...SITEDATATYPES);
+  }
+
   const nonPrivateSafeToCleanObjects: CleanReasonObject[] = [];
 
   // Read every cookie jar at once, then clean them in parallel and aggregate in a fixed order.
@@ -819,10 +842,14 @@ export const cleanCookiesOperation = async (
   // Clean each cookieStore jar concurrently, keeping results indexed by storeIds order.
   const storeCleanupResults = await Promise.all(
     storeIds.map(async (id, index) => {
-      const cookies = cookiesOfStores[index];
+      const cookies = cookiesOfStores[index] ?? [];
+      const visitedSitesOfStore = visitedSites
+        .filter((site) => site.storeId === id)
+        .map((site) => isSafeToClean(state, site, newCleanupProperties));
 
-      // No cookies from specified container.  Skip rest of cleanup.
-      if (!cookies || cookies.length === 0) return undefined;
+      // Nothing to clean in specified container.  Skip rest of cleanup.
+      if (cookies.length === 0 && visitedSitesOfStore.length === 0)
+        return undefined;
 
       const isSafeToCleanObjects = cookies.map((cookie) =>
         isSafeToClean(
@@ -858,7 +885,11 @@ export const cleanCookiesOperation = async (
         await cleanCookies(state, markedForDeletion)
       ).filter((c) => c.cookie.name !== CADCOOKIENAME);
 
-      return { id, isSafeToCleanObjects, removedCookies };
+      return {
+        id,
+        isSafeToCleanObjects: [...isSafeToCleanObjects, ...visitedSitesOfStore],
+        removedCookies,
+      };
     }),
   );
 
@@ -898,6 +929,9 @@ export const cleanCookiesOperation = async (
     nonPrivateSafeToCleanObjects.length > 0
       ? await otherBrowsingDataCleanup(state, nonPrivateSafeToCleanObjects)
       : undefined;
+  await forgetCleanedSites(state);
+  // These pages are still open and can store more.
+  if (cleanupProperties.ignoreOpenTabs) await rememberOpenTabs(state);
 
   for (const sd of SITEDATATYPES) {
     const cleanedDomains = storeResults?.[sd];

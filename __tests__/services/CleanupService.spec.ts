@@ -38,6 +38,10 @@ jest.requireActual('../../src/services/CleanupService');
 import * as CleanupService from '../../src/services/CleanupService';
 import { CADCOOKIENAME } from '../../src/services/Libs';
 import {
+  getVisitedSites,
+  restoreVisitedSites,
+} from '../../src/services/VisitedSites';
+import {
   ListType,
   OpenTabStatus,
   ReasonClean,
@@ -384,6 +388,167 @@ describe('CleanupService', () => {
       await cleanCookiesOperation(sampleState, cleanupProperties);
       expect(spyBrowserDetect).toHaveBeenCalledTimes(1);
       expect(global.browser.cookies.remove).not.toHaveBeenCalled();
+    });
+
+    describe('of visited sites, which have no cookies', () => {
+      const cleaned: unknown[] = [];
+      const visit = async (origin: string, storeId = '0') => {
+        global.browser.storage.local.get.mockResolvedValue({
+          visitedSites: { [storeId]: { [origin]: [] } },
+        });
+        await restoreVisitedSites();
+      };
+      const cleanUp = async (
+        lists: StoreIdToExpressionList = {},
+        browserDetect = browserName.Chrome,
+        properties = cleanupProperties,
+      ) => {
+        cleaned.length = 0;
+        const { cachedResults } = await cleanCookiesOperation(
+          {
+            ...initialState,
+            cache: { browserDetect, platformOs: 'linux' },
+            lists,
+            settings: {
+              ...initialState.settings,
+              ...Object.fromEntries(
+                [
+                  SettingID.CLEANUP_CACHE,
+                  SettingID.CLEANUP_LOCALSTORAGE,
+                  ...(browserDetect === browserName.Firefox
+                    ? [SettingID.CONTEXTUAL_IDENTITIES]
+                    : []),
+                ].map((name) => [name, { name, value: true }]),
+              ),
+            },
+          },
+          properties,
+        );
+        return cachedResults.browsingDataCleanup;
+      };
+      const whitelist = (cleanSiteData: SiteDataType[]) => ({
+        default: [
+          {
+            cleanSiteData,
+            expression: 'localhost',
+            listType: ListType.WHITE,
+            storeId: 'default',
+          },
+        ],
+      });
+      beforeEach(() => {
+        when(global.browser.contextualIdentities.query)
+          .calledWith({})
+          .mockResolvedValue([
+            { cookieStoreId: 'firefox-container-1' },
+          ] as never);
+        when(global.browser.cookies.getAllCookieStores)
+          .calledWith()
+          .mockResolvedValue([] as never);
+        when(global.browser.cookies.getAll)
+          .calledWith(expect.any(Object))
+          .mockResolvedValue([] as never);
+        global.browser.browsingData.remove.mockImplementation(
+          async (options: unknown) => {
+            cleaned.push(options);
+          },
+        );
+      });
+      afterEach(() => {
+        global.browser.browsingData.remove.mockReset();
+      });
+
+      it.each([
+        [browserName.Chrome, '0', { origins: 'http://localhost:3000' }],
+        [
+          browserName.Firefox,
+          'firefox-default',
+          { hostnames: 'localhost:3000' },
+        ],
+      ])(
+        'should clean the site data on their port, and then forget them (%s)',
+        async (bName, storeId, address) => {
+          await visit('http://localhost:3000', storeId);
+          const result = await cleanUp({}, bName);
+          const [[list, origin]] = Object.entries(address);
+          expect(cleaned).toHaveLength(2);
+          for (const options of cleaned) {
+            expect(options).toMatchObject({
+              [list]: expect.arrayContaining([origin]),
+            });
+          }
+          expect(result.LocalStorage).toEqual(['localhost']);
+          expect(getVisitedSites()).toEqual([]);
+        },
+      );
+
+      it('should clean them in their container, and forget those of a removed one', async () => {
+        global.browser.storage.local.get.mockResolvedValue({
+          visitedSites: {
+            'firefox-container-1': { 'https://a.com': [] },
+            'firefox-container-2': { 'https://b.com': [] },
+          },
+        });
+        await restoreVisitedSites();
+        const result = await cleanUp({}, browserName.Firefox);
+        expect(result.LocalStorage).toEqual(['a.com']);
+        expect(cleaned).toContainEqual({
+          cookieStoreId: 'firefox-container-1',
+          hostnames: expect.arrayContaining(['a.com']),
+        });
+        expect(getVisitedSites()).toEqual([]);
+      });
+
+      it('should leave the site data of an open page alone', async () => {
+        await visit('http://sub.domain.com', 'firefox-default');
+        await cleanUp({}, browserName.Firefox);
+        expect(cleaned).toEqual([]);
+        expect(getVisitedSites()).toHaveLength(1);
+      });
+
+      it('should try again after a failure', async () => {
+        await visit('http://localhost:3000');
+        global.browser.browsingData.remove.mockRejectedValueOnce(
+          new Error('test'),
+        );
+        await cleanUp();
+        expect(cleaned).toHaveLength(1);
+        await cleanUp();
+        // Only the type that failed.
+        expect(cleaned).toHaveLength(1);
+        expect(getVisitedSites()).toEqual([]);
+      });
+
+      it('should clean a site that is no longer on the whitelist', async () => {
+        await visit('http://localhost:3000');
+        await cleanUp(whitelist([]));
+        expect(cleaned).toEqual([]);
+        await cleanUp();
+        expect(cleaned).toHaveLength(2);
+      });
+
+      it('should clean what a listed site does not keep once per visit', async () => {
+        await visit('http://localhost:3000');
+        const lists = whitelist([SiteDataType.CACHE]);
+        expect(await cleanUp(lists)).toMatchObject({
+          Cache: ['localhost'],
+          LocalStorage: [],
+        });
+        expect(await cleanUp(lists)).toMatchObject({ Cache: [] });
+        expect(cleaned).toEqual([]);
+      });
+
+      it('should remember pages again that stay open while they are cleaned', async () => {
+        await visit('http://sub.domain.com', 'firefox-default');
+        await cleanUp({}, browserName.Firefox, {
+          ...cleanupProperties,
+          ignoreOpenTabs: true,
+        });
+        expect(cleaned).toHaveLength(2);
+        expect(getVisitedSites().map((s) => s.preparedCookieDomain)).toContain(
+          'http://sub.domain.com',
+        );
+      });
     });
 
     describe('via Firefox Browser / Common Functions', () => {
