@@ -2268,19 +2268,23 @@ describe('CleanupService', () => {
       );
     });
     it.each([
-      [browserName.Chrome, { cache: true, cacheStorage: true }],
+      [
+        browserName.Chrome,
+        SiteDataType.CACHE,
+        { cache: true, cacheStorage: true },
+      ],
+      [
+        browserName.Chrome,
+        SiteDataType.INDEXEDDB,
+        { fileSystems: true, indexedDB: true },
+      ],
       // Firefox rejects a request with a type it does not know.
-      [browserName.Firefox, { cache: true }],
+      [browserName.Firefox, SiteDataType.CACHE, { cache: true }],
+      [browserName.Firefox, SiteDataType.INDEXEDDB, { indexedDB: true }],
     ])(
-      'should clear what sites store with the Cache API where the browser can (%s)',
-      async (bName, types) => {
-        await removeSiteData(
-          sampleState,
-          SiteDataType.CACHE,
-          bName,
-          ['test'],
-          false,
-        );
+      'should also clear the files sites store where the browser can (%s, %s)',
+      async (bName, siteData, types) => {
+        await removeSiteData(sampleState, siteData, bName, ['test'], false);
         expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
           expect.any(Object),
           types,

@@ -17,6 +17,8 @@ declare namespace browser.browsingData {
   interface DataTypeSet {
     /** Files stored with the Cache API. Chrome only. */
     cacheStorage?: boolean;
+    /** Files in the private file systems of sites (OPFS). Chrome only. */
+    fileSystems?: boolean;
   }
 }
 

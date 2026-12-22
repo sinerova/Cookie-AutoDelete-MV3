@@ -1149,8 +1149,9 @@ export const siteDataToBrowser = (siteData: SiteDataType): string =>
 
 /**
  * The data types browser.browsingData.remove needs to clear a type of site data.
- * Files that sites store with the Cache API are a type of their own in Chrome.
- * Firefox has no type for them and rejects a request with one it does not know.
+ * Files that sites store with the Cache API, or in their private file system
+ * (OPFS), are types of their own in Chrome. Firefox has no type for them and
+ * rejects a request with one it does not know.
  */
 export const browsingDataTypes = (
   siteData: SiteDataType,
@@ -1159,6 +1160,8 @@ export const browsingDataTypes = (
   [siteDataToBrowser(siteData)]: true,
   ...(siteData === SiteDataType.CACHE &&
     bName === browserName.Chrome && { cacheStorage: true }),
+  ...(siteData === SiteDataType.INDEXEDDB &&
+    bName === browserName.Chrome && { fileSystems: true }),
 });
 
 /**
