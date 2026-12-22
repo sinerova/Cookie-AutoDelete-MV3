@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "4.2.2",
+      "notes": [
+        "Fixed:  In Firefox, cleaning a site in one container no longer removes its localStorage and IndexedDB in other containers, and \"Clean IndexedDB\" in a private window leaves regular windows alone.",
+        "Fixed:  Cookies of a site embedded in another page, such as a payment form in a shop, now follow that page: they are kept while it is open and cleaned after it closes.",
+        "Fixed:  Site data no longer stays behind on sites with a port such as localhost:3000, on pages that redirect at once or never finish loading, and on sites that are later taken off the whitelist.",
+        "Fixed:  The cleaning buttons in the popup and the right-click menu also work on sites with a port.",
+        "Fixed:  In Chrome, IndexedDB cleanup also removes the files that sites keep in their private file system.",
+        "Changed:  To know which site data to clean, the extension now keeps a list of visited sites on this device instead of setting a marker cookie on each site. A site leaves the list once its data is cleaned, so whitelisted sites stay on it. Private windows are never on it."
+      ]
+    },
+    {
       "version": "4.2.1",
       "notes": [
         "Fixed:  Sites stay protected while they are open in a popup window or an installed web app, and so do sites with two-letter names such as ya.ru.",
