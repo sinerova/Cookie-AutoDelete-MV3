@@ -24,6 +24,7 @@ import {
 } from './Libs';
 import { checkIfProtected, setGlobalIcon } from './BrowserActionService';
 import ContextMenuEvents from './ContextMenuEvents';
+import { rememberOpenTabs } from './VisitedSites';
 import { SettingID } from '../typings/Enums';
 
 export default class SettingService extends StoreUser {
@@ -144,6 +145,9 @@ export default class SettingService extends StoreUser {
 
     // Validate Settings Again
     StoreUser.store.dispatch(validateSettings());
+
+    // What is cleaned may have changed, also for the pages that are open.
+    await rememberOpenTabs(StoreUser.store.getState());
   }
 
   private static hasChanged(

@@ -21,6 +21,8 @@ import {
 import { COUNTRY_SUFFIXES } from './CountrySuffixes';
 
 /* --- CONSTANTS --- */
+// Names a visited site (VisitedSites.ts) among the cookies of a cleanup. Up to
+// version 4.2.1 it was a real cookie, and some of those can still be around.
 export const CADCOOKIENAME = 'CookieAutoDeleteBrowsingDataCleanup';
 export const SITEDATATYPES = [
   SiteDataType.CACHE,
@@ -1146,6 +1148,15 @@ export const showNotification = (
  */
 export const siteDataToBrowser = (siteData: SiteDataType): string =>
   `${siteData[0].toLowerCase()}${siteData.slice(1)}`;
+
+/** The types of site data to clean: those switched on, where the browser can. */
+export const enabledSiteDataTypes = (state: SettingsAndCache): SiteDataType[] =>
+  // Firefox for Android has no support for these.
+  isFirefoxNotAndroid(state.cache) || isChrome(state.cache)
+    ? SITEDATATYPES.filter((siteData) =>
+        getSetting(state, `${siteDataToBrowser(siteData)}Cleanup` as SettingID),
+      )
+    : [];
 
 /**
  * The data types browser.browsingData.remove needs to clear a type of site data.

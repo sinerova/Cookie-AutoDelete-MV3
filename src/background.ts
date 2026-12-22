@@ -32,6 +32,11 @@ import { getSession, setSession } from './services/SessionState';
 import SettingService from './services/SettingService';
 import StoreUser, { type AppStore } from './services/StoreUser';
 import TabEvents from './services/TabEvents';
+import {
+  rememberOpenTabs,
+  rememberSite,
+  restoreVisitedSites,
+} from './services/VisitedSites';
 import { browserName, SettingID } from './typings/Enums';
 import { ReduxConstants } from './typings/ReduxConstants';
 
@@ -163,8 +168,9 @@ const initialize = async (): Promise<AppStore> => {
   const [{ activityLog, state: rawState }, sessionStarted] = await Promise.all([
     browser.storage.local.get(['activityLog', 'state']),
     getSession('cadSessionStarted'),
-    // Does not need the store.
+    // These do not need the store.
     TabEvents.restore(),
+    restoreVisitedSites(),
   ]);
   const savedLog = activityLog as State['activityLog'] | undefined;
   // Up to version 4.2.0 the log was saved inside the state.
@@ -194,6 +200,8 @@ const initialize = async (): Promise<AppStore> => {
     // the session started, so a wake-up after suspension never reloads empty/stale state.
     await persistStateNow(store);
     await setSession({ cadSessionStarted: true });
+    // Pages that were open before, such as during an update.
+    void rememberOpenTabs(store.getState());
   }
   // A cleanup may have come due while the background was suspended. Not awaited:
   // the popup and every listener would wait for it, and break if it failed.
@@ -325,6 +333,7 @@ const handleTabUpdated = (
   tab: browser.tabs.Tab,
 ) => {
   if (TAB_UPDATE_PROPERTIES.every((p) => changeInfo[p] === undefined)) return;
+  void rememberSite(appStore.getState(), tab);
   TabEvents.onDomainChange(tabId, changeInfo, tab);
   TabEvents.onTabDiscarded(tabId, changeInfo, tab);
   TabEvents.onTabUpdate(tabId, changeInfo, tab);

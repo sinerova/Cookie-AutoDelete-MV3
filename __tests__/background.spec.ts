@@ -22,6 +22,7 @@ const loadBackground = async (opts: {
   sessionStarted: boolean;
   state?: unknown;
   pendingCleanupAt?: number;
+  openTabs?: unknown[];
 }) => {
   global.browser.storage.local.get.mockResolvedValue(
     opts.state ? { state: JSON.stringify(opts.state) } : {},
@@ -49,6 +50,9 @@ const loadBackground = async (opts: {
   when(global.browser.tabs.query)
     .calledWith(expect.anything())
     .mockResolvedValue([] as never);
+  when(global.browser.tabs.query)
+    .calledWith({})
+    .mockResolvedValue((opts.openTabs ?? []) as never);
   global.browser.contextMenus.removeAll.mockResolvedValue(undefined);
   global.browser.alarms.clear.mockResolvedValue(true);
   let getStore: () => AppStore = () => {
@@ -244,6 +248,39 @@ describe('background (MV3 lifecycle)', () => {
       expect(titles().some((t: string) => t.includes('READY'))).toBe(true);
       expect(global.browser.storage.session.set).toHaveBeenCalledWith({
         cadSessionStarted: true,
+      });
+    });
+  });
+
+  describe('visited sites', () => {
+    const stateWithCleanup = () => {
+      const { initialState } = require('../src/redux/State');
+      const state = JSON.parse(JSON.stringify(initialState));
+      state.settings[SettingID.CLEANUP_LOCALSTORAGE].value = true;
+      state.cache = { browserDetect: 'Chrome', platformOs: 'win' };
+      return state;
+    };
+    const page = { id: 1, incognito: false, url: 'http://site.test:81/a' };
+
+    it('should remember a page as soon as it loads, not once it has finished', async () => {
+      await loadBackground({ sessionStarted: true, state: stateWithCleanup() });
+      const onUpdated =
+        global.browser.tabs.onUpdated.addListener.mock.calls.at(-1)[0];
+      onUpdated(1, { status: 'loading' }, { ...page, status: 'loading' });
+      await flush();
+      expect(global.browser.storage.local.set).toHaveBeenCalledWith({
+        visitedSites: { '0': { 'http://site.test:81': [] } },
+      });
+    });
+
+    it('should remember the pages that are open when a session starts', async () => {
+      await loadBackground({
+        openTabs: [page],
+        sessionStarted: false,
+        state: stateWithCleanup(),
+      });
+      expect(global.browser.storage.local.set).toHaveBeenCalledWith({
+        visitedSites: { '0': { 'http://site.test:81': [] } },
       });
     });
   });
