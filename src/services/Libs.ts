@@ -1148,6 +1148,20 @@ export const siteDataToBrowser = (siteData: SiteDataType): string =>
   `${siteData[0].toLowerCase()}${siteData.slice(1)}`;
 
 /**
+ * The data types browser.browsingData.remove needs to clear a type of site data.
+ * Files that sites store with the Cache API are a type of their own in Chrome.
+ * Firefox has no type for them and rejects a request with one it does not know.
+ */
+export const browsingDataTypes = (
+  siteData: SiteDataType,
+  bName: browserName,
+): browser.browsingData.DataTypeSet => ({
+  [siteDataToBrowser(siteData)]: true,
+  ...(siteData === SiteDataType.CACHE &&
+    bName === browserName.Chrome && { cacheStorage: true }),
+});
+
+/**
  * Sleep execution for ms.
  * Ensures no 0 second setTimeout otherwise side effects.
  * Ensures we don't go over max signed 32-bit Int of 2,147,483,647

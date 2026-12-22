@@ -12,6 +12,7 @@
  */
 
 import {
+  browsingDataTypes,
   CADCOOKIENAME,
   cadLog,
   debugLog,
@@ -472,9 +473,7 @@ export const removeSiteData = async (
       {
         [listName]: domains,
       },
-      {
-        [sd]: true,
-      },
+      browsingDataTypes(siteData, bName),
     );
     if (manual && (getSetting(state, SettingID.NOTIFY_MANUAL) as boolean)) {
       showNotification({
