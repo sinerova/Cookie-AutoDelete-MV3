@@ -7,6 +7,7 @@ import {
   checkIfProtected,
   iconPath,
   setGlobalIcon,
+  showNumberOfCookiesInIcon,
   showNumberOfCookiesInTitle,
 } from '../../src/services/BrowserActionService';
 import { ListType, SettingID } from '../../src/typings/Enums';
@@ -21,6 +22,12 @@ describe('BrowserActionService', () => {
       version: '4.1.0',
     });
     global.browser.tabs.query.mockResolvedValue([{ id: 7 }] as never);
+    global.browser.action.setIcon.mockImplementation(
+      (_details: unknown, callback?: () => void) => {
+        callback?.();
+        return Promise.resolve();
+      },
+    );
   });
 
   it('iconPath() gives the full extension URL, which Chrome needs in a service worker in a subfolder', () => {
@@ -82,6 +89,80 @@ describe('BrowserActionService', () => {
     expect(global.browser.action.setTitle).toHaveBeenLastCalledWith({
       tabId: 7,
       title: 'Cookie AutoDelete 4.1.0 [WHITE] (5)',
+    });
+  });
+
+  describe('when a tab closes before its icon and badge are updated', () => {
+    const closed = () => Promise.reject(new Error('No tab with id: 7.'));
+    const unhandled = jest.fn();
+    const lastError = jest.fn();
+
+    beforeEach(() => {
+      process.on('unhandledRejection', unhandled);
+      Object.defineProperty(global.browser.runtime, 'lastError', {
+        configurable: true,
+        get: lastError,
+      });
+      const { action } = global.browser;
+      action.setBadgeText.mockImplementation(closed);
+      action.setBadgeTextColor.mockImplementation(closed);
+      action.setBadgeBackgroundColor.mockImplementation(closed);
+    });
+
+    afterEach(() => {
+      process.off('unhandledRejection', unhandled);
+      delete global.browser.runtime.lastError;
+      const { action } = global.browser;
+      action.setBadgeText.mockReset();
+      action.setBadgeTextColor.mockReset();
+      action.setBadgeBackgroundColor.mockReset();
+    });
+
+    const updateTab = async () => {
+      const tab = { id: 7, url: 'https://a.com' } as browser.tabs.Tab;
+      showNumberOfCookiesInIcon(tab, 1);
+      await checkIfProtected(
+        {
+          ...initialState,
+          settings: {
+            ...initialState.settings,
+            [SettingID.ACTIVE_MODE]: {
+              name: SettingID.ACTIVE_MODE,
+              value: true,
+            },
+          },
+        },
+        tab,
+        1,
+      );
+      await setGlobalIcon(true);
+      // Unhandled rejections are reported once the pending promises have settled.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    it('should report nothing in Chrome, which needs a callback that reads lastError', async () => {
+      await updateTab();
+      const tabIcons = global.browser.action.setIcon.mock.calls.filter(
+        (c: [{ tabId?: number }]) => c[0].tabId === 7,
+      );
+      expect(tabIcons).toHaveLength(2);
+      expect(lastError).toHaveBeenCalledTimes(2);
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('should report nothing in Firefox, which accepts no callback', async () => {
+      global.browser.runtime.getURL.mockImplementation(
+        (path: string) => `moz-extension://id/${path}`,
+      );
+      global.browser.action.setIcon.mockImplementation(
+        (details: { tabId?: number }) =>
+          details.tabId === undefined ? Promise.resolve() : closed(),
+      );
+      await updateTab();
+      global.browser.action.setIcon.mock.calls.forEach((c: unknown[]) =>
+        expect(c).toHaveLength(1),
+      );
+      expect(unhandled).not.toHaveBeenCalled();
     });
   });
 
