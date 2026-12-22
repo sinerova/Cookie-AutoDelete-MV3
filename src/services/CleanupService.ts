@@ -383,10 +383,14 @@ export const clearSiteDataForThisDomain = async (
   state: SettingsAndCache,
   siteData: SiteDataType | 'All',
   hostname: string,
-  incognito: boolean,
+  tab: Pick<browser.tabs.Tab, 'cookieStoreId' | 'incognito'>,
 ): Promise<boolean> => {
-  if (incognito && isChrome(state.cache)) {
-    // Chrome's browsingData API only reaches the regular profile.
+  if (
+    tab.incognito &&
+    (isChrome(state.cache) || siteData === SiteDataType.INDEXEDDB)
+  ) {
+    // Chrome's browsingData API only reaches the regular profile, and Firefox's
+    // skips IndexedDB in private windows.
     showNotification(
       {
         duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
@@ -413,6 +417,7 @@ export const clearSiteDataForThisDomain = async (
           domains,
           debug,
           false,
+          tab.cookieStoreId,
         ),
       ),
     );
@@ -439,10 +444,20 @@ export const clearSiteDataForThisDomain = async (
       domains,
       debug,
       true,
+      tab.cookieStoreId,
     );
   }
   return true;
 };
+
+/** Firefox can clean these types in one container. It rejects a cookieStoreId for others. */
+const isCleanedPerContainer = (
+  siteData: SiteDataType,
+  bName: browserName,
+): boolean =>
+  bName === browserName.Firefox &&
+  (siteData === SiteDataType.INDEXEDDB ||
+    siteData === SiteDataType.LOCALSTORAGE);
 
 export const removeSiteData = async (
   state: SettingsAndCache,
@@ -451,6 +466,7 @@ export const removeSiteData = async (
   domains: string[],
   debug: boolean,
   manual = false,
+  cookieStoreId?: string,
 ): Promise<boolean> => {
   if (domains.length === 0) return false;
   const listName = ((b: browserName) => {
@@ -472,6 +488,9 @@ export const removeSiteData = async (
     await browser.browsingData.remove(
       {
         [listName]: domains,
+        // Without it, Firefox cleans the site in every container.
+        ...(cookieStoreId &&
+          isCleanedPerContainer(siteData, bName) && { cookieStoreId }),
       },
       browsingDataTypes(siteData, bName),
     );
@@ -559,47 +578,47 @@ export const cleanSiteData = async (
   debug: boolean,
   preparedDomainsCache?: Map<string, string[]>,
 ): Promise<string[]> => {
-  const matchedDomains = new Set<string>();
+  // One request per container where the browser can, otherwise one for all.
+  const perContainer = isCleanedPerContainer(siteData, bName);
+  const matchedDomains = new Map<string | undefined, Set<string>>();
   for (const obj of cleanReasonObjects) {
     if (filterSiteData(obj, siteData, debug)) {
-      const domain = obj.cookie.domain;
+      const { domain, storeId } = obj.cookie;
       if (domain.trim() !== '') {
-        matchedDomains.add(domain);
+        const container = perContainer ? storeId : undefined;
+        const domains = matchedDomains.get(container) ?? new Set<string>();
+        matchedDomains.set(container, domains.add(domain));
       }
     }
   }
 
-  if (matchedDomains.size === 0) {
-    return [];
-  }
-
-  // Many cookies share a domain: prepare each domain once (and reuse across site data types).
-  const cleanList = new Set<string>();
-  for (const domain of matchedDomains) {
-    let prepared = preparedDomainsCache?.get(domain);
-    if (!prepared) {
-      prepared = prepareCleanupDomains(domain, bName);
-      preparedDomainsCache?.set(domain, prepared);
-    }
-    for (const d of prepared) {
-      cleanList.add(d);
-    }
-  }
-
-  if (cleanList.size > 0) {
-    const r = await removeSiteData(
-      state,
-      siteData,
-      bName,
-      [...cleanList],
-      debug,
-      false,
-    );
-    if (r) {
-      return [...matchedDomains];
-    }
-  }
-  return [];
+  const cleanedDomains = await Promise.all(
+    [...matchedDomains].map(async ([container, domains]) => {
+      // Many cookies share a domain: prepare each domain once (and reuse across site data types).
+      const cleanList = new Set<string>();
+      for (const domain of domains) {
+        let prepared = preparedDomainsCache?.get(domain);
+        if (!prepared) {
+          prepared = prepareCleanupDomains(domain, bName);
+          preparedDomainsCache?.set(domain, prepared);
+        }
+        for (const d of prepared) {
+          cleanList.add(d);
+        }
+      }
+      const r = await removeSiteData(
+        state,
+        siteData,
+        bName,
+        [...cleanList],
+        debug,
+        false,
+        container,
+      );
+      return r ? [...domains] : [];
+    }),
+  );
+  return [...new Set(cleanedDomains.flat())];
 };
 
 /** Filter the deleted cookies from site data type */

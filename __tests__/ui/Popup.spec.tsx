@@ -331,7 +331,7 @@ describe('cleaning options', () => {
           state,
           siteData,
           'example.com',
-          false,
+          activeTab,
         ]),
       );
       expect(clearCookies.mock.calls).toEqual(

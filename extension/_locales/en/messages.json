@@ -116,8 +116,8 @@
     "description": "Click on the Console Tab. Found after enabling debug mode."
   },
   "containerSiteDataWarning": {
-    "message": "WARNING: Enabling Container Tabs with any of the additional browsing data cleanups above may cause unwanted side effects due to browser API limitations. Site data types, with the exception of cookies, will be cleared by hostname for ALL containers.",
-    "description": "WARNING: Enabling Container Tabs with any of the additional browsing data cleanups above may cause unwanted side effects due to browser API limitations. Site data types, with the exception of cookies, will be cleared by hostname for ALL containers. Found in CAD Settings."
+    "message": "WARNING: Firefox can only clean the service workers of a site in ALL containers at once. Cleaning a site in one container also removes its service workers in the others.",
+    "description": "WARNING: Firefox can only clean the service workers of a site in ALL containers at once. Cleaning a site in one container also removes its service workers in the others. Found in CAD Settings."
   },
   "contextMenusParentClean": {
     "message": "Manual Cleaning Menu",

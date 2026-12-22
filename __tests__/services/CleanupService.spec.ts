@@ -903,6 +903,50 @@ describe('CleanupService', () => {
       expect(result).toEqual([]);
     });
 
+    it.each([
+      [SiteDataType.INDEXEDDB, { indexedDB: true }],
+      [SiteDataType.LOCALSTORAGE, { localStorage: true }],
+    ])(
+      'should clean %s only in the container each site was used in',
+      async (siteData, types) => {
+        when(global.browser.browsingData.remove)
+          .calledWith(expect.any(Object), expect.any(Object))
+          .mockResolvedValue(undefined as never);
+        const usedIn = (storeId: string, domain: string) => ({
+          ...mockCleanReasonObj,
+          cookie: { ...mockCookie, domain, storeId },
+          reason: ReasonClean.NoMatchedExpression,
+        });
+        const result = await cleanSiteData(
+          sampleState,
+          siteData,
+          [
+            usedIn('firefox-default', 'www.a.com'),
+            usedIn('firefox-container-1', 'www.b.com'),
+          ],
+          browserName.Firefox,
+          false,
+        );
+        expect(global.browser.browsingData.remove.mock.calls).toEqual([
+          [
+            {
+              cookieStoreId: 'firefox-default',
+              hostnames: ['www.a.com', '.www.a.com'],
+            },
+            types,
+          ],
+          [
+            {
+              cookieStoreId: 'firefox-container-1',
+              hostnames: ['www.b.com', '.www.b.com'],
+            },
+            types,
+          ],
+        ]);
+        expect(result).toEqual(['www.a.com', 'www.b.com']);
+      },
+    );
+
     it('should call browserDetect if one in cache is undefined', async () => {
       const spyBrowserDetect = jest.spyOn(Lib, 'detectBrowser');
       await cleanSiteData(
@@ -1135,7 +1179,7 @@ describe('CleanupService', () => {
   describe('clearSiteDataForThisDomain()', () => {
     it('should return false if hostname is empty', async () => {
       expect(
-        await clearSiteDataForThisDomain(initialState, 'All', '', false),
+        await clearSiteDataForThisDomain(initialState, 'All', '', sampleTab),
       ).toBe(false);
     });
     it('should return false if hostname only has whitespaces', async () => {
@@ -1144,21 +1188,38 @@ describe('CleanupService', () => {
           initialState,
           SiteDataType.CACHE,
           '  ',
-          false,
+          sampleTab,
         ),
       ).toBe(false);
     });
-    it('should leave the regular profile alone when cleaning a Chrome Incognito tab', async () => {
-      const cache = { browserDetect: browserName.Chrome } as CacheMap;
-      expect(
-        await clearSiteDataForThisDomain(
-          { ...initialState, cache },
-          SiteDataType.INDEXEDDB,
-          'example.com',
-          true,
-        ),
-      ).toBe(false);
-      expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
+    it.each([browserName.Chrome, browserName.Firefox])(
+      'should leave regular windows alone when cleaning a private tab (%s)',
+      async (browserDetect) => {
+        expect(
+          await clearSiteDataForThisDomain(
+            { ...initialState, cache: { browserDetect } },
+            SiteDataType.INDEXEDDB,
+            'example.com',
+            { ...sampleTab, incognito: true },
+          ),
+        ).toBe(false);
+        expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
+      },
+    );
+    it('should only clean the container of the tab', async () => {
+      await clearSiteDataForThisDomain(
+        { ...initialState, cache: { browserDetect: browserName.Firefox } },
+        SiteDataType.INDEXEDDB,
+        'www.example.com',
+        { ...sampleTab, cookieStoreId: 'firefox-container-1' },
+      );
+      expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
+        {
+          cookieStoreId: 'firefox-container-1',
+          hostnames: ['www.example.com', '.www.example.com'],
+        },
+        { indexedDB: true },
+      );
     });
   });
 
@@ -2172,6 +2233,36 @@ describe('CleanupService', () => {
         expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
           expect.any(Object),
           types,
+        );
+      },
+    );
+    it.each([
+      [
+        browserName.Firefox,
+        SiteDataType.INDEXEDDB,
+        { cookieStoreId: 'firefox-container-1', hostnames: ['test'] },
+      ],
+      [
+        browserName.Firefox,
+        SiteDataType.SERVICEWORKERS,
+        { hostnames: ['test'] },
+      ],
+      [browserName.Chrome, SiteDataType.INDEXEDDB, { origins: ['test'] }],
+    ])(
+      'should not name a container where the browser would reject it (%s, %s)',
+      async (bName, siteData, options) => {
+        await removeSiteData(
+          sampleState,
+          siteData,
+          bName,
+          ['test'],
+          false,
+          false,
+          'firefox-container-1',
+        );
+        expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
+          options,
+          expect.any(Object),
         );
       },
     );
