@@ -12,11 +12,43 @@
  */
 
 import {
+  detectBrowser,
   getHostname,
   getTabCookieStoreId,
   returnMatchedExpressionObject,
 } from './Libs';
-import { ListType, SettingID } from '../typings/Enums';
+import { browserName, ListType, SettingID } from '../typings/Enums';
+
+type IconDetails = Parameters<typeof browser.action.setIcon>[0];
+type SetIconWithCallback = (details: IconDetails, callback: () => void) => void;
+
+/** The tab may have closed before its badge was updated, which is not an error. */
+const ignoreClosedTab = (update: Promise<unknown>): void => {
+  Promise.resolve(update).catch(() => undefined);
+};
+
+/**
+ * Sets the icon of a tab, which may have closed meanwhile. Chrome logs an error for
+ * a closed tab even when the promise is caught, unless a callback reads lastError.
+ * Firefox accepts no callback.
+ */
+const setTabIcon = async (details: IconDetails): Promise<void> => {
+  if (!browser.action.setIcon) return;
+  if (detectBrowser() === browserName.Chrome) {
+    await new Promise<void>((resolve) =>
+      (browser.action.setIcon as SetIconWithCallback)(details, () => {
+        void browser.runtime.lastError;
+        resolve();
+      }),
+    );
+    return;
+  }
+  try {
+    await browser.action.setIcon(details);
+  } catch {
+    // The tab closed.
+  }
+};
 
 // Show the # of cookies in icon
 export const showNumberOfCookiesInIcon = (
@@ -24,16 +56,20 @@ export const showNumberOfCookiesInIcon = (
   cookieLength: number,
 ): void => {
   if (browser.action.setBadgeText) {
-    browser.action.setBadgeText({
-      tabId: tab.id,
-      text: `${cookieLength === 0 ? '' : cookieLength.toString()}`,
-    });
+    ignoreClosedTab(
+      browser.action.setBadgeText({
+        tabId: tab.id,
+        text: `${cookieLength === 0 ? '' : cookieLength.toString()}`,
+      }),
+    );
   }
   if (browser.action.setBadgeTextColor) {
-    browser.action.setBadgeTextColor({
-      color: 'white',
-      tabId: tab.id,
-    });
+    ignoreClosedTab(
+      browser.action.setBadgeTextColor({
+        color: 'white',
+        tabId: tab.id,
+      }),
+    );
   }
 };
 
@@ -84,10 +120,12 @@ const setBadgeColor = (tab: browser.tabs.Tab, color = 'default') => {
     yellow: '#e6a32e',
   };
   if (browser.action.setBadgeBackgroundColor) {
-    browser.action.setBadgeBackgroundColor({
-      color: badgeBackgroundColor[color],
-      tabId: tab.id,
-    });
+    ignoreClosedTab(
+      browser.action.setBadgeBackgroundColor({
+        color: badgeBackgroundColor[color],
+        tabId: tab.id,
+      }),
+    );
   }
 };
 
@@ -102,14 +140,12 @@ const setIconColor = (
   keepDefault = false,
   color = 'default',
 ) => {
-  if (browser.action.setIcon) {
-    browser.action.setIcon({
-      path: {
-        48: iconPath(keepDefault || color === 'default' ? '' : `_${color}`),
-      },
-      tabId: tab.id,
-    });
-  }
+  void setTabIcon({
+    path: {
+      48: iconPath(keepDefault || color === 'default' ? '' : `_${color}`),
+    },
+    tabId: tab.id,
+  });
 
   setBadgeColor(tab, color);
 };
@@ -128,17 +164,12 @@ export const setGlobalIcon = async (enabled: boolean): Promise<void> => {
         windowType: 'normal',
       })) ?? [];
     const path = { 48: iconPath(enabled ? '' : '_greyscale') };
-    await Promise.allSettled(
+    await Promise.all(
       tabAwait
         .filter(
           (tab) => tab.id !== undefined && tab.id !== browser.tabs.TAB_ID_NONE,
         )
-        .map((tab) =>
-          browser.action.setIcon({
-            path,
-            tabId: tab.id,
-          }),
-        ),
+        .map((tab) => setTabIcon({ path, tabId: tab.id })),
     );
   }
 };
