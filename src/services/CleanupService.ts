@@ -422,7 +422,7 @@ export const clearSiteDataForThisDomain = async (
     if (port) domains.push(isChrome(state.cache) ? origin : host);
   }
   if (siteData === 'All') {
-    await Promise.all(
+    const removed = await Promise.all(
       SITEDATATYPES.map((sd) =>
         removeSiteData(
           state,
@@ -435,33 +435,34 @@ export const clearSiteDataForThisDomain = async (
         ),
       ),
     );
-    const siteDataAll = SITEDATATYPES.map((sd) =>
-      browser.i18n.getMessage(`${siteDataToBrowser(sd)}Text`),
+    // removeSiteData() has already reported the types that failed.
+    const siteDataCleaned = SITEDATATYPES.filter((_, i) => removed[i]).map(
+      (sd) => browser.i18n.getMessage(`${siteDataToBrowser(sd)}Text`),
     );
+    if (siteDataCleaned.length === 0) return false;
     // To consolidate the notification shown, we do it out here.
     showNotification(
       {
         duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
         msg: browser.i18n.getMessage('activityLogSiteDataDomainsText', [
-          siteDataAll.join(', '),
+          siteDataCleaned.join(', '),
           domains.join(', '),
         ]),
         title: browser.i18n.getMessage('notificationTitleSiteData'),
       },
       getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
     );
-  } else {
-    await removeSiteData(
-      state,
-      siteData,
-      state.cache.browserDetect,
-      domains,
-      debug,
-      true,
-      tab.cookieStoreId,
-    );
+    return true;
   }
-  return true;
+  return removeSiteData(
+    state,
+    siteData,
+    state.cache.browserDetect,
+    domains,
+    debug,
+    true,
+    tab.cookieStoreId,
+  );
 };
 
 /** Firefox can clean these types in one container. It rejects a cookieStoreId for others. */
@@ -742,7 +743,8 @@ export const cleanCookiesOperation = async (
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const setOfDeletedDomainCookies = new Set<string>();
   const cachedResults: Required<ActivityLog> = {
-    dateTime: new Date().toString(),
+    // Identifies the entry in the log, so it needs the milliseconds.
+    dateTime: new Date().toISOString(),
     recentlyCleaned: 0,
     storeIds: {},
     browsingDataCleanup: {},

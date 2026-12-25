@@ -623,8 +623,8 @@ describe('CleanupService', () => {
         );
         expect(global.browser.cookies.remove).toHaveBeenCalledTimes(2);
         expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
-        expect(ffResult.cachedResults.dateTime.indexOf('12:34:56')).not.toBe(
-          -1,
+        expect(ffResult.cachedResults.dateTime).toBe(
+          new Date('2020-06-01 12:34:56').toISOString(),
         );
         expect(ffResult.cachedResults.recentlyCleaned).toBe(2);
         expect(ffResult.setOfDeletedDomainCookies).toEqual([
@@ -1403,6 +1403,44 @@ describe('CleanupService', () => {
           ),
         ).toBe(false);
         expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
+      },
+    );
+    it('should report only the types that were cleaned', async () => {
+      const { getMessage } = global.browser.i18n;
+      const { remove } = global.browser.browsingData;
+      remove.mockImplementation(
+        async (_: unknown, types: { cache?: boolean }) => {
+          if (!types.cache) throw new Error('test');
+        },
+      );
+      expect(
+        await clearSiteDataForThisDomain(
+          initialState,
+          'All',
+          'example.com',
+          sampleTab,
+        ),
+      ).toBe(true);
+      expect(getMessage).toHaveBeenCalledWith('cacheText');
+      expect(getMessage).not.toHaveBeenCalledWith('indexedDBText');
+      expect(spyLib.showNotification).toHaveBeenCalledTimes(1);
+      remove.mockReset();
+    });
+    it.each(['All', SiteDataType.CACHE] as const)(
+      'should not report success when cleaning %s failed',
+      async (siteData) => {
+        const { remove } = global.browser.browsingData;
+        remove.mockRejectedValue(new Error('test'));
+        expect(
+          await clearSiteDataForThisDomain(
+            initialState,
+            siteData,
+            'example.com',
+            sampleTab,
+          ),
+        ).toBe(false);
+        expect(spyLib.showNotification).not.toHaveBeenCalled();
+        remove.mockReset();
       },
     );
     it('should only clean the container of the tab', async () => {
