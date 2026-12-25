@@ -210,8 +210,8 @@ describe('site header', () => {
 
     unmount();
     resolveFirst([{ name: 'a' }]);
-    await Promise.resolve();
-    await Promise.resolve();
+    // Longer than a follow-up needs to reach the browser.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
   });
 });

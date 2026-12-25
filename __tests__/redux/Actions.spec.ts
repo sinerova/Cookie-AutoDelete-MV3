@@ -5,15 +5,18 @@
 import {
   addExpression,
   addExpressions,
+  cookieCleanup,
   validateSettings,
 } from '../../src/redux/Actions';
 import { initialState } from '../../src/redux/State';
 import createStore from '../../src/redux/Store';
 import * as BrowserActionService from '../../src/services/BrowserActionService';
+import * as CleanupService from '../../src/services/CleanupService';
 import * as Libs from '../../src/services/Libs';
 import {
   browserName,
   ListType,
+  ReasonClean,
   SettingID,
   SiteDataType,
 } from '../../src/typings/Enums';
@@ -79,6 +82,105 @@ describe('validateSettings', () => {
     expect(settings[SettingID.CONTEXT_MENUS].value).toBe(false);
     expect(settings[SettingID.CONTEXTUAL_IDENTITIES].value).toBe(false);
     expect(settings[SettingID.NUM_COOKIES_ICON].value).toBe(false);
+  });
+});
+
+describe('cookieCleanup', () => {
+  const cookiesOf = (...hostnames: string[]) =>
+    hostnames.map(
+      (hostname) =>
+        ({
+          cookie: { hostname },
+          reason: ReasonClean.NoMatchedExpression,
+        }) as CleanReasonObject,
+    );
+  const notify = jest
+    .spyOn(Libs, 'showNotification')
+    .mockImplementation(() => undefined);
+  const sleep = jest.spyOn(Libs, 'sleep').mockResolvedValue(undefined);
+  afterAll(() => {
+    notify.mockRestore();
+    sleep.mockRestore();
+    global.browser.i18n.getMessage.mockReset();
+  });
+
+  const cleanUp = async (
+    result: Partial<ActivityLog>,
+    settings: { [id: string]: Setting['value'] } = {},
+  ) => {
+    const cachedResults = {
+      browsingDataCleanup: {},
+      dateTime: '2026-01-01T00:00:00.000Z',
+      recentlyCleaned: 0,
+      siteDataCleaned: false,
+      storeIds: {},
+      ...result,
+    };
+    jest.spyOn(CleanupService, 'cleanCookiesOperation').mockResolvedValueOnce({
+      cachedResults,
+      setOfDeletedDomainCookies: Object.values(cachedResults.storeIds)
+        .flat()
+        .map(({ cookie }) => cookie.hostname),
+    });
+    global.browser.i18n.getMessage.mockImplementation(
+      (key: string, args: string[] = []) => [key, ...args].join('|'),
+    );
+    const store = createStore({
+      ...initialState,
+      settings: {
+        ...initialState.settings,
+        ...Object.fromEntries(
+          Object.entries(settings).map(([name, value]) => [
+            name,
+            { name, value },
+          ]),
+        ),
+      },
+    });
+    await store.dispatch(
+      cookieCleanup({ greyCleanup: false, ignoreOpenTabs: false }),
+    );
+    return { cachedResults, state: store.getState() };
+  };
+  const messages = () => notify.mock.calls.map(([{ msg }]) => msg);
+
+  it('should count, log and report the cookies it removed', async () => {
+    const { cachedResults, state } = await cleanUp({
+      recentlyCleaned: 2,
+      storeIds: { default: cookiesOf('a.com', 'b.com') },
+    });
+    expect(state.cookieDeletedCounterTotal).toBe(2);
+    expect(state.cookieDeletedCounterSession).toBe(2);
+    expect(state.activityLog).toEqual([cachedResults]);
+    expect(messages()).toEqual(['notificationContent|2|2|a.com, b.com ...']);
+  });
+
+  it('should log and report site data that was cleaned without cookies', async () => {
+    const { cachedResults, state } = await cleanUp({
+      browsingDataCleanup: { Cache: ['a.com'], IndexedDB: ['a.com', 'b.com'] },
+      siteDataCleaned: true,
+    });
+    expect(state.cookieDeletedCounterTotal).toBe(0);
+    expect(state.activityLog).toEqual([cachedResults]);
+    expect(messages()).toEqual([
+      'activityLogSiteDataDomainsText|siteDataText|a.com, b.com',
+    ]);
+  });
+
+  it('should stay quiet when nothing was cleaned', async () => {
+    const { state } = await cleanUp({});
+    expect(state.activityLog).toEqual([]);
+    expect(messages()).toEqual([]);
+  });
+
+  it('should follow the settings for the log and the notifications', async () => {
+    const { state } = await cleanUp(
+      { recentlyCleaned: 1, storeIds: { default: cookiesOf('a.com') } },
+      { [SettingID.NOTIFY_AUTO]: false, [SettingID.STAT_LOGGING]: false },
+    );
+    expect(state.cookieDeletedCounterTotal).toBe(0);
+    expect(state.activityLog).toEqual([]);
+    expect(messages()).toEqual([]);
   });
 });
 
