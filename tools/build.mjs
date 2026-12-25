@@ -11,7 +11,6 @@
  *
  * Release tags: when GITHUB_REF is a vX.Y.Z tag it must equal package.json's version.
  */
-import { createWriteStream } from 'node:fs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,9 +51,7 @@ const BANNER = `/*!
 const CSS_SAFELIST = [
   'show',
   'collapse',
-  'collapsing',
   'active',
-  'disabled',
   /^btn-(primary|secondary|success|danger|warning|info)$/,
   /^alert-(primary|secondary|success|danger|warning|info)$/,
 ];
@@ -180,14 +177,13 @@ const backgroundOptions = {
   outdir: BUNDLES,
 };
 
-const stylesEntry = path.join(SRC, 'ui', 'styles.css');
 const uiOptions = {
   ...common,
   chunkNames: 'chunks/[name]-[hash]',
   entryPoints: {
     popup: path.join(SRC, 'ui', 'popup', 'index.tsx'),
     settings: path.join(SRC, 'ui', 'settings', 'index.tsx'),
-    ...(fs.existsSync(stylesEntry) ? { ui: stylesEntry } : {}),
+    ui: path.join(SRC, 'ui', 'styles.css'),
   },
   format: 'esm',
   loader: { '.png': 'dataurl' },
@@ -211,7 +207,6 @@ const assertBackgroundIsLean = (metafile) => {
 
 const purgeCss = async () => {
   const cssFile = path.join(BUNDLES, 'ui.css');
-  if (!fs.existsSync(cssFile)) return;
   const before = fs.statSync(cssFile).size;
   const [result] = await new PurgeCSS().purge({
     // Globs need forward slashes, also on Windows.
@@ -256,7 +251,7 @@ const report = async (name, metafile) => {
 // ---------------------------------------------------------------------- zips
 const zipDir = (dir, file) =>
   new Promise((resolve, reject) => {
-    const output = createWriteStream(file);
+    const output = fs.createWriteStream(file);
     const archive = new ZipArchive({ zlib: { level: 9 } });
     output.on('close', resolve);
     archive.on('error', reject);

@@ -44,11 +44,6 @@ td {
   white-space: pre-wrap;
 }
 
-.content {
-  padding-left: 12em;
-  width: 40em;
-}
-
 .menu {
   background-color: #26292e;
   height: 100%;
@@ -78,7 +73,6 @@ td {
 
 .pure-menu-selected {
   background: #808080 !important;
-  background-color: #808080;
   border-left-color: #0288d1;
   border-style: none none none solid;
 }
@@ -94,10 +88,6 @@ td {
   font-weight: 700;
   margin-left: 5px;
   text-decoration: none;
-}
-
-.tooltipCustom:hover {
-  cursor: pointer;
 }
 
 .addHover:hover {
@@ -132,7 +122,6 @@ td {
 [data-bs-theme='dark'] .pure-menu-selected,
 [data-bs-theme='dark'] .pure-menu-selected:hover {
   background: #1f3a5f !important;
-  background-color: #1f3a5f;
 }
 
 [data-bs-theme='dark'] .pure-menu-selected span {

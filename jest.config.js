@@ -5,7 +5,6 @@ module.exports = {
   // Coverage is collected by `npm test` (--coverage), not by a plain `npx jest <spec>`:
   // it instruments every file in src/, however few specs run.
   collectCoverageFrom: ['src/**/*.{ts,tsx}'],
-  coverageDirectory: 'coverage',
   // Jest's defaults plus json-summary, which CI reads for the README coverage badge.
   coverageReporters: ['clover', 'json', 'json-summary', 'lcov', 'text'],
   errorOnDeprecated: true,
@@ -29,6 +28,5 @@ module.exports = {
       },
     ],
   },
-  transformIgnorePatterns: ['/node_modules/'],
   watchPathIgnorePatterns: ['<rootDir>/node_modules/'],
 };
