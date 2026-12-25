@@ -18,6 +18,7 @@ import { initialState } from '../../src/redux/State';
 import createStore from '../../src/redux/Store';
 import * as BrowserActionService from '../../src/services/BrowserActionService';
 import ContextualIdentitiesEvents from '../../src/services/ContextualIdentitiesEvents';
+import * as Libs from '../../src/services/Libs';
 import SettingService from '../../src/services/SettingService';
 import StoreUser from '../../src/services/StoreUser';
 import * as VisitedSites from '../../src/services/VisitedSites';
@@ -206,6 +207,35 @@ describe('SettingService', () => {
       await SettingService.onSettingsChange();
       unsubscribe();
       expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
+    });
+    it('should apply the other changes when existing site data cannot be cleared', async () => {
+      const notify = jest
+        .spyOn(Libs, 'throwErrorNotification')
+        .mockImplementation(() => undefined);
+      await SettingService.onSettingsChange();
+      global.browser.browsingData.remove.mockRejectedValueOnce(
+        new Error('test'),
+      );
+      TestStore.importSettings([
+        { name: SettingID.CLEANUP_CACHE, value: true },
+        { name: SettingID.ACTIVE_MODE, value: true },
+      ]);
+      await SettingService.onSettingsChange();
+      expect(spyBrowserActions.setGlobalIcon).toHaveBeenCalledWith(true);
+      expect(notify).toHaveBeenCalledTimes(1);
+      notify.mockRestore();
+    });
+    it('should remove the cookie counts from the icons when they are turned off', async () => {
+      await SettingService.onSettingsChange();
+      when(global.browser.tabs.query)
+        .calledWith({})
+        .mockResolvedValue([defaultTab, { ...defaultTab, id: 2 }] as never);
+      TestStore.changeSetting(SettingID.NUM_COOKIES_ICON, false);
+      await SettingService.onSettingsChange();
+      expect(global.browser.action.setBadgeText.mock.calls).toEqual([
+        [{ tabId: 1, text: '' }],
+        [{ tabId: 2, text: '' }],
+      ]);
     });
     it('should enable global icon if active mode was recently enabled', async () => {
       TestStore.changeSetting(SettingID.ACTIVE_MODE, true);
