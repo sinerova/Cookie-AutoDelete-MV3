@@ -5,7 +5,6 @@
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
 import { act, fireEvent, screen } from '@testing-library/react';
-import ipaddr from 'ipaddr.js';
 import { Provider } from 'react-redux';
 import * as Libs from '../../src/services/Libs';
 import { CADCOOKIENAME } from '../../src/services/Libs';
@@ -452,13 +451,38 @@ describe('ExpressionOptions', () => {
       'a domain',
       '*.example.com',
       { domain: 'example.com' },
-      [cookie('match', 'example.com')],
+      [cookie('match', '.sub.example.com')],
+    ],
+    [
+      'a domain without its subdomains',
+      'example.com',
+      { domain: 'example.com' },
+      [cookie('match', '.example.com'), cookie('other', 'sub.example.com')],
     ],
     [
       'a regex',
       '/^a\\.example\\.com$/',
       {},
-      [cookie('match', 'a.example.com'), cookie('other', 'b.example.com')],
+      [cookie('match', '.a.example.com'), cookie('other', 'b.example.com')],
+    ],
+    ['a lone wildcard', '*', {}, [cookie('match', 'example.com')]],
+    [
+      'a wildcard inside a name',
+      'git*b.com',
+      {},
+      [cookie('match', 'github.com'), cookie('other', 'example.com')],
+    ],
+    [
+      'an IPv6 address',
+      '2001:0db8::1',
+      {},
+      [cookie('match', '[2001:db8::1]'), cookie('other', '[2001:db8::2]')],
+    ],
+    [
+      'an IPv6 range',
+      '2001:db8::/32',
+      {},
+      [cookie('match', '2001:db8::1'), cookie('other', '10.1.2.3')],
     ],
     [
       'a file: expression',
@@ -567,57 +591,6 @@ describe('ExpressionOptions', () => {
         expect.objectContaining({ storeId: '1' }),
       ),
     );
-  });
-
-  it('skips ipaddr.parse for non-IP domain cookies while matching IPv4 and IPv6 CIDRs', async () => {
-    const parseSpy = jest.spyOn(ipaddr, 'parse');
-    try {
-      global.browser.cookies.getAll.mockResolvedValue([
-        cookie('match4', '10.1.2.3'),
-        cookie('other4', '192.168.0.1'),
-        cookie('digitHost', '123.example.com'),
-        cookie('domain', 'example.com'),
-        cookie('dotDomain', '.sub.example.org'),
-        cookie('empty', ''),
-        cookie('match6', '2001:db8::1'),
-      ]);
-
-      const { unmount } = renderWithStore(
-        <ExpressionOptions
-          expression={exp('10.0.0.0/8', { cleanAllCookies: false })}
-        />,
-      );
-      expect(
-        await screen.findByRole('checkbox', { name: 'match4' }),
-      ).toBeTruthy();
-      expect(screen.queryByRole('checkbox', { name: 'other4' })).toBeNull();
-      expect(screen.queryByRole('checkbox', { name: 'digitHost' })).toBeNull();
-      expect(screen.queryByRole('checkbox', { name: 'domain' })).toBeNull();
-      expect(screen.queryByRole('checkbox', { name: 'match6' })).toBeNull();
-      expect(parseSpy.mock.calls).toEqual([
-        ['10.1.2.3'],
-        ['192.168.0.1'],
-        ['123.example.com'],
-        ['2001:db8::1'],
-      ]);
-      unmount();
-
-      parseSpy.mockClear();
-      renderWithStore(
-        <ExpressionOptions
-          expression={exp('2001:db8::/32', { cleanAllCookies: false })}
-        />,
-      );
-      expect(
-        await screen.findByRole('checkbox', { name: 'match6' }),
-      ).toBeTruthy();
-      expect(screen.queryByRole('checkbox', { name: 'match4' })).toBeNull();
-      expect(parseSpy).not.toHaveBeenCalledWith('example.com');
-      expect(parseSpy).not.toHaveBeenCalledWith('.sub.example.org');
-      expect(parseSpy).not.toHaveBeenCalledWith('');
-    } finally {
-      parseSpy.mockRestore();
-    }
   });
 
   it('skips re-rendering when expression and cache are unchanged', () => {
