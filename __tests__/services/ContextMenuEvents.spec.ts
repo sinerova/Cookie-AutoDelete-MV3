@@ -12,49 +12,19 @@
  */
 
 import { when } from 'jest-when';
-import { Store } from 'redux';
 
 import * as Actions from '../../src/redux/Actions';
-import { initialState } from '../../src/redux/State';
-import createStore from '../../src/redux/Store';
-import { ReduxAction, ReduxConstants } from '../../src/typings/ReduxConstants';
 import * as CleanupService from '../../src/services/CleanupService';
 import ContextMenuEvents from '../../src/services/ContextMenuEvents';
 import * as Lib from '../../src/services/Libs';
-import StoreUser from '../../src/services/StoreUser';
 import { ListType, SettingID } from '../../src/typings/Enums';
+import { addCache, changeSetting, resetSettings, sampleTab } from './fixtures';
 
-jest.requireActual('../../src/redux/Actions');
 const spyActions: JestSpyObject = global.generateSpies(Actions);
 
-jest.requireMock('../../src/services/CleanupService');
 const spyCleanupService: JestSpyObject = global.generateSpies(CleanupService);
 
-jest.requireActual('../../src/services/Libs');
 const spyLib: JestSpyObject = global.generateSpies(Lib);
-
-const store: Store<State, ReduxAction> = createStore(initialState);
-StoreUser.init(store);
-
-class TestStore extends StoreUser {
-  public static addCache({ key, value }: { key: string; value: unknown }) {
-    StoreUser.store.dispatch({
-      payload: { [key]: value },
-      type: ReduxConstants.ADD_CACHE,
-    });
-  }
-
-  public static changeSetting(
-    name: SettingID,
-    value: string | boolean | number,
-  ) {
-    StoreUser.store.dispatch(Actions.updateSetting({ name, value }));
-  }
-
-  public static resetSetting() {
-    StoreUser.store.dispatch(Actions.resetSettings());
-  }
-}
 
 class TestContextMenuEvents extends ContextMenuEvents {
   public static spyAddNewExpression = jest.spyOn(
@@ -62,22 +32,6 @@ class TestContextMenuEvents extends ContextMenuEvents {
     'addNewExpression' as never,
   );
 }
-
-const sampleTab: browser.tabs.Tab = {
-  active: true,
-  cookieStoreId: 'firefox-default',
-  discarded: false,
-  hidden: false,
-  highlighted: false,
-  incognito: false,
-  index: 0,
-  isArticle: false,
-  isInReaderMode: false,
-  lastAccessed: 12345678,
-  pinned: false,
-  url: 'https://www.example.com',
-  windowId: 1,
-};
 
 const defaultOnClickData: browser.contextMenus.OnClickData = {
   editable: false,
@@ -115,7 +69,7 @@ describe('ContextMenuEvents', () => {
     spyLib.showNotification.mockImplementation(() => undefined);
   });
   afterEach(() => {
-    TestStore.resetSetting();
+    resetSettings();
   });
 
   describe('menuInit', () => {
@@ -129,12 +83,12 @@ describe('ContextMenuEvents', () => {
       global.browser.contextMenus = jestContextMenus;
     });
     it('should do nothing if contextMenus setting is disabled', () => {
-      TestStore.changeSetting(SettingID.CONTEXT_MENUS, false);
+      changeSetting(SettingID.CONTEXT_MENUS, false);
       ContextMenuEvents.menuInit();
       expect(global.browser.contextMenus.create).not.toHaveBeenCalled();
     });
     it('should give every menu item an id (required by non-persistent backgrounds)', () => {
-      TestStore.changeSetting(SettingID.CONTEXT_MENUS, true);
+      changeSetting(SettingID.CONTEXT_MENUS, true);
       ContextMenuEvents.menuInit();
       const ids = global.browser.contextMenus.create.mock.calls.map(
         ([props]: [{ id?: string }]) => props.id,
@@ -152,13 +106,13 @@ describe('ContextMenuEvents', () => {
       global.browser.contextMenus = jestContextMenus;
     });
     it('should remove existing menus before creating them again', async () => {
-      TestStore.changeSetting(SettingID.CONTEXT_MENUS, true);
+      changeSetting(SettingID.CONTEXT_MENUS, true);
       await ContextMenuEvents.menuRebuild();
       expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
       expect(global.browser.contextMenus.create).toHaveBeenCalledTimes(34);
     });
     it('should only remove menus if the setting is disabled', async () => {
-      TestStore.changeSetting(SettingID.CONTEXT_MENUS, false);
+      changeSetting(SettingID.CONTEXT_MENUS, false);
       await ContextMenuEvents.menuRebuild();
       expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
       expect(global.browser.contextMenus.create).not.toHaveBeenCalled();
@@ -207,7 +161,7 @@ describe('ContextMenuEvents', () => {
         .mockResolvedValue(true as never);
     });
     it('should show warning through cadLog if menuId given is unknown', () => {
-      TestStore.changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting(SettingID.DEBUG_MODE, true);
       ContextMenuEvents.onContextMenuClicked(defaultOnClickData, sampleTab);
       expect(
         spyLib.cadLog.mock.calls[1][0].msg.indexOf('unknown menu id'),
@@ -448,11 +402,8 @@ describe('ContextMenuEvents', () => {
       );
     });
     it('Trigger SELECT_ADD_GREY_DOMAIN and contextualIdentities was enabled', () => {
-      TestStore.changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
-      TestStore.addCache({
-        key: 'firefox-container-1',
-        value: 'Personal',
-      });
+      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
+      addCache('firefox-container-1', 'Personal');
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickText,
@@ -472,7 +423,7 @@ describe('ContextMenuEvents', () => {
       );
     });
     it('Trigger SELECT_ADD_GREY_DOMAIN and contextualIdentities was enabled with no matching container', () => {
-      TestStore.changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
+      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickText,

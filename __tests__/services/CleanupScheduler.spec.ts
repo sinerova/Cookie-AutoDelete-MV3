@@ -3,31 +3,12 @@
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
 
-import { Store } from 'redux';
 import * as Actions from '../../src/redux/Actions';
-import { initialState } from '../../src/redux/State';
-import createStore from '../../src/redux/Store';
 import CleanupScheduler, {
   CLEANUP_ALARM,
 } from '../../src/services/CleanupScheduler';
-import StoreUser from '../../src/services/StoreUser';
 import { SettingID } from '../../src/typings/Enums';
-import { ReduxAction } from '../../src/typings/ReduxConstants';
-
-const store: Store<State, ReduxAction> = createStore(initialState);
-StoreUser.init(store);
-
-class TestStore extends StoreUser {
-  public static changeSetting(
-    name: SettingID,
-    value: string | boolean | number,
-  ) {
-    StoreUser.store.dispatch(Actions.updateSetting({ name, value }));
-  }
-  public static resetSetting() {
-    StoreUser.store.dispatch(Actions.resetSettings());
-  }
-}
+import { changeSetting, resetSettings } from './fixtures';
 
 // storage.session behaves like a real storage area for these tests.
 const fakeSession = () => {
@@ -60,13 +41,13 @@ describe('CleanupScheduler', () => {
     cleanup = jest
       .spyOn(Actions, 'cookieCleanup')
       .mockReturnValue({ type: 'NOOP' } as never);
-    TestStore.changeSetting(SettingID.ACTIVE_MODE, true);
-    TestStore.changeSetting(SettingID.CLEAN_DELAY, 15);
+    changeSetting(SettingID.ACTIVE_MODE, true);
+    changeSetting(SettingID.CLEAN_DELAY, 15);
   });
 
   afterEach(async () => {
     await CleanupScheduler.cancel();
-    TestStore.resetSetting();
+    resetSettings();
     cleanup.mockRestore();
     jest.useRealTimers();
   });
@@ -113,7 +94,7 @@ describe('CleanupScheduler', () => {
 
   it('should not clean if active mode was turned off meanwhile, but still clear the pending state', async () => {
     await CleanupScheduler.schedule();
-    TestStore.changeSetting(SettingID.ACTIVE_MODE, false);
+    changeSetting(SettingID.ACTIVE_MODE, false);
     await jest.advanceTimersByTimeAsync(15_000);
     expect(cleanup).not.toHaveBeenCalled();
     expect(await CleanupScheduler.isPending()).toBe(false);
@@ -180,7 +161,7 @@ describe('CleanupScheduler', () => {
   });
 
   it('should use half a second when the delay setting is not a positive number', async () => {
-    TestStore.changeSetting(SettingID.CLEAN_DELAY, 0);
+    changeSetting(SettingID.CLEAN_DELAY, 0);
     await CleanupScheduler.schedule();
     expect(session.pendingCleanupAt).toBe(1_000_500);
   });

@@ -28,13 +28,11 @@ import {
   returnContainersOfOpenTabDomains,
 } from '../../src/services/CleanupService';
 
-jest.requireActual('../../src/services/Libs');
 import * as Lib from '../../src/services/Libs';
 
 // This dynamically generates the spies for all functions in Libs
 const spyLib: JestSpyObject = global.generateSpies(Lib);
 
-jest.requireActual('../../src/services/CleanupService');
 import * as CleanupService from '../../src/services/CleanupService';
 import { CADCOOKIENAME } from '../../src/services/Libs';
 import {
@@ -49,22 +47,10 @@ import {
   SiteDataType,
   browserName,
 } from '../../src/typings/Enums';
-const spyCleanupService: JestSpyObject = global.generateSpies(CleanupService);
+import { sampleTab as exampleTab } from './fixtures';
 
-const sampleTab: browser.tabs.Tab = {
-  active: true,
-  cookieStoreId: 'firefox-default',
-  hidden: false,
-  highlighted: false,
-  incognito: false,
-  index: 0,
-  isArticle: false,
-  isInReaderMode: false,
-  lastAccessed: 12345678,
-  pinned: false,
-  url: 'https://example.com',
-  windowId: 1,
-};
+const sampleTab = { ...exampleTab, url: 'https://example.com' };
+const spyCleanupService: JestSpyObject = global.generateSpies(CleanupService);
 
 const wildCardGreyListGoogle: Expression = {
   expression: '*.google.com',
@@ -244,12 +230,6 @@ const personalGoogleCookie: CookiePropertiesCleanup = {
   path: '/',
   secure: true,
   storeId: 'firefox-container-1',
-};
-
-const restartCleanCookie: CookiePropertiesCleanup = {
-  ...mockCookie,
-  domain: 'restart.clean',
-  name: 'cleanOnRestart',
 };
 
 describe('CleanupService', () => {
@@ -1477,311 +1457,165 @@ describe('CleanupService', () => {
   });
 
   describe('filterSiteData()', () => {
+    const { CACHE, LOCALSTORAGE } = SiteDataType;
+    const cleans = (expression: Expression, ...types: SiteDataType[]) => ({
+      ...expression,
+      cleanSiteData: types,
+    });
+    const grey = restartListCleanTest; // cleans IndexedDB only
+    const white = whiteListAllExceptTwitter; // cleans nothing
+
+    const filter = (
+      reason: ReasonClean | ReasonKeep,
+      siteData: SiteDataType,
+      expression?: Expression,
+      hostname = 'test.com',
+      debug = false,
+    ) =>
+      filterSiteData(
+        {
+          cleanCookie: true,
+          cookie: { ...mockCookie, hostname },
+          expression,
+          reason,
+        },
+        siteData,
+        debug,
+      );
+
+    it.each<[ReasonClean | ReasonKeep, boolean]>([
+      [ReasonClean.NoMatchedExpression, true],
+      [ReasonClean.ExpiredCookie, true],
+      [ReasonClean.ExpiredCookieRestart, true],
+      [ReasonClean.CADSiteDataCookie, true],
+      [ReasonClean.CADSiteDataCookieRestart, true],
+      [ReasonClean.MatchedExpressionButNoCookieName, false],
+    ])('without an expression, %s gives %s', (reason, expected) => {
+      expect(filter(reason, CACHE)).toBe(expected);
+    });
+
+    it.each<
+      [string, ReasonClean | ReasonKeep, SiteDataType, Expression, boolean]
+    >([
+      [
+        'a type the expression keeps',
+        ReasonKeep.MatchedExpression,
+        LOCALSTORAGE,
+        whiteListYoutube,
+        false,
+      ],
+      [
+        'a type the expression cleans',
+        ReasonKeep.MatchedExpression,
+        LOCALSTORAGE,
+        cleans(whiteListYoutube, LOCALSTORAGE),
+        true,
+      ],
+      [
+        'a type the expression cleans, in an open tab',
+        ReasonKeep.OpenTabs,
+        LOCALSTORAGE,
+        cleans(whiteListYoutube, LOCALSTORAGE),
+        false,
+      ],
+      [
+        'a type a grey expression keeps',
+        ReasonKeep.MatchedExpression,
+        LOCALSTORAGE,
+        grey,
+        false,
+      ],
+      [
+        'a type a grey expression cleans',
+        ReasonKeep.MatchedExpression,
+        LOCALSTORAGE,
+        cleans(grey, LOCALSTORAGE),
+        true,
+      ],
+      [
+        'a type a grey expression keeps, at a restart',
+        ReasonClean.StartupCleanupAndGreyList,
+        LOCALSTORAGE,
+        grey,
+        true,
+      ],
+      [
+        'a visited grey site, at a restart',
+        ReasonClean.CADSiteDataCookieRestart,
+        CACHE,
+        grey,
+        true,
+      ],
+      [
+        'a visited white site, at a restart',
+        ReasonClean.CADSiteDataCookieRestart,
+        LOCALSTORAGE,
+        white,
+        false,
+      ],
+      [
+        'a visited white site that cleans the type, at a restart',
+        ReasonClean.CADSiteDataCookieRestart,
+        LOCALSTORAGE,
+        cleans(white, LOCALSTORAGE),
+        true,
+      ],
+      [
+        'an expired cookie of a grey site, at a restart',
+        ReasonClean.ExpiredCookieRestart,
+        LOCALSTORAGE,
+        cleans(grey, LOCALSTORAGE),
+        true,
+      ],
+      [
+        'an expired cookie of a grey site that cleans the type',
+        ReasonClean.ExpiredCookie,
+        LOCALSTORAGE,
+        cleans(grey, LOCALSTORAGE),
+        true,
+      ],
+      [
+        'an expired cookie of a grey site that keeps the type',
+        ReasonClean.ExpiredCookie,
+        LOCALSTORAGE,
+        grey,
+        false,
+      ],
+      [
+        'an expired cookie of a white site',
+        ReasonClean.ExpiredCookie,
+        LOCALSTORAGE,
+        white,
+        false,
+      ],
+    ])('%s (%s, %s)', (_, reason, siteData, expression, expected) => {
+      expect(filter(reason, siteData, expression)).toBe(expected);
+    });
+
     it('should return false for a blank cookie hostname', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-          hostname: '',
-        },
-        reason: ReasonClean.NoMatchedExpression,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
-      expect(result).toBe(false);
+      expect(
+        filter(ReasonClean.NoMatchedExpression, CACHE, undefined, ''),
+      ).toBe(false);
     });
 
-    it('should return true because of no matched expression', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        reason: ReasonClean.NoMatchedExpression,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
-      expect(result).toBe(true);
-    });
-    it('should return true because of no matched expression on a CAD Cookie', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        reason: ReasonClean.CADSiteDataCookie,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
-      expect(result).toBe(true);
-    });
-    it('should return true for an expired cookie without any expression', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        reason: ReasonClean.ExpiredCookie,
-      };
-      expect(filterSiteData(cleanReasonObj, SiteDataType.CACHE)).toBe(true);
-    });
-    it('should return false for a reason that is not a no-list cleanup, even without an expression', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        reason: ReasonClean.MatchedExpressionButNoCookieName,
-      };
-      expect(filterSiteData(cleanReasonObj, SiteDataType.CACHE)).toBe(false);
-    });
-    it('should return true because of no matched expression on a CAD Cookie on restart', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        reason: ReasonClean.CADSiteDataCookieRestart,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
-      expect(result).toBe(true);
-    });
-    it('should return true because of matched expression on a CAD Cookie on restart', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        expression: {
-          ...restartListCleanTest,
-        },
-        reason: ReasonClean.CADSiteDataCookieRestart,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
-      expect(result).toBe(true);
-    });
-
-    it('should return false because of a matched expression but cleanLocalStorage was undefined', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...youtubeCookie,
-        },
-        expression: {
-          ...whiteListYoutube,
-        },
-        reason: ReasonKeep.MatchedExpression,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(false);
-    });
-
-    it('should return true because of a matched expression but do not keep localstorage', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...youtubeCookie,
-        },
-        expression: {
-          ...whiteListYoutube,
-          cleanSiteData: [SiteDataType.LOCALSTORAGE],
-        },
-        reason: ReasonKeep.MatchedExpression,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(true);
-    });
-
-    it('should return false because of a matched expression but do not keep localstorage + in an open tab', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...youtubeCookie,
-        },
-        expression: {
-          ...whiteListYoutube,
-          cleanSiteData: [SiteDataType.LOCALSTORAGE],
-        },
-        reason: ReasonKeep.OpenTabs,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(false);
-    });
-
-    it('should skip cadLog allocations if debug is off', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        reason: ReasonClean.NoMatchedExpression,
-      };
-      filterSiteData(cleanReasonObj, SiteDataType.CACHE);
+    it('should log without the cookie value, and only in debug mode', () => {
+      const reason = ReasonClean.NoMatchedExpression;
+      filter(reason, CACHE);
       expect(spyLib.cadLog).not.toHaveBeenCalled();
-    });
-    it('should sanitize cookie value in cadLog if debug is on', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        reason: ReasonClean.NoMatchedExpression,
-      };
-      filterSiteData(cleanReasonObj, SiteDataType.CACHE, true);
+      filter(reason, CACHE, undefined, 'test.com', true);
       expect(
         spyLib.cadLog.mock.calls[0][0].x.CleanReasonObject.cookie.value,
       ).toEqual('***');
     });
-    it('should return false because of greyList expression for localstorage', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...restartCleanCookie,
-        },
-        expression: {
-          ...restartListCleanTest,
-        },
-        reason: ReasonKeep.MatchedExpression,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(false);
-    });
-    it('should return true because of greyList expression for localstorage and is restart cleanup mode', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...restartCleanCookie,
-        },
-        expression: {
-          ...restartListCleanTest,
-        },
-        reason: ReasonClean.StartupCleanupAndGreyList,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(true);
-    });
-    it('should return false because of whiteList expression with localstorage checked and is restart cleanup mode', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        expression: {
-          ...whiteListAllExceptTwitter,
-        },
-        reason: ReasonClean.CADSiteDataCookieRestart,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(false);
-    });
-    it('should return true because of whiteList expression with localstorage unchecked and is restart cleanup mode', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        expression: {
-          ...whiteListAllExceptTwitter,
-          cleanSiteData: [SiteDataType.LOCALSTORAGE],
-        },
-        reason: ReasonClean.CADSiteDataCookieRestart,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(true);
-    });
-    it('should return true because of greyList expression for localstorage, unchecked localstorage and is not restart cleanup.', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...restartCleanCookie,
-        },
-        expression: {
-          ...restartListCleanTest,
-          cleanSiteData: [SiteDataType.LOCALSTORAGE],
-        },
-        reason: ReasonKeep.MatchedExpression,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(true);
-    });
-    it('should return true because of greyList expression for localstorage, checked localstorage and is restart cleanup with expired cookie.', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...restartCleanCookie,
-        },
-        expression: {
-          ...restartListCleanTest,
-          cleanSiteData: [SiteDataType.LOCALSTORAGE],
-        },
-        reason: ReasonClean.ExpiredCookieRestart,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(true);
-    });
-    it('should return true because of greyList expression for localstorage, checked localstorage (always clean) and is expired cookie but not restart cleanup.', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...restartCleanCookie,
-        },
-        expression: {
-          ...restartListCleanTest,
-          cleanSiteData: [SiteDataType.LOCALSTORAGE],
-        },
-        reason: ReasonClean.ExpiredCookie,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(true);
-    });
-    it('should return false because of greyList expression and is not restart cleanup but has expired cookie.', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...restartCleanCookie,
-        },
-        expression: {
-          ...restartListCleanTest,
-        },
-        reason: ReasonClean.ExpiredCookie,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(false);
-    });
-    it('should return true because of restart cleanup and is expired cookie on restart.  Edge case => usually notInAnyList takes precidence already.', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...restartCleanCookie,
-        },
-        reason: ReasonClean.ExpiredCookieRestart,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(true);
-    });
-    it('should return false because of whitelist expression and is expired cookie.', () => {
-      const cleanReasonObj: CleanReasonObject = {
-        cleanCookie: true,
-        cookie: {
-          ...mockCookie,
-        },
-        expression: whiteListAllExceptTwitter,
-        reason: ReasonClean.ExpiredCookie,
-      };
-      const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
-      expect(result).toBe(false);
-    });
   });
 
   describe('isSafeToClean()', () => {
-    const cleanupProperties = {
-      cachedResults: {
-        dateTime: '',
-        recentlyCleaned: 0,
-      },
+    const cleanupProperties: CleanupPropertiesInternal = {
       greyCleanup: false,
-      hostnamesDeleted: new Set(),
       ignoreOpenTabs: false,
       openTabDomains: { 'firefox-default': ['example.com', 'mozilla.org'] },
-      setOfDeletedDomainCookies: new Set(),
     };
+    const restart = { greyCleanup: true };
     const expiredState = {
       ...sampleState,
       settings: {
@@ -1792,454 +1626,205 @@ describe('CleanupService', () => {
         },
       },
     };
+    const check = (
+      hostname: string,
+      cookie: Partial<CookiePropertiesCleanup> = {},
+      properties: Partial<CleanupPropertiesInternal> = {},
+      state: State = sampleState,
+    ) =>
+      isSafeToClean(
+        state,
+        {
+          ...mockCookie,
+          hostname,
+          mainDomain: Lib.extractMainDomain(hostname),
+          ...cookie,
+        },
+        { ...cleanupProperties, ...properties },
+      );
+    const inContainer = { storeId: 'firefox-container-1' };
+    const visited = { name: CADCOOKIENAME };
 
-    it('should return true for yahoo.com', () => {
-      const cookieProperty: CookiePropertiesCleanup = {
-        ...mockCookie,
-        hostname: 'yahoo.com',
-        mainDomain: 'yahoo.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonClean.NoMatchedExpression);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return false for youtube.com', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'youtube.com',
-        mainDomain: 'youtube.com',
-      };
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.MatchedExpression);
-      expect(result.cleanCookie).toBe(false);
-    });
-
-    it('should return true for sub.youtube.com', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'sub.youtube.com',
-        mainDomain: 'youtube.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonClean.NoMatchedExpression);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return false for google.com', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'google.com',
-        mainDomain: 'google.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.MatchedExpression);
-      expect(result.cleanCookie).toBe(false);
-    });
-
-    it('should return true for google.com in Personal', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'google.com',
-        mainDomain: 'google.com',
-        storeId: 'firefox-container-1',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonClean.NoMatchedExpression);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return false for example.com because of opentab', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'example.com',
-        mainDomain: 'example.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.OpenTabs);
-      expect(result.cleanCookie).toBe(false);
-    });
-
-    it('should return false for sub.example.com', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'sub.example.com',
-        mainDomain: 'example.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.OpenTabs);
-      expect(result.cleanCookie).toBe(false);
+    const cases: [
+      string,
+      string,
+      ReasonClean | ReasonKeep,
+      Partial<CookiePropertiesCleanup>?,
+      Partial<CleanupPropertiesInternal>?,
+    ][] = [
+      ['an unlisted site', 'yahoo.com', ReasonClean.NoMatchedExpression],
+      ['a white site', 'youtube.com', ReasonKeep.MatchedExpression],
+      [
+        'a subdomain the expression does not cover',
+        'sub.youtube.com',
+        ReasonClean.NoMatchedExpression,
+      ],
+      ['a grey site', 'google.com', ReasonKeep.MatchedExpression],
+      [
+        'a site that is only listed in another container',
+        'google.com',
+        ReasonClean.NoMatchedExpression,
+        inContainer,
+      ],
+      ['an open site', 'example.com', ReasonKeep.OpenTabs],
+      ['a subdomain of an open site', 'sub.example.com', ReasonKeep.OpenTabs],
+      [
+        'an open site while open tabs are ignored',
+        'sub.example.com',
+        ReasonClean.NoMatchedExpression,
+        {},
+        { ignoreOpenTabs: true, openTabDomains: {} },
+      ],
+      [
+        'a grey site at a restart',
+        'facebook.com',
+        ReasonClean.StartupCleanupAndGreyList,
+        inContainer,
+        restart,
+      ],
+      [
+        'an unlisted site at a restart',
+        'nomatch.com',
+        ReasonClean.StartupNoMatchedExpression,
+        {},
+        restart,
+      ],
+      [
+        'a cookie name to keep',
+        'examplewithcookiename.com',
+        ReasonKeep.MatchedExpression,
+        { name: 'in-cookie-names' },
+      ],
+      [
+        'a cookie name not to keep',
+        'examplewithcookiename.com',
+        ReasonClean.MatchedExpressionButNoCookieName,
+        { name: 'not-in-cookie-names' },
+      ],
+      [
+        'any cookie name while all cookies are kept',
+        'example-with-cookie-name-clean-all-cookies-true.com',
+        ReasonKeep.MatchedExpression,
+        { name: 'not-in-cookie-names' },
+      ],
+      [
+        'a cookie name to keep on a grey site at a restart',
+        'examplewithcookiename.com',
+        ReasonKeep.MatchedExpression,
+        { ...inContainer, name: 'in-cookie-names' },
+        restart,
+      ],
+      [
+        'a cookie name not to keep on a grey site at a restart',
+        'examplewithcookiename.com',
+        ReasonClean.StartupCleanupAndGreyList,
+        { ...inContainer, name: 'not-in-cookie-names' },
+        restart,
+      ],
+      [
+        'a visited white site that cleans site data',
+        'youtube.com',
+        ReasonClean.CADSiteDataCookie,
+        visited,
+      ],
+      [
+        'a visited grey site at a restart',
+        'google.com',
+        ReasonClean.CADSiteDataCookieRestart,
+        visited,
+        restart,
+      ],
+      [
+        'a visited grey site that cleans site data',
+        'restart.clean',
+        ReasonClean.CADSiteDataCookie,
+        visited,
+      ],
+      [
+        'a visited grey site without a list of site data',
+        'restart.clean.all',
+        ReasonKeep.MatchedExpression,
+        visited,
+      ],
+      [
+        'a visited grey site that keeps all site data',
+        'another.restart.clean.all',
+        ReasonKeep.MatchedExpression,
+        visited,
+      ],
+      [
+        'an embedded cookie whose page is open',
+        'pay.com',
+        ReasonKeep.OpenTabs,
+        { partitionKey: { topLevelSite: 'https://example.com' } },
+      ],
+      [
+        'an embedded cookie whose page is closed',
+        'example.com',
+        ReasonClean.NoMatchedExpression,
+        { partitionKey: { topLevelSite: 'https://closed.com' } },
+      ],
+    ];
+    it.each(
+      cases.map(
+        ([name, hostname, reason, cookie = {}, properties = {}]) =>
+          [name, hostname, reason, cookie, properties] as const,
+      ),
+    )('%s (%s): %s', (_, hostname, reason, cookie, properties) => {
+      const result = check(hostname, cookie, properties);
+      expect(result.reason).toBe(reason);
+      expect(result.cleanCookie).toBe(
+        Object.values<string>(ReasonClean).includes(reason),
+      );
     });
 
     it.each([
-      ['keep', 'pay.com', 'https://example.com', ReasonKeep.OpenTabs],
-      [
-        'clean',
-        'example.com',
-        'https://closed.com',
-        ReasonClean.NoMatchedExpression,
-      ],
+      ['yahoo.com', false, ReasonClean.ExpiredCookie],
+      ['youtube.com', false, ReasonClean.ExpiredCookie],
+      ['youtube.com', true, ReasonClean.ExpiredCookieRestart],
     ])(
-      'should %s a cookie of %s embedded in %s, by whether that page is open',
-      (_, hostname, topLevelSite, reason) => {
-        const result = isSafeToClean(
-          sampleState,
-          {
-            ...mockCookie,
-            hostname,
-            mainDomain: hostname,
-            partitionKey: { topLevelSite },
-          },
-          cleanupProperties,
+      'should clean an expired cookie of %s (restart: %s)',
+      (hostname, greyCleanup, reason) => {
+        const result = check(
+          hostname,
+          { expirationDate: 12345, session: false },
+          { greyCleanup },
+          expiredState,
         );
         expect(result.reason).toBe(reason);
+        expect(result.cleanCookie).toBe(true);
+        expect(result.expression).toBe(
+          hostname === 'youtube.com' ? whiteListYoutube : undefined,
+        );
       },
     );
 
-    it('should return true for sub.example.com because tabs were ignored', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'sub.example.com',
-        mainDomain: 'example.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-        ignoreOpenTabs: true,
-        openTabDomains: {},
+    it('should not take a session cookie for an expired one', () => {
+      expect(check('sub.google.com', {}, {}, expiredState)).toMatchObject({
+        cleanCookie: false,
+        reason: ReasonKeep.MatchedExpression,
       });
-      expect(result.reason).toBe(ReasonClean.NoMatchedExpression);
-      expect(result.cleanCookie).toBe(true);
     });
 
-    it('should return true for Facebook in Personal onStartup with Facebook in the Greylist', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'facebook.com',
-        mainDomain: 'facebook.com',
-        storeId: 'firefox-container-1',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-        greyCleanup: true,
-      });
-      expect(result.reason).toBe(ReasonClean.StartupCleanupAndGreyList);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return true for startup cleanup and no matched expression', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'nomatch.com',
-        mainDomain: 'nomatch.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-        greyCleanup: true,
-      });
-      expect(result.reason).toBe(ReasonClean.StartupNoMatchedExpression);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return false for examplewithcookiename.com because it has a cookie name in the list (keepAllCookies: false)', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'examplewithcookiename.com',
-        mainDomain: 'examplewithcookiename.com',
-        name: 'in-cookie-names',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.MatchedExpression);
-      expect(result.cleanCookie).toBe(false);
-    });
-
-    it('should return true for examplewithcookiename.com because it does not have a cookie name in the list (keepAllCookies: false)', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'examplewithcookiename.com',
-        mainDomain: 'examplewithcookiename.com',
-        name: 'not-in-cookie-names',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonClean.MatchedExpressionButNoCookieName);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return false for example-with-cookie-name-clean-all-cookies-true.com because of (keepAllCookies: true)', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'example-with-cookie-name-clean-all-cookies-true.com',
-        mainDomain: 'example-with-cookie-name-clean-all-cookies-true.com',
-        name: 'not-in-cookie-names',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.MatchedExpression);
-      expect(result.cleanCookie).toBe(false);
-    });
-
-    it('should return false for examplewithcookiename.com because it has a cookie name in the list (Startup)', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'examplewithcookiename.com',
-        mainDomain: 'examplewithcookiename.com',
-        name: 'in-cookie-names',
-        storeId: 'firefox-container-1',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-        greyCleanup: true,
-      });
-      expect(result.reason).toBe(ReasonKeep.MatchedExpression);
-      expect(result.cleanCookie).toBe(false);
-    });
-
-    it('should return true for examplewithcookiename.com because it does not have a cookie name in the list (Startup)', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'examplewithcookiename.com',
-        mainDomain: 'examplewithcookiename.com',
-        name: 'not-in-cookie-names',
-        storeId: 'firefox-container-1',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-        greyCleanup: true,
-      });
-      expect(result.reason).toBe(ReasonClean.StartupCleanupAndGreyList);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return true for expired cookie if cleanExpiredCookies is enabled', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        expirationDate: 12345,
-        session: false,
-      };
-
-      const result = isSafeToClean(
-        expiredState,
-        cookieProperty,
-        cleanupProperties,
-      );
-      expect(result.reason).toBe(ReasonClean.ExpiredCookie);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return false for session cookie if cleanExpiredCookies is enabled', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'sub.google.com',
-        mainDomain: 'google.com',
-      };
-
-      const result = isSafeToClean(expiredState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.MatchedExpression);
-      expect(result.cleanCookie).toBe(false);
-    });
-
-    it('should include cleanSiteData if expired cookie matched an expression', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'youtube.com',
-        mainDomain: 'youtube.com',
-        expirationDate: 12345,
-        session: false,
-      };
-      const result = isSafeToClean(
-        expiredState,
-        cookieProperty,
-        cleanupProperties,
-      );
-      expect(result.reason).toBe(ReasonClean.ExpiredCookie);
-      expect(result.expression?.cleanSiteData).not.toBeUndefined();
-    });
-
-    it('should include cleanSiteData if expired cookie matched an expression on restart cleanup', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        hostname: 'youtube.com',
-        mainDomain: 'youtube.com',
-        expirationDate: 12345,
-        session: false,
-      };
-      const result = isSafeToClean(expiredState, cookieProperty, {
-        ...cleanupProperties,
-        greyCleanup: true,
-      });
-      expect(result.reason).toBe(ReasonClean.ExpiredCookieRestart);
-      expect(result.expression?.cleanSiteData).not.toBeUndefined();
-    });
-
-    it('should return true if cookie was created through CAD with matching WHITE expression and at least one browsingData type for cleanup', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        name: CADCOOKIENAME,
-        hostname: 'youtube.com',
-        mainDomain: 'youtube.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonClean.CADSiteDataCookie);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return true if cookie was created through CAD with matching GREY expression and at least one browsingData type for cleanup and is browser restart', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        name: CADCOOKIENAME,
-        hostname: 'google.com',
-        mainDomain: 'google.com',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-        greyCleanup: true,
-      });
-      expect(result.reason).toBe(ReasonClean.CADSiteDataCookieRestart);
-      expect(result.cleanCookie).toBe(true);
-    });
-
-    it('should return true if cookie was created through CAD with matching GREY expression and at least one browsingData type for instant cleanup (unchecked) but not during browser restart', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        name: CADCOOKIENAME,
-        hostname: 'restart.clean',
-        mainDomain: 'restart.clean',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonClean.CADSiteDataCookie);
-      expect(result.cleanCookie).toBe(true);
-    });
-    it('should return false if cookie was created through CAD with matching GREY expression and none of the browsing data types are unchecked and is not browser restart', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        name: CADCOOKIENAME,
-        hostname: 'restart.clean.all',
-        mainDomain: 'restart.clean.all',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.MatchedExpression);
-      expect(result.cleanCookie).toBe(false);
-    });
-    it('should return false if cookie was created through CAD with matching GREY expression and an empty "cleanSiteData" array and is not browser restart', () => {
-      const cookieProperty = {
-        ...mockCookie,
-        name: CADCOOKIENAME,
-        hostname: 'another.restart.clean.all',
-        mainDomain: 'another.restart.clean.all',
-      };
-
-      const result = isSafeToClean(sampleState, cookieProperty, {
-        ...cleanupProperties,
-      });
-      expect(result.reason).toBe(ReasonKeep.MatchedExpression);
-      expect(result.cleanCookie).toBe(false);
-    });
-
-    it('should skip cadLog when debug mode is disabled', () => {
-      spyLib.cadLog.mockClear();
-      isSafeToClean(sampleState, mockCookie, cleanupProperties);
+    it('should log the reason without the cookie value, and only in debug mode', () => {
+      check('yahoo.com');
       expect(spyLib.cadLog).not.toHaveBeenCalled();
-    });
-
-    it('should log via cadLog when debug mode is enabled across clean reasons', () => {
-      const debugState = {
-        ...expiredState,
-        settings: {
-          ...expiredState.settings,
-          [SettingID.DEBUG_MODE]: { name: SettingID.DEBUG_MODE, value: true },
-        },
-      };
-      spyLib.cadLog.mockClear();
-      // CAD cookie
-      isSafeToClean(
-        debugState,
+      check(
+        'yahoo.com',
+        {},
+        {},
         {
-          ...mockCookie,
-          name: CADCOOKIENAME,
-          hostname: 'youtube.com',
-          mainDomain: 'youtube.com',
+          ...sampleState,
+          settings: {
+            ...sampleState.settings,
+            [SettingID.DEBUG_MODE]: { name: SettingID.DEBUG_MODE, value: true },
+          },
         },
-        cleanupProperties,
       );
-      // Expired cookie
-      isSafeToClean(
-        debugState,
-        { ...mockCookie, expirationDate: 12345, session: false },
-        cleanupProperties,
-      );
-      // Startup unmatched
-      isSafeToClean(
-        debugState,
-        { ...mockCookie, hostname: 'nomatch.com', mainDomain: 'nomatch.com' },
-        { ...cleanupProperties, greyCleanup: true },
-      );
-      // Startup greylist
-      isSafeToClean(
-        debugState,
-        {
-          ...mockCookie,
-          hostname: 'facebook.com',
-          mainDomain: 'facebook.com',
-          storeId: 'firefox-container-1',
-        },
-        { ...cleanupProperties, greyCleanup: true },
-      );
-      // Unchecked cookie name
-      isSafeToClean(
-        debugState,
-        {
-          ...mockCookie,
-          hostname: 'examplewithcookiename.com',
-          mainDomain: 'examplewithcookiename.com',
-          name: 'other',
-        },
-        cleanupProperties,
-      );
-      expect(spyLib.cadLog).toHaveBeenCalled();
+      expect(spyLib.cadLog.mock.calls[0][0]).toMatchObject({
+        msg: expect.stringContaining(ReasonClean.NoMatchedExpression),
+        x: { cookie: { value: '***' } },
+      });
     });
   });
 
@@ -2673,48 +2258,22 @@ describe('CleanupService', () => {
       });
     });
 
-    it('should return empty object if ignoreOpenTabs is true and cleanDiscardedTabs is false', () => {
-      return returnContainersOfOpenTabDomains(true, false).then((results) => {
-        expect(Object.keys(results).length).toEqual(0);
-        return Promise.resolve();
+    it('should return empty object if ignoreOpenTabs is true and cleanDiscardedTabs is false', async () => {
+      expect(await returnContainersOfOpenTabDomains(true, false)).toEqual({});
+    });
+
+    it('should group the open sites by cookie store', async () => {
+      expect(await returnContainersOfOpenTabDomains(false, false)).toEqual({
+        '0': ['chrome.link'],
+        '1': ['incognitochrome.link'],
+        'firefox-container-1': ['domain.com', 'discarded.net'],
+        'firefox-default': ['google.com', 'facebook.com', 'domain.com'],
       });
     });
 
-    it('sort tab query result accordingly, cleanDiscardedTabs is false', () => {
-      return returnContainersOfOpenTabDomains(false, false).then((results) => {
-        expect(Object.keys(results).length).toBe(4);
-
-        expect(results['firefox-default']).toHaveLength(3);
-        expect(results['firefox-default']).toEqual([
-          'google.com',
-          'facebook.com',
-          'domain.com',
-        ]);
-        expect(results['firefox-container-1']).toHaveLength(2);
-        expect(results['firefox-container-1']).toEqual([
-          'domain.com',
-          'discarded.net',
-        ]);
-
-        // Chrome Regular cookieStore.
-        expect(results['0']).toHaveLength(1);
-        expect(results['0']).toEqual(['chrome.link']);
-
-        // Chrome Incognito cookieStore.
-        expect(results['1']).toHaveLength(1);
-        expect(results['1']).toEqual(['incognitochrome.link']);
-        return Promise.resolve();
-      });
-    });
-
-    it('should not have discarded.net in firefox-container-1/Personal when cleanDiscardedTabs is true', () => {
-      return returnContainersOfOpenTabDomains(false, true).then((results) => {
-        expect(
-          results['firefox-container-1'] &&
-            results['firefox-container-1'].includes('discarded.net'),
-        ).toBe(false);
-        return Promise.resolve();
-      });
+    it('should leave out discarded tabs when cleanDiscardedTabs is true', async () => {
+      const results = await returnContainersOfOpenTabDomains(false, true);
+      expect(results['firefox-container-1']).toEqual(['domain.com']);
     });
   });
 });
