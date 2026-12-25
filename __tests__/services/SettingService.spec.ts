@@ -50,10 +50,6 @@ class TestStore extends StoreUser {
     StoreUser.store.dispatch(updateSettings(settings));
   }
 
-  public static subscribe() {
-    return StoreUser.store.subscribe(SettingService.onSettingsChange);
-  }
-
   public static changeLists(lists: StoreIdToExpressionList) {
     StoreUser.store.dispatch(clearExpressionsUI(lists));
   }
@@ -199,13 +195,11 @@ describe('SettingService', () => {
       TestSettingService.setIsInitialized(false);
       await SettingService.onSettingsChange();
       global.browser.browsingData.remove.mockClear();
-      const unsubscribe = TestStore.subscribe();
       TestStore.importSettings([
         { name: SettingID.CLEANUP_LOCALSTORAGE, value: true },
         { name: SettingID.SITEDATA_EMPTY_ON_ENABLE, value: false },
       ]);
       await SettingService.onSettingsChange();
-      unsubscribe();
       expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
     });
     it('should apply the other changes when existing site data cannot be cleared', async () => {
