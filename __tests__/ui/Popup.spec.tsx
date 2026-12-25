@@ -17,6 +17,7 @@ import {
   FIREFOX,
   ports,
   renderWithStore,
+  waitForCall,
 } from './renderWithStore';
 
 const flash = jest
@@ -160,7 +161,7 @@ describe('site header', () => {
     for (let i = 0; i < 5; i++) {
       ports[0].send({ cookieUpdated: true });
     }
-    await waitFor(() =>
+    await waitForCall(() =>
       expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1),
     );
     // Additional bursts while cookies.getAll is awaiting still coalesce.
@@ -171,7 +172,7 @@ describe('site header', () => {
     await waitFor(() =>
       expect(document.getElementById('CADCookieCount')?.textContent).toBe('3'),
     );
-    await waitFor(() =>
+    await waitForCall(() =>
       expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2),
     );
 
@@ -202,7 +203,7 @@ describe('site header', () => {
     });
 
     ports[0].send({ cookieUpdated: true });
-    await waitFor(() =>
+    await waitForCall(() =>
       expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1),
     );
     ports[0].send({ cookieUpdated: true });
@@ -302,7 +303,7 @@ describe('cleaning options', () => {
       payload: { greyCleanup: false, ignoreOpenTabs: true },
       type: ReduxConstants.COOKIE_CLEANUP,
     });
-    await waitFor(() =>
+    await waitForCall(() =>
       expect(flash).toHaveBeenCalledWith(cleanButtons(), true),
     );
   });
@@ -320,7 +321,7 @@ describe('cleaning options', () => {
       const activeTab = tab('https://example.com/');
       const { store } = renderWithStore(<App initialTab={activeTab} />);
       fireEvent.click(screen.getByText(`manualCleanSiteData${type}`));
-      await waitFor(() =>
+      await waitForCall(() =>
         expect(flash).toHaveBeenCalledWith(cleanButtons(), true),
       );
 

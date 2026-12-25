@@ -8,7 +8,7 @@
  * pages see the background's store. Importing this file also installs browser
  * mock defaults and fails any test that logs console.error.
  */
-import { render } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import type * as React from 'react';
 import { Provider } from 'react-redux';
 import { applyMiddleware, legacy_createStore, Middleware } from 'redux';
@@ -91,6 +91,13 @@ const assertBridgeAction: Middleware = () => (next) => (action) => {
   }
   return next(action);
 };
+
+/**
+ * Waits until a mock has been called. A call does not change the page, so
+ * waitFor would only notice it at its next check, 50 ms later by default.
+ */
+export const waitForCall = (check: () => void): Promise<void> =>
+  waitFor(check, { interval: 1 });
 
 interface Options {
   state?: Partial<State>;
