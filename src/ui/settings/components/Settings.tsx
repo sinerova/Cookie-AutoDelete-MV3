@@ -36,6 +36,7 @@ import IconButton from '../../common_components/IconButton';
 import SelectInput from '../../common_components/SelectInput';
 import { normalizeTheme } from '../../theme';
 import { downloadObjectAsJSON, isJsonFile } from '../../UILibs';
+import ResultBanner from './ResultBanner';
 import SettingsTooltip from './SettingsTooltip';
 
 const styles = {
@@ -219,6 +220,25 @@ class Settings extends React.Component<SettingProps> {
   public render() {
     const { cache, onResetButtonClick, onUpdateSetting, settings } = this.props;
     const { error, success } = this.state;
+    // Firefox for Android has no support for the options that need this.
+    const isDesktop = isFirefoxNotAndroid(cache) || isChrome(cache);
+    const checkbox = (
+      id: SettingID,
+      text: string,
+      helpAnchor: string,
+      note?: React.ReactNode,
+    ) => (
+      <div className="mb-2" key={id}>
+        <CheckboxSetting
+          inline={true}
+          settingObject={settings[id]}
+          text={text}
+          updateSetting={onUpdateSetting}
+        />
+        <SettingsTooltip hrefURL={helpAnchor} />
+        {note}
+      </div>
+    );
     return (
       <div>
         <h1>{browser.i18n.getMessage('settingsText')}</h1>
@@ -271,38 +291,26 @@ class Settings extends React.Component<SettingProps> {
           </div>
         </div>
         <br />
-        {error !== '' ? (
-          <div
-            onClick={() => this.setState({ error: '' })}
-            className="row alert alert-danger alertPreWrap"
-          >
-            {error}
-          </div>
-        ) : (
-          ''
-        )}
-        {success !== '' ? (
-          <div
-            onClick={() => this.setState({ success: '' })}
-            className="row alert alert-success alertPreWrap"
-          >
-            {browser.i18n.getMessage('successText')} {success}
-          </div>
-        ) : (
-          ''
-        )}
+        <ResultBanner
+          kind="danger"
+          onDismiss={() => this.setState({ error: '' })}
+          text={error}
+        />
+        <ResultBanner
+          kind="success"
+          onDismiss={() => this.setState({ success: '' })}
+          text={
+            success && `${browser.i18n.getMessage('successText')} ${success}`
+          }
+        />
 
         <fieldset>
           <legend>{browser.i18n.getMessage('settingGroupAutoClean')}</legend>
-          <div className="mb-2">
-            <CheckboxSetting
-              text={browser.i18n.getMessage('activeModeText')}
-              inline={true}
-              settingObject={settings[SettingID.ACTIVE_MODE]}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip hrefURL={'#enable-automatic-cleaning'} />
-          </div>
+          {checkbox(
+            SettingID.ACTIVE_MODE,
+            browser.i18n.getMessage('activeModeText'),
+            '#enable-automatic-cleaning',
+          )}
           <div className="mb-2">
             <input
               id="delayBeforeClean"
@@ -338,57 +346,31 @@ class Settings extends React.Component<SettingProps> {
             </label>
             <SettingsTooltip hrefURL={'#delay-before-automatic-cleaning'} />
           </div>
-          <div className="mb-2">
-            <CheckboxSetting
-              text={browser.i18n.getMessage('cleanDiscardedText')}
-              settingObject={settings[SettingID.CLEAN_DISCARDED]}
-              inline={true}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip
-              hrefURL={'#enable-cleanup-for-discardedunloaded-tabs'}
-            />
-          </div>
-          <div className="mb-2">
-            <CheckboxSetting
-              text={browser.i18n.getMessage('cleanupDomainChangeText')}
-              settingObject={settings[SettingID.CLEAN_DOMAIN_CHANGE]}
-              inline={true}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip hrefURL={'#enable-cleanup-on-domain-change'} />
-          </div>
-          <div className="mb-2">
-            <CheckboxSetting
-              text={browser.i18n.getMessage(SettingID.ENABLE_GREYLIST)}
-              settingObject={settings[SettingID.ENABLE_GREYLIST]}
-              inline={true}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip
-              hrefURL={'#enable-greylist-cleanup-on-browser-restart'}
-            />
-          </div>
-          <div className="mb-2">
-            <CheckboxSetting
-              text={browser.i18n.getMessage('cookieCleanUpOnStartText')}
-              settingObject={settings[SettingID.CLEAN_OPEN_TABS_STARTUP]}
-              inline={true}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip
-              hrefURL={'#clean-cookies-from-open-tabs-on-startup'}
-            />
-          </div>
-          <div className="mb-2">
-            <CheckboxSetting
-              settingObject={settings[SettingID.CLEAN_EXPIRED]}
-              inline={true}
-              text={browser.i18n.getMessage('cleanExpiredCookiesText')}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip hrefURL={'#clean-all-expired-cookies'} />
-          </div>
+          {checkbox(
+            SettingID.CLEAN_DISCARDED,
+            browser.i18n.getMessage('cleanDiscardedText'),
+            '#enable-cleanup-for-discardedunloaded-tabs',
+          )}
+          {checkbox(
+            SettingID.CLEAN_DOMAIN_CHANGE,
+            browser.i18n.getMessage('cleanupDomainChangeText'),
+            '#enable-cleanup-on-domain-change',
+          )}
+          {checkbox(
+            SettingID.ENABLE_GREYLIST,
+            browser.i18n.getMessage(SettingID.ENABLE_GREYLIST),
+            '#enable-greylist-cleanup-on-browser-restart',
+          )}
+          {checkbox(
+            SettingID.CLEAN_OPEN_TABS_STARTUP,
+            browser.i18n.getMessage('cookieCleanUpOnStartText'),
+            '#clean-cookies-from-open-tabs-on-startup',
+          )}
+          {checkbox(
+            SettingID.CLEAN_EXPIRED,
+            browser.i18n.getMessage('cleanExpiredCookiesText'),
+            '#clean-all-expired-cookies',
+          )}
         </fieldset>
         <hr />
         <fieldset>
@@ -401,24 +383,16 @@ class Settings extends React.Component<SettingProps> {
           </div>
         </fieldset>
         <hr />
-        {(isFirefoxNotAndroid(cache) || isChrome(cache)) && (
+        {isDesktop && (
           <fieldset>
             <legend>
               {browser.i18n.getMessage('settingGroupOtherBrowsing')}
             </legend>
-            <div className="mb-2">
-              <CheckboxSetting
-                text={browser.i18n.getMessage('siteDataEmptyOnEnable')}
-                settingObject={settings[SettingID.SITEDATA_EMPTY_ON_ENABLE]}
-                inline={true}
-                updateSetting={(payload) => onUpdateSetting(payload)}
-              />
-              <SettingsTooltip
-                hrefURL={
-                  '#clean-existing-data-for-newly-enabled-browsing-data-types'
-                }
-              />
-            </div>
+            {checkbox(
+              SettingID.SITEDATA_EMPTY_ON_ENABLE,
+              browser.i18n.getMessage('siteDataEmptyOnEnable'),
+              '#clean-existing-data-for-newly-enabled-browsing-data-types',
+            )}
             <div
               className={`alert alert-${
                 settings[SettingID.SITEDATA_EMPTY_ON_ENABLE].value === true
@@ -436,126 +410,69 @@ class Settings extends React.Component<SettingProps> {
             </div>
             {SITEDATATYPES.map((siteData) => {
               const name = siteDataToBrowser(siteData);
-              return (
-                <div className="mb-2" key={siteData}>
-                  <CheckboxSetting
-                    text={browser.i18n.getMessage(`${name}CleanupText`)}
-                    settingObject={settings[`${name}Cleanup` as SettingID]}
-                    inline={true}
-                    updateSetting={(payload) => onUpdateSetting(payload)}
-                  />
-                  <SettingsTooltip
-                    hrefURL={'#other-browsing-data-cleanup-options'}
-                  />
-                </div>
+              return checkbox(
+                `${name}Cleanup` as SettingID,
+                browser.i18n.getMessage(`${name}CleanupText`),
+                '#other-browsing-data-cleanup-options',
               );
             })}
           </fieldset>
         )}
-        {(isFirefoxNotAndroid(cache) || isChrome(cache)) && <hr />}
+        {isDesktop && <hr />}
         <fieldset>
           <legend>{browser.i18n.getMessage('settingGroupExtension')}</legend>
           {isFirefoxNotAndroid(cache) && (
-            <div className="mb-2">
+            <>
               <div className="alert alert-warning">
                 {browser.i18n.getMessage('containerSiteDataWarning')}
               </div>
-              <CheckboxSetting
-                text={browser.i18n.getMessage(
-                  'contextualIdentitiesEnabledText',
-                )}
-                settingObject={settings[SettingID.CONTEXTUAL_IDENTITIES]}
-                inline={true}
-                updateSetting={(payload) => onUpdateSetting(payload)}
-              />
-              <SettingsTooltip
-                hrefURL={'#enable-support-for-firefoxs-container-tabs'}
-              />
-            </div>
+              {checkbox(
+                SettingID.CONTEXTUAL_IDENTITIES,
+                browser.i18n.getMessage('contextualIdentitiesEnabledText'),
+                '#enable-support-for-firefoxs-container-tabs',
+              )}
+            </>
           )}
           {isFirefoxNotAndroid(cache) &&
-            settings[SettingID.CONTEXTUAL_IDENTITIES].value && (
-              <div className="mb-2">
-                <CheckboxSetting
-                  text={browser.i18n.getMessage(
-                    'contextualIdentitiesAutoRemoveText',
-                  )}
-                  settingObject={
-                    settings[SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE]
-                  }
-                  inline={true}
-                  updateSetting={(payload) => onUpdateSetting(payload)}
-                />
-                <SettingsTooltip
-                  hrefURL={
-                    '#enable-automatic-removal-of-expression-list-when-its-container-is-removed'
-                  }
-                />
-              </div>
+            settings[SettingID.CONTEXTUAL_IDENTITIES].value &&
+            checkbox(
+              SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE,
+              browser.i18n.getMessage('contextualIdentitiesAutoRemoveText'),
+              '#enable-automatic-removal-of-expression-list-when-its-container-is-removed',
             )}
-          <div className="mb-2">
-            <CheckboxSetting
-              text={browser.i18n.getMessage('enableCleanupLogText')}
-              settingObject={settings[SettingID.STAT_LOGGING]}
-              inline={true}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip hrefURL={'#enable-cleanup-log-and-counter'} />
-            {settings[SettingID.STAT_LOGGING].value && (
+          {checkbox(
+            SettingID.STAT_LOGGING,
+            browser.i18n.getMessage('enableCleanupLogText'),
+            '#enable-cleanup-log-and-counter',
+            settings[SettingID.STAT_LOGGING].value && (
               <div className="alert alert-warning">
                 {browser.i18n.getMessage('noPrivateLogging')}
               </div>
-            )}
-          </div>
-          {(!isFirefox(cache) || isFirefoxNotAndroid(cache)) && (
-            <div className="mb-2">
-              <CheckboxSetting
-                text={browser.i18n.getMessage('showNumberOfCookiesInIconText')}
-                settingObject={settings[SettingID.NUM_COOKIES_ICON]}
-                inline={true}
-                updateSetting={(payload) => onUpdateSetting(payload)}
-              />
-              <SettingsTooltip
-                hrefURL={'#show-number-of-cookies-for-that-domain'}
-              />
-            </div>
+            ),
           )}
-          {(!isFirefox(cache) || isFirefoxNotAndroid(cache)) &&
-            settings[SettingID.NUM_COOKIES_ICON].value === true && (
-              <div className="mb-2">
-                <CheckboxSetting
-                  text={browser.i18n.getMessage(SettingID.KEEP_DEFAULT_ICON)}
-                  settingObject={settings[SettingID.KEEP_DEFAULT_ICON]}
-                  inline={true}
-                  updateSetting={(payload) => onUpdateSetting(payload)}
-                />
-                <SettingsTooltip
-                  hrefURL={'#keep-default-icon-on-all-list-types'}
-                />
-              </div>
+          {isDesktop &&
+            checkbox(
+              SettingID.NUM_COOKIES_ICON,
+              browser.i18n.getMessage('showNumberOfCookiesInIconText'),
+              '#show-number-of-cookies-for-that-domain',
             )}
-          <div className="mb-2">
-            <CheckboxSetting
-              text={browser.i18n.getMessage('notifyCookieCleanUpText')}
-              settingObject={settings[SettingID.NOTIFY_AUTO]}
-              inline={true}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip
-              hrefURL={'#show-notification-after-automatic-cleanup'}
-            />
-          </div>
-          <div className="mb-2">
-            <CheckboxSetting
-              inline={true}
-              settingObject={settings[SettingID.NOTIFY_MANUAL]}
-              text={browser.i18n.getMessage('manualNotificationsText')}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip
-              hrefURL={'#show-notification-from-manual-site-data-cleanups'}
-            />
-          </div>
+          {isDesktop &&
+            settings[SettingID.NUM_COOKIES_ICON].value === true &&
+            checkbox(
+              SettingID.KEEP_DEFAULT_ICON,
+              browser.i18n.getMessage(SettingID.KEEP_DEFAULT_ICON),
+              '#keep-default-icon-on-all-list-types',
+            )}
+          {checkbox(
+            SettingID.NOTIFY_AUTO,
+            browser.i18n.getMessage('notifyCookieCleanUpText'),
+            '#show-notification-after-automatic-cleanup',
+          )}
+          {checkbox(
+            SettingID.NOTIFY_MANUAL,
+            browser.i18n.getMessage('manualNotificationsText'),
+            '#show-notification-from-manual-site-data-cleanups',
+          )}
           <div className="mb-2">
             <SelectInput
               numSize={9}
@@ -564,23 +481,15 @@ class Settings extends React.Component<SettingProps> {
               text={`${browser.i18n.getMessage(
                 'secondsText',
               )} ${browser.i18n.getMessage('notifyCookieCleanupDelayText')}`}
-              updateSetting={(payload) => {
-                onUpdateSetting(payload);
-              }}
+              updateSetting={onUpdateSetting}
             />
             <SettingsTooltip hrefURL={'#duration-for-notifications'} />
           </div>
-          <div className="mb-2">
-            <CheckboxSetting
-              text={browser.i18n.getMessage(SettingID.ENABLE_NEW_POPUP)}
-              settingObject={settings[SettingID.ENABLE_NEW_POPUP]}
-              inline={true}
-              updateSetting={(payload) => onUpdateSetting(payload)}
-            />
-            <SettingsTooltip
-              hrefURL={'#enable-popup-when-new-version-is-released'}
-            />
-          </div>
+          {checkbox(
+            SettingID.ENABLE_NEW_POPUP,
+            browser.i18n.getMessage(SettingID.ENABLE_NEW_POPUP),
+            '#enable-popup-when-new-version-is-released',
+          )}
           <div className="mb-2 d-flex align-items-center flex-wrap gap-2">
             <span id="themeLabel">{browser.i18n.getMessage('themeText')}</span>
             <div
@@ -619,7 +528,7 @@ class Settings extends React.Component<SettingProps> {
               numStart={10}
               settingObject={settings[SettingID.SIZE_POPUP]}
               text={browser.i18n.getMessage('sizePopupText')}
-              updateSetting={(payload) => onUpdateSetting(payload)}
+              updateSetting={onUpdateSetting}
             />
             <SettingsTooltip hrefURL={'#size-of-popup'} />
           </div>
@@ -629,33 +538,22 @@ class Settings extends React.Component<SettingProps> {
               numStart={10}
               settingObject={settings[SettingID.SIZE_SETTING]}
               text={browser.i18n.getMessage('sizeSettingText')}
-              updateSetting={(payload) => {
-                onUpdateSetting(payload);
-              }}
+              updateSetting={onUpdateSetting}
             />
             <SettingsTooltip hrefURL={'#size-of-setting'} />
           </div>
-          {(isFirefoxNotAndroid(cache) || isChrome(cache)) && (
-            <div className="mb-2">
-              <CheckboxSetting
-                text={browser.i18n.getMessage('enableContextMenus')}
-                settingObject={settings[SettingID.CONTEXT_MENUS]}
-                inline={true}
-                updateSetting={(payload) => onUpdateSetting(payload)}
-              />
-              <SettingsTooltip hrefURL={'#enable-context-menus'} />
-            </div>
-          )}
-          {(isFirefoxNotAndroid(cache) || isChrome(cache)) && (
-            <div className="mb-2">
-              <CheckboxSetting
-                text={browser.i18n.getMessage(SettingID.DEBUG_MODE)}
-                settingObject={settings[SettingID.DEBUG_MODE]}
-                inline={true}
-                updateSetting={(payload) => onUpdateSetting(payload)}
-              />
-              <SettingsTooltip hrefURL={'#debug-mode'} />
-              {settings[SettingID.DEBUG_MODE].value && (
+          {isDesktop &&
+            checkbox(
+              SettingID.CONTEXT_MENUS,
+              browser.i18n.getMessage('enableContextMenus'),
+              '#enable-context-menus',
+            )}
+          {isDesktop &&
+            checkbox(
+              SettingID.DEBUG_MODE,
+              browser.i18n.getMessage(SettingID.DEBUG_MODE),
+              '#debug-mode',
+              settings[SettingID.DEBUG_MODE].value && (
                 <div className="alert alert-info">
                   <p>{browser.i18n.getMessage('openDebugMode')}</p>
                   <pre>
@@ -677,9 +575,8 @@ class Settings extends React.Component<SettingProps> {
                     <b>CAD_</b>
                   </p>
                 </div>
-              )}
-            </div>
-          )}
+              ),
+            )}
         </fieldset>
         <br />
         <br />

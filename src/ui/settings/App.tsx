@@ -20,21 +20,13 @@ import ActivityLog from './components/ActivityLog';
 import HostPermissionBanner from '../common_components/HostPermissionBanner';
 import Expressions from './components/Expressions';
 import Settings from './components/Settings';
-import SideBar from './components/SideBar';
+import SideBar, { sideBarTabs } from './components/SideBar';
 import Welcome from './components/Welcome';
-
-const VALID_TABS = new Set([
-  'tabWelcome',
-  'tabSettings',
-  'tabExpressionList',
-  'tabCleanupLog',
-  'tabAbout',
-]);
 
 // The sidebar tab named in the URL hash (settings.html#tabAbout), if valid.
 const tabFromHash = (): string => {
   const hash = window.location.hash.slice(1);
-  return VALID_TABS.has(hash) ? hash : 'tabWelcome';
+  return sideBarTabs.some(({ tabId }) => tabId === hash) ? hash : 'tabWelcome';
 };
 
 interface OwnProps {
