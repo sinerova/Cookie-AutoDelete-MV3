@@ -12,14 +12,15 @@
  */
 import { ListType, SiteDataType } from '../../typings/Enums';
 
-import ipaddr from 'ipaddr.js';
 import * as React from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
 import { updateExpressionUI } from '../../redux/Actions';
+import { prepareCookie } from '../../services/CleanupService';
 import {
-  isChrome,
   CADCOOKIENAME,
+  getMatchedExpressions,
+  isChrome,
   isFirefox,
   isFirefoxNotAndroid,
   normalizeExpression,
@@ -44,18 +45,6 @@ class InitialState {
 }
 
 type ExpressionOptionsProps = OwnProps & DispatchProps & StateProps;
-
-const trimDotAndStar = (str: string) => {
-  const trimmed = str.replace(/^[.*]+|[.*]+$/g, '');
-  if (trimmed === '') return undefined;
-  return trimmed;
-};
-
-const couldBeIpAddress = (domain: string): boolean => {
-  if (!domain) return false;
-  const first = domain.charCodeAt(0);
-  return (first >= 48 && first <= 57) || domain.includes(':');
-};
 
 class ExpressionOptions extends React.PureComponent<
   ExpressionOptionsProps,
@@ -82,83 +71,44 @@ class ExpressionOptions extends React.PureComponent<
   public async getAllCookies() {
     const { cache, expression } = this.props;
     const exp = normalizeExpression(expression.expression);
-    const stateLike = { cache };
-    // Every getAll below passes partitionKey: {} so partitioned cookies are included.
-    let cookies: browser.cookies.CookieProperties[] = [];
-    if (exp.startsWith('/') && exp.endsWith('/')) {
-      // Treat expression as regular expression.  Get all cookies then regex domain.
-      const allCookies = await browser.cookies.getAll(
-        returnOptionalCookieAPIAttributes(stateLike, {
-          partitionKey: {},
-          storeId: this.toPublicStoreId(expression.storeId),
-        }),
+    const getAll = (details: { domain?: string } = {}) =>
+      browser.cookies.getAll(
+        returnOptionalCookieAPIAttributes(
+          { cache },
+          {
+            ...details,
+            // Include partitioned cookies.
+            partitionKey: {},
+            storeId: this.toPublicStoreId(expression.storeId),
+          },
+        ),
       );
+    let cookies: browser.cookies.CookieProperties[];
+    if (exp.startsWith('file:')) {
+      const path = exp.slice(7); // take out file://
       try {
-        if (exp.slice(1).startsWith('file:')) {
-          // Regex with Local Directories
-          const regExp = new RegExp(exp.slice(8, -1)); // take out file://
-          cookies = allCookies.filter(
-            (cookie) => cookie.domain === '' && regExp.test(cookie.path),
-          );
-        } else {
-          const regExp = new RegExp(exp.slice(1, -1));
-          cookies = allCookies.filter((cookie) => regExp.test(cookie.domain));
-        }
-      } catch {
-        cookies = [];
-      }
-    } else if (exp.startsWith('file:')) {
-      const allCookies = await browser.cookies.getAll(
-        returnOptionalCookieAPIAttributes(stateLike, {
-          partitionKey: {},
-          storeId: this.toPublicStoreId(expression.storeId),
-        }),
-      );
-      try {
-        const regExp = new RegExp(exp.slice(7)); // take out file://
-        cookies = allCookies.filter(
+        const regExp = new RegExp(path);
+        cookies = (await getAll()).filter(
           (cookie) => cookie.domain === '' && regExp.test(cookie.path),
         );
       } catch {
         cookies = [];
       }
     } else {
-      let cidrEXP: [ipaddr.IPv4 | ipaddr.IPv6, number];
-      let allCookies;
-      try {
-        // Check if expression was a CIDR Notation
-        cidrEXP = ipaddr.parseCIDR(exp);
-        allCookies = await browser.cookies.getAll(
-          returnOptionalCookieAPIAttributes(stateLike, {
-            partitionKey: {},
-            storeId: this.toPublicStoreId(expression.storeId),
-          }),
+      // The browser can only look up a plain domain. Regular expressions, other
+      // wildcards, IP ranges and IPv6 addresses, which have several notations,
+      // need every cookie of the store.
+      const domain = exp.replace(/^\*\./, '');
+      const found = await getAll(/[*/:]/.test(domain) ? {} : { domain });
+      // Decide like a cleanup does, so the list has exactly the cookies it asks about.
+      const lists = { own: [expression] };
+      cookies = found.filter((cookie) => {
+        const { hostname } = prepareCookie(cookie);
+        return (
+          hostname !== '' &&
+          getMatchedExpressions(lists, 'own', hostname).length > 0
         );
-      } catch {
-        // Not valid CIDR.  Proceed with default fetch.  Also applies to IP Addresses with no CIDR.
-        cookies = await browser.cookies.getAll(
-          returnOptionalCookieAPIAttributes(stateLike, {
-            partitionKey: {},
-            domain: `${trimDotAndStar(exp)}${exp.endsWith('.') ? '.' : ''}`,
-            storeId: this.toPublicStoreId(expression.storeId),
-          }),
-        );
-      }
-      if (allCookies) {
-        cookies = allCookies.filter((cookie) => {
-          if (!couldBeIpAddress(cookie.domain)) {
-            return false;
-          }
-          try {
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ts-ignore Union types of IPv4 and IPv6 not compatible.
-            return ipaddr.parse(cookie.domain).match(cidrEXP);
-          } catch {
-            // Cookie domain is not an IP Address
-            return false;
-          }
-        });
-      }
+      });
     }
     this.setState({ cookies });
   }
