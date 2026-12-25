@@ -168,7 +168,7 @@ export const debugLog = (
 };
 
 /**
- * Create Partial Cookie info for debug
+ * The fields of a tab that are useful in a debug log
  */
 export const createPartialTabInfo = (
   tab: Partial<browser.tabs.Tab>,
@@ -650,20 +650,11 @@ const compileSearchQuery = (input: string): CompiledSearchQuery => {
   return { inputTrim, inputLower, queryRegExp };
 };
 
-const compileSearchRegExp = (exp: string): RegExp | null => {
-  try {
-    return new RegExp(globExpressionToRegExp(exp), 'i');
-  } catch {
-    return null;
-  }
-};
-
 const getSearchRegExp = (
   exp: string,
-  compiled?: CompiledList,
-  index?: number,
+  compiled: CompiledList,
+  index: number,
 ): RegExp | null => {
-  if (!compiled || index === undefined) return compileSearchRegExp(exp);
   let cache = compiled.searchRegExps;
   if (!cache) {
     cache = new Map();
@@ -671,7 +662,12 @@ const getSearchRegExp = (
   }
   const cached = cache.get(index);
   if (cached !== undefined) return cached;
-  const regExp = compileSearchRegExp(exp);
+  let regExp: RegExp | null = null;
+  try {
+    regExp = new RegExp(globExpressionToRegExp(exp), 'i');
+  } catch {
+    // An invalid regular expression matches nothing.
+  }
   cache.set(index, regExp);
   return regExp;
 };
@@ -679,8 +675,8 @@ const getSearchRegExp = (
 const matchSearchExpression = (
   exp: Expression['expression'],
   query: CompiledSearchQuery,
-  compiled?: CompiledList,
-  index?: number,
+  compiled: CompiledList,
+  index: number,
 ): boolean => {
   const trimmed = exp.trim();
   if (isFallbackPattern(trimmed)) {
@@ -734,16 +730,6 @@ export const getMatchedExpressions = (
   if (search) return searchExpressions(expressions, input);
   return findAllMatches(expressions, compiledList(expressions), input);
 };
-
-/**
- * Attempts to match an expression string in a variety of ways.
- * @param exp  string - The expression/domain string
- * @param input  string - The string to search for
- */
-export const getSearchResults = (
-  exp: Expression['expression'],
-  input: string,
-): boolean => matchSearchExpression(exp, compileSearchQuery(input));
 
 /**
  * Gets the value of the setting
@@ -904,9 +890,7 @@ export const isFirstPartyIsolate = async (
   }
 };
 
-/*
- * Checks if the hostname given is a local file
- */
+/** Escapes a local file path for use in an expression. Anything else stays as it is. */
 export const localFileToRegex = (hostname: string): string => {
   if (hostname === '') return '';
   if (hostname.startsWith('file:') || hostname.indexOf('/') === 0) {
@@ -1211,7 +1195,7 @@ export const trimDot = (str: string): string => str.replace(/^[.]+|[.]+$/g, '');
 
 /**
  * Validate a single Expression.
- * Returns undefined if valid.  Otherwise returns an error message.
+ * Returns an empty string if valid.  Otherwise returns an error message.
  * @param input The Domain Expression to validate.
  */
 export const validateExpressionDomain = (input: string): string => {

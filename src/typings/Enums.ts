@@ -52,9 +52,6 @@ export enum SiteDataType {
   SERVICEWORKERS = 'ServiceWorkers',
 }
 
-/**
- * This only works if browserDetect function doesn't change its return method/string.
- */
 export enum browserName {
   Firefox = 'Firefox',
   Chrome = 'Chrome',
@@ -75,9 +72,4 @@ export enum ReasonClean {
   ExpiredCookieRestart = 'reasonCleanCookieExpiredRestart',
   CADSiteDataCookie = 'reasonCADSiteDataCookie',
   CADSiteDataCookieRestart = 'reasonCADSiteDataCookieRestart',
-}
-
-export enum OpenTabStatus {
-  TabsWasNotIgnored = 'reasonTabsWereNotIgnored',
-  TabsWereIgnored = 'reasonTabsWereIgnored',
 }

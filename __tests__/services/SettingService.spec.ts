@@ -14,7 +14,6 @@
 import { when } from 'jest-when';
 import { Store } from 'redux';
 import { initialState } from '../../src/redux/State';
-// tslint:disable-next-line: import-name
 import createStore from '../../src/redux/Store';
 import * as BrowserActionService from '../../src/services/BrowserActionService';
 import ContextualIdentitiesEvents from '../../src/services/ContextualIdentitiesEvents';
@@ -37,6 +36,7 @@ const spyBrowserActions: JestSpyObject =
 jest.requireActual('../../src/services/StoreUser');
 const store: Store<State, ReduxAction> = createStore(initialState);
 StoreUser.init(store);
+SettingService.init();
 
 class TestStore extends StoreUser {
   public static changeSetting(
@@ -50,26 +50,12 @@ class TestStore extends StoreUser {
     StoreUser.store.dispatch(updateSettings(settings));
   }
 
-  public static changeLists(lists: StoreIdToExpressionList) {
-    StoreUser.store.dispatch(clearExpressionsUI(lists));
+  public static clearLists() {
+    StoreUser.store.dispatch(clearExpressionsUI());
   }
 
   public static resetSetting() {
     StoreUser.store.dispatch(resetSettings());
-  }
-}
-
-class TestSettingService extends SettingService {
-  public static getIsInitialized() {
-    return SettingService.isInitialized;
-  }
-
-  public static getTestCurrent() {
-    return SettingService.current;
-  }
-
-  public static setIsInitialized(value: boolean) {
-    SettingService.isInitialized = value;
   }
 }
 
@@ -112,15 +98,6 @@ describe('SettingService', () => {
     TestStore.resetSetting();
   });
 
-  describe('init()', () => {
-    it('should fetch settings from store state', () => {
-      SettingService.init();
-      expect(TestSettingService.getIsInitialized()).toEqual(true);
-      expect(TestSettingService.getTestCurrent()).toEqual(
-        initialState.settings,
-      );
-    });
-  });
   describe('onSettingsChange()', () => {
     when(global.browser.tabs.query)
       .calledWith({ active: true, windowType: 'normal' })
@@ -128,12 +105,6 @@ describe('SettingService', () => {
         defaultTab,
         { ...defaultTab, url: 'https://example.com' },
       ] as never);
-    it('should init if not yet initialized', async () => {
-      TestSettingService.setIsInitialized(false);
-      expect(TestSettingService.getIsInitialized()).toEqual(false);
-      await SettingService.onSettingsChange();
-      expect(TestSettingService.getIsInitialized()).toEqual(true);
-    });
     it('should do nothing if the settings did not change', async () => {
       await SettingService.onSettingsChange();
       global.browser.action.setIcon.mockClear();
@@ -144,7 +115,7 @@ describe('SettingService', () => {
     it('should still refresh the icon when only the lists changed', async () => {
       await SettingService.onSettingsChange();
       spyBrowserActions.checkIfProtected.mockClear();
-      TestStore.changeLists({ default: [] } as StoreIdToExpressionList);
+      TestStore.clearLists();
       await SettingService.onSettingsChange();
       expect(spyBrowserActions.checkIfProtected).toHaveBeenCalledTimes(1);
     });
@@ -192,7 +163,6 @@ describe('SettingService', () => {
       expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
     });
     it('should keep existing site data when an import enables its cleanup but not cleaning on enable', async () => {
-      TestSettingService.setIsInitialized(false);
       await SettingService.onSettingsChange();
       global.browser.browsingData.remove.mockClear();
       TestStore.importSettings([

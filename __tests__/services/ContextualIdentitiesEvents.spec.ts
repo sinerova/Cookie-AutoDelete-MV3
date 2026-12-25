@@ -16,7 +16,6 @@ import { Store } from 'redux';
 
 import * as Actions from '../../src/redux/Actions';
 import { initialState } from '../../src/redux/State';
-// tslint:disable-next-line: import-name
 import createStore from '../../src/redux/Store';
 import { ReduxAction, ReduxConstants } from '../../src/typings/ReduxConstants';
 import ContextualIdentitiesEvents from '../../src/services/ContextualIdentitiesEvents';

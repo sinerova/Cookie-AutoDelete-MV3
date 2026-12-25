@@ -20,15 +20,11 @@ interface IconButtonProps {
   styleReact?: React.CSSProperties;
   text?: string;
   tag?: string;
-  href?: string;
   type?: string;
   title?: string;
-  download?: string;
   role?: string;
-  target?: string;
   onClick?: (e: any) => void;
   onChange?: (e: any) => void;
-  onContextMenu?: (e: any) => void;
 }
 
 export default class IconButton extends React.Component<IconButtonProps> {

@@ -10,17 +10,13 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { browserName } from '../../../typings/Enums';
-
 import * as React from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
-// tslint:disable-next-line: import-name
 import ReleaseNotes from '../ReleaseNotes.json';
 import IconButton from '../../common_components/IconButton';
 import { ReduxAction } from '../../../typings/ReduxConstants';
 import { resetCookieDeletedCounter } from '../../../redux/Actions';
-import { detectBrowser } from '../../../services/Libs';
 
 const displayReleaseNotes = (releases: ReleaseNote[]) => {
   return (
@@ -46,27 +42,9 @@ const displayReleaseNotes = (releases: ReleaseNote[]) => {
   );
 };
 
-// The review links point at the store listings. Turn this on once the extension is
-// published to the Chrome Web Store / Firefox Add-ons and update the URLs below.
-const SHOW_REVIEW_LINK = false;
-
-// Get the review link for different browsers
-const getReviewLink = (bName: browserName = detectBrowser()) => {
-  switch (bName) {
-    case browserName.Chrome:
-      return 'https://chrome.google.com/webstore/detail/cookie-autodelete/fhcgjolkccmbidfldomjliifgaodjagh/reviews';
-    case browserName.Firefox:
-      return 'https://addons.mozilla.org/en-US/firefox/addon/cookie-autodelete/reviews/';
-    default:
-      return '';
-  }
-};
-
 interface OwnProps {
-  style?: React.CSSProperties;
   cookieDeletedCounterSession: number;
   cookieDeletedCounterTotal: number;
-  bName: browserName;
 }
 
 interface DispatchProps {
@@ -76,15 +54,13 @@ interface DispatchProps {
 type WelcomeProps = OwnProps & DispatchProps;
 
 const Welcome: React.FunctionComponent<WelcomeProps> = ({
-  style,
   cookieDeletedCounterTotal,
   cookieDeletedCounterSession,
-  bName,
   onResetCounterButtonClick,
 }) => {
   const { releases } = ReleaseNotes as { releases: ReleaseNote[] };
   return (
-    <div style={style}>
+    <div>
       <h1>{browser.i18n.getMessage('welcomeText')}</h1>
 
       <p>
@@ -108,18 +84,6 @@ const Welcome: React.FunctionComponent<WelcomeProps> = ({
       <a href="https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/wiki/FAQ:-Common-Questions-and-Issues">
         <span>{`${browser.i18n.getMessage('faqText')}`}</span>
       </a>
-      {SHOW_REVIEW_LINK && (
-        <>
-          <br />
-          <br />
-          <a href={getReviewLink(bName)}>
-            {browser.i18n.getMessage(
-              'reviewLinkMessage',
-              browser.i18n.getMessage('extensionName'),
-            )}
-          </a>
-        </>
-      )}
       <hr />
       <h2>{browser.i18n.getMessage('releaseNotesText')}</h2>
 
@@ -145,10 +109,8 @@ const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
 });
 
 const mapStateToProps = (state: State) => {
-  const { cookieDeletedCounterTotal, cookieDeletedCounterSession, cache } =
-    state;
+  const { cookieDeletedCounterTotal, cookieDeletedCounterSession } = state;
   return {
-    bName: cache.browserDetect || detectBrowser(),
     cookieDeletedCounterSession,
     cookieDeletedCounterTotal,
   };

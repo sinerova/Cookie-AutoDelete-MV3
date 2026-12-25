@@ -36,13 +36,9 @@ export default class SettingService extends StoreUser {
   public static init(): void {
     SettingService.current = StoreUser.store.getState().settings;
     SettingService.currentLists = StoreUser.store.getState().lists;
-    SettingService.isInitialized = true;
   }
 
   public static onSettingsChange(): Promise<void> {
-    if (!SettingService.isInitialized) {
-      SettingService.init();
-    }
     const previous = SettingService.current;
     const { lists, settings } = StoreUser.store.getState();
     const listsChanged = lists !== SettingService.currentLists;
@@ -197,6 +193,5 @@ export default class SettingService extends StoreUser {
 
   protected static current: MapToSettingObject;
   protected static currentLists: StoreIdToExpressionList | undefined;
-  protected static isInitialized = false;
   private static queue: Promise<void> = Promise.resolve();
 }

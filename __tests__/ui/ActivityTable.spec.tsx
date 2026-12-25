@@ -11,7 +11,6 @@ import ActivityTable, {
 } from '../../src/ui/common_components/ActivityTable';
 import {
   ListType,
-  OpenTabStatus,
   ReasonClean,
   ReasonKeep,
   SettingID,
@@ -46,7 +45,6 @@ const cleaned = (
 ): CleanReasonObject => ({
   cleanCookie: true,
   cookie: c,
-  openTabStatus: OpenTabStatus.TabsWasNotIgnored,
   reason,
 });
 

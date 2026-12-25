@@ -45,6 +45,7 @@ const defaultTab: browser.tabs.Tab = {
   isInReaderMode: false,
   lastAccessed: 12345678,
   pinned: false,
+  status: 'complete',
   url: 'https://domain.com',
   windowId: 1,
 };
@@ -71,32 +72,26 @@ describe('CookieEvents', () => {
     ] as never);
 
   describe('onCookieChanged()', () => {
-    const spyTabUpdate = jest.spyOn(TabEvents, 'onTabUpdate');
+    const spyActions = jest
+      .spyOn(TabEvents, 'getAllCookieActions')
+      .mockResolvedValue();
 
     it('should do nothing if cookie is not part of any active tabs', async () => {
       await settle(
         CookieEvents.onCookieChanged({
-          removed: false,
           cookie: { ...defaultCookie, domain: '1.1.1.1' },
-          cause: 'overwrite',
         }),
       );
-      expect(spyTabUpdate).not.toHaveBeenCalled();
+      expect(spyActions).not.toHaveBeenCalled();
     });
 
     it('should force update that active tab if the domain matches', async () => {
       await settle(
         CookieEvents.onCookieChanged({
-          removed: false,
           cookie: defaultCookie,
-          cause: 'overwrite',
         }),
       );
-      expect(spyTabUpdate).toHaveBeenCalledTimes(1);
-      expect(spyTabUpdate.mock.calls[0][1].cookieChanged).toHaveProperty(
-        'cookie.value',
-        '***',
-      );
+      expect(spyActions).toHaveBeenCalledTimes(1);
     });
 
     it('should look at the tabs once for a burst of cookie changes', async () => {
@@ -106,14 +101,12 @@ describe('CookieEvents', () => {
       global.browser.tabs.query.mockClear();
       const burst = ['a', 'b', 'c', 'd'].map((name) =>
         CookieEvents.onCookieChanged({
-          removed: false,
           cookie: { ...defaultCookie, name },
-          cause: 'explicit',
         }),
       );
       await settle(Promise.all(burst));
       expect(global.browser.tabs.query).toHaveBeenCalledTimes(1);
-      expect(spyTabUpdate).toHaveBeenCalledTimes(1);
+      expect(spyActions).toHaveBeenCalledTimes(1);
     });
 
     it('should not force tab update if tab url is undefined', async () => {
@@ -122,12 +115,18 @@ describe('CookieEvents', () => {
         .mockResolvedValue([{ ...defaultTab, url: undefined }] as never);
       await settle(
         CookieEvents.onCookieChanged({
-          removed: false,
           cookie: defaultCookie,
-          cause: 'overwrite',
         }),
       );
       expect(spyLib.getHostname).not.toHaveBeenCalled();
+    });
+
+    it('should leave a tab that is still loading to its own events', async () => {
+      when(global.browser.tabs.query)
+        .calledWith({ active: true, windowType: 'normal' })
+        .mockResolvedValue([{ ...defaultTab, status: 'loading' }] as never);
+      await settle(CookieEvents.onCookieChanged({ cookie: defaultCookie }));
+      expect(spyActions).not.toHaveBeenCalled();
     });
 
     it('should not force tab update if tab id is undefined', async () => {
@@ -136,34 +135,27 @@ describe('CookieEvents', () => {
         .mockResolvedValue([{ ...defaultTab, id: undefined }] as never);
       await settle(
         CookieEvents.onCookieChanged({
-          removed: false,
           cookie: defaultCookie,
-          cause: 'overwrite',
         }),
       );
       expect(spyLib.getHostname).not.toHaveBeenCalled();
       expect(spyLib.extractMainDomain).not.toHaveBeenCalled();
     });
 
-    it('should defer domain parsing until flush and sanitize matched events without mutating inputs', async () => {
+    it('should parse the domains once, after the burst', async () => {
       when(global.browser.tabs.query)
         .calledWith({ active: true, windowType: 'normal' })
         .mockResolvedValue([defaultTab] as never);
       spyLib.extractMainDomain.mockClear();
 
       const matchingEvents = ['a', 'b', 'c', 'd'].map((name) => ({
-        removed: true,
-        cookie: { ...defaultCookie, name, value: `secret-${name}` },
-        cause: 'explicit' as browser.cookies.OnChangedCause,
+        cookie: { ...defaultCookie, name },
       }));
       const unrelatedEvent = {
-        removed: true,
         cookie: {
           ...defaultCookie,
           domain: 'unrelated.org',
-          value: 'secret-unrelated',
         },
-        cause: 'explicit' as browser.cookies.OnChangedCause,
       };
 
       const burst = [...matchingEvents, unrelatedEvent].map((ev) =>
@@ -174,16 +166,7 @@ describe('CookieEvents', () => {
 
       await settle(Promise.all(burst));
 
-      expect(spyTabUpdate).toHaveBeenCalledTimes(1);
-      expect(spyTabUpdate.mock.calls[0][1].cookieChanged).toHaveProperty(
-        'cookie.value',
-        '***',
-      );
-      // Original event objects are never mutated.
-      matchingEvents.forEach((ev, i) => {
-        expect(ev.cookie.value).toBe(`secret-${['a', 'b', 'c', 'd'][i]}`);
-      });
-      expect(unrelatedEvent.cookie.value).toBe('secret-unrelated');
+      expect(spyActions).toHaveBeenCalledTimes(1);
       // Only parsed once for the active tab and once for the deduplicated matching domain
       // (early exit skips unrelated entries once all active tabs are matched).
       expect(spyLib.extractMainDomain).toHaveBeenCalledTimes(2);
@@ -202,23 +185,12 @@ describe('CookieEvents', () => {
 
       await settle(
         CookieEvents.onCookieChanged({
-          removed: false,
           cookie: { ...defaultCookie, domain: '.sub.domain.com' },
-          cause: 'overwrite',
         }),
       );
 
-      expect(spyTabUpdate).toHaveBeenCalledTimes(2);
-      expect(spyTabUpdate.mock.calls[0][0]).toBe(1);
-      expect(spyTabUpdate.mock.calls[1][0]).toBe(2);
-      expect(spyTabUpdate.mock.calls[0][1].cookieChanged).toHaveProperty(
-        'cookie.value',
-        '***',
-      );
-      expect(spyTabUpdate.mock.calls[1][1].cookieChanged).toHaveProperty(
-        'cookie.value',
-        '***',
-      );
+      expect(spyActions).toHaveBeenCalledTimes(2);
+      expect(spyActions.mock.calls.map(([tab]) => tab.id)).toEqual([1, 2]);
     });
   });
 });

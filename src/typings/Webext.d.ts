@@ -26,24 +26,12 @@ declare namespace browser.cookies {
   interface CookieProperties extends browser.cookies.Cookie {
     firstPartyDomain?: string;
   }
-  type OptionalCookieProperties = Partial<CookieProperties>;
 }
 
 declare namespace browser.tabs {
   interface TabChangeInfo {
-    attention?: boolean;
-    audible?: boolean;
-    cookieChanged?: {
-      removed: boolean;
-      cookie: browser.cookies.Cookie;
-      cause: browser.cookies.OnChangedCause;
-    };
     discarded?: boolean;
     favIconUrl?: string;
-    hidden?: boolean;
-    isArticle?: boolean;
-    mutedInfo?: browser.tabs.MutedInfo;
-    pinned?: boolean;
     status?: string;
     title?: string;
     url?: string;

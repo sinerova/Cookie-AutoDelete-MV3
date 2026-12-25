@@ -56,10 +56,6 @@ const THEME_OPTIONS = [
   { messageKey: 'themeDarkText', value: 'dark' },
 ] as const;
 
-interface OwnProps {
-  style?: React.CSSProperties;
-}
-
 interface StateProps {
   cache: CacheMap;
   settings: MapToSettingObject;
@@ -71,7 +67,7 @@ interface DispatchProps {
   onResetButtonClick: () => void;
 }
 
-type SettingProps = OwnProps & StateProps & DispatchProps;
+type SettingProps = StateProps & DispatchProps;
 
 class InitialState {
   public delayDraft: string | null = null;
@@ -122,7 +118,6 @@ class Settings extends React.Component<SettingProps> {
           );
           return;
         }
-        // https://stackoverflow.com/questions/35789498/new-typescript-1-8-4-build-error-build-property-result-does-not-exist-on-t
         const target: FileReader = file.target;
         const result: string = target.result as string;
         const jsonImport: { [k: string]: Record<string, unknown> } =
@@ -232,11 +227,10 @@ class Settings extends React.Component<SettingProps> {
   }
 
   public render() {
-    const { cache, onResetButtonClick, onUpdateSetting, settings, style } =
-      this.props;
+    const { cache, onResetButtonClick, onUpdateSetting, settings } = this.props;
     const { error, success } = this.state;
     return (
-      <div style={style}>
+      <div>
         <h1>{browser.i18n.getMessage('settingsText')}</h1>
         <br />
         <div className="row g-0 justify-content-between justify-content-md-start">

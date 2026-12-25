@@ -350,7 +350,6 @@ describe('Reducer', () => {
 
     it('should return an empty object if CLEAR_EXPRESSIONS was called.', () => {
       const newState = lists(state, {
-        payload: {},
         type: ReduxConstants.CLEAR_EXPRESSIONS,
       });
       expect(newState).toEqual({});

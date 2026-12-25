@@ -299,13 +299,9 @@ const onInstalled = async (details: browser.runtime._OnInstalledDetails) => {
       await browser.runtime.openOptionsPage();
       break;
     case 'update':
-      // Validate Settings to get new settings (if any).
-      appStore.dispatch(validateSettings());
       if (getSetting(appStore.getState(), SettingID.ENABLE_NEW_POPUP)) {
         await browser.runtime.openOptionsPage();
       }
-      break;
-    default:
       break;
   }
 };

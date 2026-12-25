@@ -53,7 +53,6 @@ type Expression = Readonly<{
 }>;
 
 type Setting = Readonly<{
-  id?: string | number;
   name: string;
   value: boolean | number | string;
 }>;
@@ -64,13 +63,11 @@ interface ReleaseNote {
 }
 
 type CookieCountMsg = Readonly<{
-  popupHostname?: string;
   cookieUpdated?: boolean;
 }>;
 
 type CADLogItem = Readonly<{
   type?: string;
-  level?: number;
   msg?: string;
   x?: any;
 }>;

@@ -62,7 +62,6 @@ export type ADD_EXPRESSIONS = Readonly<{
 }>;
 export type CLEAR_EXPRESSIONS = Readonly<{
   type: ReduxConstants.CLEAR_EXPRESSIONS;
-  payload: StoreIdToExpressionList;
 }>;
 export type REMOVE_EXPRESSION = Readonly<{
   type: ReduxConstants.REMOVE_EXPRESSION;

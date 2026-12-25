@@ -22,7 +22,6 @@ import {
   getContainerExpressionDefault,
   getHostname,
   getMatchedExpressions,
-  getSearchResults,
   getStoreId,
   globExpressionToRegExp,
   isAnIP,
@@ -1047,6 +1046,9 @@ describe('Library Functions', () => {
       expect(
         getMatchedExpressions(searchLists, 'default', 'GitHub.com', true),
       ).toEqual([searchLists.default[0], searchLists.default[2]]);
+      expect(
+        getMatchedExpressions(searchLists, 'default', 'badgithub.com', true),
+      ).toEqual([]);
       // Glob/regex queries match expressions via hoisted query RegExp
       expect(
         getMatchedExpressions(searchLists, 'default', '*.git', true),
@@ -1084,36 +1086,6 @@ describe('Library Functions', () => {
     });
   });
 
-  describe('getSearchResults()', () => {
-    it('should return false if string is not matched', () => {
-      expect(getSearchResults('*.expression.com', 'test')).toEqual(false);
-    });
-    it('should return true if string was partially matched', () => {
-      expect(getSearchResults('*.expression.com', 'express')).toEqual(true);
-    });
-    it('should return true if string was exactly matched', () => {
-      expect(getSearchResults('test', 'test')).toEqual(true);
-    });
-    it('should return false if string is invalid regex', () => {
-      expect(getSearchResults('/abc(x/', 'abc')).toEqual(false);
-    });
-    it('should match case-insensitively', () => {
-      expect(getSearchResults('*.github.com', 'GitHub')).toEqual(true);
-    });
-    it('should match subdomains, wildcards, regex queries, and file paths identically', () => {
-      expect(getSearchResults('*.github.com', 'sub.github.com')).toEqual(true);
-      expect(getSearchResults('*.github.com', 'badgithub.com')).toEqual(false);
-      expect(getSearchResults('sub.example.com', '*.example')).toEqual(true);
-      expect(getSearchResults('*.github.com', '/git[hub]{3}/')).toEqual(true);
-      expect(getSearchResults('git*b.com', 'GitHub.com')).toEqual(true);
-      expect(
-        getSearchResults('file:///C:/my\\(folder\\)', 'file:///C:/my(folder)'),
-      ).toEqual(true);
-      expect(getSearchResults('foo/abc(/', '/abc(/')).toEqual(true);
-      expect(getSearchResults('*.example.com', '/abc(/')).toEqual(false);
-    });
-  });
-
   describe('getStoreId()', () => {
     const contextualIdentitiesFalseChrome = {
       ...initialState,
@@ -1122,7 +1094,6 @@ describe('Library Functions', () => {
       },
       settings: {
         [SettingID.CONTEXTUAL_IDENTITIES]: {
-          id: 7,
           name: SettingID.CONTEXTUAL_IDENTITIES,
           value: false,
         },
@@ -1135,7 +1106,6 @@ describe('Library Functions', () => {
       },
       settings: {
         [SettingID.CONTEXTUAL_IDENTITIES]: {
-          id: 7,
           name: SettingID.CONTEXTUAL_IDENTITIES,
           value: false,
         },
@@ -1148,7 +1118,6 @@ describe('Library Functions', () => {
       },
       settings: {
         [SettingID.CONTEXTUAL_IDENTITIES]: {
-          id: 7,
           name: SettingID.CONTEXTUAL_IDENTITIES,
           value: true,
         },

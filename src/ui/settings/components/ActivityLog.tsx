@@ -18,21 +18,17 @@ import { ReduxAction } from '../../../typings/ReduxConstants';
 import ActivityTable from '../../common_components/ActivityTable';
 import IconButton from '../../common_components/IconButton';
 
-interface OwnProps {
-  style?: React.CSSProperties;
-}
-
 interface DispatchProps {
   onClearActivityLogClick: () => void;
 }
 
-type ActivityLogProps = OwnProps & DispatchProps;
+type ActivityLogProps = DispatchProps;
 
 class ActivityLog extends React.Component<ActivityLogProps> {
   public render() {
-    const { style, onClearActivityLogClick } = this.props;
+    const { onClearActivityLogClick } = this.props;
     return (
-      <div style={style}>
+      <div>
         <h1>{browser.i18n.getMessage('cleanupLogText')}</h1>
         <div
           style={{

@@ -42,7 +42,6 @@ import {
 } from './VisitedSites';
 import {
   ListType,
-  OpenTabStatus,
   ReasonClean,
   ReasonKeep,
   SettingID,
@@ -107,7 +106,7 @@ export const isSafeToClean = (
   cookieProperties: CookiePropertiesCleanup,
   cleanupProperties: CleanupPropertiesInternal,
 ): CleanReasonObject => {
-  const { greyCleanup, ignoreOpenTabs, openTabDomains } = cleanupProperties;
+  const { greyCleanup, openTabDomains } = cleanupProperties;
   const { expirationDate, hostname, mainDomain, name, partitionKey, storeId } =
     cookieProperties;
   // A partitioned cookie only works on pages of the site it is embedded in.
@@ -126,9 +125,6 @@ export const isSafeToClean = (
         reason !== ReasonKeep.OpenTabs &&
         reason !== ReasonKeep.MatchedExpression,
       expression,
-      openTabStatus: ignoreOpenTabs
-        ? OpenTabStatus.TabsWereIgnored
-        : OpenTabStatus.TabsWasNotIgnored,
       reason,
     };
     debugLog(
@@ -217,7 +213,6 @@ export const cleanCookies = async (
         name: string;
         url: string;
       };
-      // url: "http://domain.com" + cookies[i].path
       debugLog(
         debug,
         'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
@@ -952,10 +947,6 @@ export const cleanCookiesOperation = async (
     } else {
       cachedResults.browsingDataCleanup[sd] = [];
     }
-  }
-
-  for (const id of storesIdsToScrub) {
-    delete cachedResults.storeIds[id];
   }
 
   return {
