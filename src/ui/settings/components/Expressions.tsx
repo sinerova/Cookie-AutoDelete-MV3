@@ -31,6 +31,7 @@ import { ReduxAction } from '../../../typings/ReduxConstants';
 import ExpressionTable from '../../common_components/ExpressionTable';
 import IconButton from '../../common_components/IconButton';
 import { downloadObjectAsJSON, isJsonFile } from '../../UILibs';
+import ResultBanner from './ResultBanner';
 import SettingsTooltip from './SettingsTooltip';
 const styles = {
   buttonStyle: {
@@ -582,26 +583,16 @@ class Expressions extends React.Component<ExpressionProps> {
           </div>
         </div>
 
-        {error !== '' ? (
-          <div
-            onClick={() => this.setState({ error: '' })}
-            className="row alert alert-danger alertPreWrap"
-          >
-            {error}
-          </div>
-        ) : (
-          ''
-        )}
-        {success !== '' ? (
-          <div
-            onClick={() => this.setState({ success: '' })}
-            className="row alert alert-success alertPreWrap"
-          >
-            {success}
-          </div>
-        ) : (
-          ''
-        )}
+        <ResultBanner
+          kind="danger"
+          onDismiss={() => this.setState({ error: '' })}
+          text={error}
+        />
+        <ResultBanner
+          kind="success"
+          onDismiss={() => this.setState({ success: '' })}
+          text={success}
+        />
         {contextualIdentities && (
           <h5>
             {browser.i18n.getMessage('currentContainerInfo', [

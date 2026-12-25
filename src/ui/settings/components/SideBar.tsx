@@ -18,7 +18,7 @@ const styles = {
   },
 };
 
-const sideBarTabs = [
+export const sideBarTabs = [
   {
     tabId: 'tabWelcome',
     tabText: browser.i18n.getMessage('welcomeText'),
@@ -47,41 +47,14 @@ interface OwnProps {
 }
 
 class SideBar extends React.Component<OwnProps> {
-  public toggleClass(element: HTMLElement | null, className: string): void {
-    if (!element) return;
-    const classes = element.className.split(/\s+/);
-    const length = classes.length;
-
-    for (let i = 0; i < length; i += 1) {
-      if (classes[i] === className) {
-        classes.splice(i, 1);
-        break;
-      }
-    }
-    // The className is not found
-    if (length === classes.length) {
-      classes.push(className);
-    }
-
-    element.className = classes.join(' ');
-  }
-
-  // Toggles the sidebar
-  public toggleAll(): void {
-    const active = 'active';
-    const layout = document.getElementById('layout');
-    const menu = document.getElementById('menu');
-    const menuLink = document.getElementById('menuLink');
-    this.toggleClass(layout, active);
-    this.toggleClass(menu, active);
-    this.toggleClass(menuLink, active);
-  }
   public render(): React.ReactNode {
     const { activeTab, switchTabs } = this.props;
     return (
       <div>
         <div
-          onClick={() => this.toggleAll()}
+          onClick={() =>
+            document.getElementById('layout')?.classList.toggle('active')
+          }
           id="menuLink"
           className="menu-link"
         >
