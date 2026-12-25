@@ -86,13 +86,16 @@ describe('downloadObjectAsJSON', () => {
     URL.createObjectURL = createMock;
     URL.revokeObjectURL = revokeMock;
     try {
-      advanceTo(new Date('2020-05-08 01:23:45'));
+      jest.useFakeTimers({ now: new Date('2020-05-08 01:23:45') });
       expect(downloadObjectAsJSON({ ok: true }, 'BlobTest')).toEqual({
         downloadHref: 'blob:mock-url',
         downloadName: 'CAD_BlobTest_2020-05-08_01.23.45.json',
         status: true,
       });
       expect(createMock).toHaveBeenCalledTimes(1);
+      expect(revokeMock).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1000);
+      expect(revokeMock).toHaveBeenCalledWith('blob:mock-url');
     } finally {
       URL.createObjectURL = origCreate;
       URL.revokeObjectURL = origRevoke;
