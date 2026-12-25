@@ -19,7 +19,6 @@ import { ReduxAction } from '../../typings/ReduxConstants';
 import { downloadObjectAsJSON } from '../UILibs';
 import IconButton from './IconButton';
 
-// This fixes the error thrown when upgrading react-redux from 7.1.7 to 7.1.8
 interface ChildrenProps {
   children: React.ReactNode;
 }
@@ -37,7 +36,6 @@ type ErrorBoundaryProps = ChildrenProps & DispatchProps & StateProps;
 
 class ErrorBoundary extends React.Component<ErrorBoundaryProps> {
   public static getDerivedStateFromError(error: Error) {
-    // update state so next render will show fallback UI
     if (error.message !== 'state is undefined') {
       return { error, hasError: true };
     }
@@ -50,7 +48,6 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps> {
   };
 
   public componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    // Shouldn't update state here but can be used to log errors somewhere else.
     cadLog(
       {
         msg: `React ErrorBoundary - An Error was caught:  ${error}`,
@@ -69,7 +66,6 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps> {
 
   public render() {
     if (this.state.hasError) {
-      // You can render any custom fallback UI
       return (
         <div className="alert alert-danger alertPreWrap" role="alert">
           <h4 className="alert-heading">

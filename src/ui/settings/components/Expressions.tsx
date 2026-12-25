@@ -45,10 +45,6 @@ const styles = {
   },
 };
 
-interface OwnProps {
-  style?: React.CSSProperties;
-}
-
 interface StateProps {
   bName: browserName;
   contextualIdentities: boolean;
@@ -57,12 +53,12 @@ interface StateProps {
 }
 
 interface DispatchProps {
-  onClearExpressions: (lists: StoreIdToExpressionList) => void;
+  onClearExpressions: () => void;
   onNewExpressions: (expressions: Expression[]) => void;
   onRemoveList: (list: keyof StoreIdToExpressionList) => void;
 }
 
-type ExpressionProps = OwnProps & StateProps & DispatchProps;
+type ExpressionProps = StateProps & DispatchProps;
 
 class InitialState {
   public contextualIdentitiesObjects: browser.contextualIdentities.ContextualIdentity[] =
@@ -315,7 +311,7 @@ class Expressions extends React.Component<ExpressionProps> {
         debug,
       );
       if (r !== null && r === expCount.toString()) {
-        onClearExpressions({});
+        onClearExpressions();
         this.setState({
           success: browser.i18n.getMessage('removeAllExpressions'),
         });
@@ -407,7 +403,7 @@ class Expressions extends React.Component<ExpressionProps> {
   }
 
   public render() {
-    const { style, lists, contextualIdentities } = this.props;
+    const { lists, contextualIdentities } = this.props;
     const { error, contextualIdentitiesObjects, storeId, success } = this.state;
     const mapIDtoName: { [k: string]: string | undefined } = {};
     if (contextualIdentities) {
@@ -426,7 +422,7 @@ class Expressions extends React.Component<ExpressionProps> {
     }
 
     return (
-      <div className="col" style={style}>
+      <div className="col">
         <h1>{browser.i18n.getMessage('expressionListText')}</h1>
 
         <div className="row">
@@ -726,8 +722,8 @@ const mapStateToProps = (state: State) => {
 };
 
 const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
-  onClearExpressions(payload: StoreIdToExpressionList) {
-    dispatch(clearExpressionsUI(payload));
+  onClearExpressions() {
+    dispatch(clearExpressionsUI());
   },
   onNewExpressions(payload: Expression[]) {
     dispatch(addExpressionsUI(payload));

@@ -795,7 +795,6 @@ describe('removing all expressions', () => {
     prompt.mockReturnValue('2');
     fireEvent.click(screen.getByTitle('removeAllExpressions'));
     expect(dispatch).toHaveBeenCalledWith({
-      payload: {},
       type: ReduxConstants.CLEAR_EXPRESSIONS,
     });
     expect(shown()).toEqual([]);

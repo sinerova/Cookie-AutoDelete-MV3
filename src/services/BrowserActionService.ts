@@ -152,9 +152,7 @@ const setIconColor = (
 
 // Set background icon for browser.
 export const setGlobalIcon = async (enabled: boolean): Promise<void> => {
-  // This sets global icon
   if (browser.action.setIcon) {
-    // Set Global Icon
     await browser.action.setIcon({
       path: { 48: iconPath(enabled ? '' : '_greyscale') },
     });

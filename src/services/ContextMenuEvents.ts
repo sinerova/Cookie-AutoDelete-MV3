@@ -108,7 +108,6 @@ export default class ContextMenuEvents extends StoreUser {
       ) as boolean
     )
       return;
-    // Clean Option Group
     ContextMenuEvents.menuCreate({
       id: ContextMenuEvents.MenuID.PARENT_CLEAN,
       title: browser.i18n.getMessage('contextMenusParentClean'),
@@ -125,13 +124,11 @@ export default class ContextMenuEvents extends StoreUser {
       parentId: ContextMenuEvents.MenuID.PARENT_CLEAN,
       title: browser.i18n.getMessage('cleanIgnoringOpenTabsText'),
     });
-    // Separator
     ContextMenuEvents.menuCreate({
       id: ContextMenuEvents.MenuID.SEPARATOR_CLEAN,
       parentId: ContextMenuEvents.MenuID.PARENT_CLEAN,
       type: 'separator',
     });
-    // Cleanup Warning
     ContextMenuEvents.menuCreate({
       enabled: false,
       id: ContextMenuEvents.MenuID.CLEAN_WARNING,
@@ -139,7 +136,6 @@ export default class ContextMenuEvents extends StoreUser {
       title: browser.i18n.getMessage('cleanupActionsBypass'),
     });
     // Clean all available site data for domain.
-    // SiteDataType (declare enum via Global.d.ts) somehow doesn't exist through the browser...
     [...SITEDATATYPES, 'All', 'Cookies'].sort().forEach((sd) => {
       ContextMenuEvents.menuCreate({
         id: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}${sd}`,
@@ -147,7 +143,6 @@ export default class ContextMenuEvents extends StoreUser {
         title: browser.i18n.getMessage(`manualCleanSiteData${sd}`),
       });
     });
-    // Separator
     ContextMenuEvents.menuCreate({
       id: ContextMenuEvents.MenuID.SEPARATOR_EXPRESSION,
       type: 'separator',
@@ -184,12 +179,10 @@ export default class ContextMenuEvents extends StoreUser {
         }
       }
     }
-    // Separator
     ContextMenuEvents.menuCreate({
       id: ContextMenuEvents.MenuID.SEPARATOR_ACTIVE_MODE,
       type: 'separator',
     });
-    // Active Mode
     ContextMenuEvents.menuCreate({
       checked: getSetting(
         StoreUser.store.getState(),
@@ -437,7 +430,6 @@ export default class ContextMenuEvents extends StoreUser {
           ContextMenuEvents.debugLog(
             `ContextMenuEvents.onContextMenuClicked changed Automatic Cleaning value to:  ${info.checked}.`,
           );
-          // Setting Updated.
           StoreUser.store.dispatch(
             updateSetting({
               name: SettingID.ACTIVE_MODE,

@@ -24,9 +24,6 @@ const styles = {
     width: 'max-content',
   },
 };
-interface OwnProps {
-  style?: React.CSSProperties;
-}
 
 interface StateProps {
   bName: browserName;
@@ -73,7 +70,7 @@ const settingOrder = [
   SettingID.DEBUG_MODE,
 ];
 
-type AboutProps = OwnProps & StateProps;
+type AboutProps = StateProps;
 
 const copyResetTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -128,7 +125,7 @@ const copyDebugText = (id: 'debugInfo' | 'debugSettings'): void => {
 
 class About extends React.Component<AboutProps> {
   public render() {
-    const { bName, cache, platformInfo, settings, style } = this.props;
+    const { bName, cache, platformInfo, settings } = this.props;
     const settingSlim = settingOrder
       .map((s) => settings[s])
       .filter((so): so is Setting => so !== undefined)
@@ -142,7 +139,7 @@ class About extends React.Component<AboutProps> {
       ? `${cache.browserVersion ?? 'Unknown'} (${cache.browserInfo?.buildID ?? 'unknown'})`
       : `(Please add version number on paste)`;
     return (
-      <div style={style}>
+      <div>
         <h1>{browser.i18n.getMessage('aboutText')}</h1>
         <h5>
           {browser.i18n.getMessage('versionNumberText', ['CAD'])}:

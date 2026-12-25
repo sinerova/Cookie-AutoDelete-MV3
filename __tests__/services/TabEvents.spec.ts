@@ -16,7 +16,6 @@ import { Store } from 'redux';
 
 import { resetSettings, updateSetting } from '../../src/redux/Actions';
 import { initialState } from '../../src/redux/State';
-// tslint:disable-next-line: import-name
 import createStore from '../../src/redux/Store';
 import { ReduxAction, ReduxConstants } from '../../src/typings/ReduxConstants';
 import CleanupScheduler from '../../src/services/CleanupScheduler';

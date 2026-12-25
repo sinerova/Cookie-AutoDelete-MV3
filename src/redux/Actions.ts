@@ -59,10 +59,7 @@ export const addExpressionsUI = (
   type: ReduxConstants.ADD_EXPRESSIONS,
 });
 
-export const clearExpressionsUI = (
-  payload: StoreIdToExpressionList,
-): CLEAR_EXPRESSIONS => ({
-  payload,
+export const clearExpressionsUI = (): CLEAR_EXPRESSIONS => ({
   type: ReduxConstants.CLEAR_EXPRESSIONS,
 });
 
@@ -193,10 +190,9 @@ export const addExpressions =
   };
 
 export const clearExpressions =
-  (payload: StoreIdToExpressionList) =>
+  () =>
   (dispatch: Dispatch<ReduxAction>, getState: GetState): void => {
     dispatch({
-      payload,
       type: ReduxConstants.CLEAR_EXPRESSIONS,
     });
     checkIfProtected(getState());

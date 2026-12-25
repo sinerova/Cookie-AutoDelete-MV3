@@ -43,7 +43,6 @@ import {
 } from '../../src/services/VisitedSites';
 import {
   ListType,
-  OpenTabStatus,
   ReasonClean,
   ReasonKeep,
   SettingID,
@@ -330,7 +329,6 @@ describe('CleanupService', () => {
         {
           cleanCookie: true,
           cookie: partitionedCookie,
-          openTabStatus: OpenTabStatus.TabsWasNotIgnored,
           reason: ReasonClean.NoMatchedExpression,
         },
       ]);
@@ -1034,7 +1032,6 @@ describe('CleanupService', () => {
       expression: {
         ...whiteListYoutube,
       },
-      openTabStatus: OpenTabStatus.TabsWasNotIgnored,
       reason: ReasonClean.MatchedExpressionButNoCookieName,
     };
     const mockCleanReasonObjFile = {
@@ -1492,7 +1489,6 @@ describe('CleanupService', () => {
           ...mockCookie,
           hostname: '',
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.NoMatchedExpression,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
@@ -1505,7 +1501,6 @@ describe('CleanupService', () => {
         cookie: {
           ...mockCookie,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.NoMatchedExpression,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
@@ -1517,7 +1512,6 @@ describe('CleanupService', () => {
         cookie: {
           ...mockCookie,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.CADSiteDataCookie,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
@@ -1529,7 +1523,6 @@ describe('CleanupService', () => {
         cookie: {
           ...mockCookie,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.ExpiredCookie,
       };
       expect(filterSiteData(cleanReasonObj, SiteDataType.CACHE)).toBe(true);
@@ -1540,7 +1533,6 @@ describe('CleanupService', () => {
         cookie: {
           ...mockCookie,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.MatchedExpressionButNoCookieName,
       };
       expect(filterSiteData(cleanReasonObj, SiteDataType.CACHE)).toBe(false);
@@ -1551,7 +1543,6 @@ describe('CleanupService', () => {
         cookie: {
           ...mockCookie,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.CADSiteDataCookieRestart,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
@@ -1566,7 +1557,6 @@ describe('CleanupService', () => {
         expression: {
           ...restartListCleanTest,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.CADSiteDataCookieRestart,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.CACHE);
@@ -1582,7 +1572,6 @@ describe('CleanupService', () => {
         expression: {
           ...whiteListYoutube,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonKeep.MatchedExpression,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1599,7 +1588,6 @@ describe('CleanupService', () => {
           ...whiteListYoutube,
           cleanSiteData: [SiteDataType.LOCALSTORAGE],
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonKeep.MatchedExpression,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1616,7 +1604,6 @@ describe('CleanupService', () => {
           ...whiteListYoutube,
           cleanSiteData: [SiteDataType.LOCALSTORAGE],
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonKeep.OpenTabs,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1629,7 +1616,6 @@ describe('CleanupService', () => {
         cookie: {
           ...mockCookie,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.NoMatchedExpression,
       };
       filterSiteData(cleanReasonObj, SiteDataType.CACHE);
@@ -1641,7 +1627,6 @@ describe('CleanupService', () => {
         cookie: {
           ...mockCookie,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.NoMatchedExpression,
       };
       filterSiteData(cleanReasonObj, SiteDataType.CACHE, true);
@@ -1658,7 +1643,6 @@ describe('CleanupService', () => {
         expression: {
           ...restartListCleanTest,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonKeep.MatchedExpression,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1673,7 +1657,6 @@ describe('CleanupService', () => {
         expression: {
           ...restartListCleanTest,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.StartupCleanupAndGreyList,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1688,7 +1671,6 @@ describe('CleanupService', () => {
         expression: {
           ...whiteListAllExceptTwitter,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.CADSiteDataCookieRestart,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1704,7 +1686,6 @@ describe('CleanupService', () => {
           ...whiteListAllExceptTwitter,
           cleanSiteData: [SiteDataType.LOCALSTORAGE],
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.CADSiteDataCookieRestart,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1720,7 +1701,6 @@ describe('CleanupService', () => {
           ...restartListCleanTest,
           cleanSiteData: [SiteDataType.LOCALSTORAGE],
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonKeep.MatchedExpression,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1736,7 +1716,6 @@ describe('CleanupService', () => {
           ...restartListCleanTest,
           cleanSiteData: [SiteDataType.LOCALSTORAGE],
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.ExpiredCookieRestart,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1752,7 +1731,6 @@ describe('CleanupService', () => {
           ...restartListCleanTest,
           cleanSiteData: [SiteDataType.LOCALSTORAGE],
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.ExpiredCookie,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1767,7 +1745,6 @@ describe('CleanupService', () => {
         expression: {
           ...restartListCleanTest,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.ExpiredCookie,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1779,7 +1756,6 @@ describe('CleanupService', () => {
         cookie: {
           ...restartCleanCookie,
         },
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.ExpiredCookieRestart,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1792,7 +1768,6 @@ describe('CleanupService', () => {
           ...mockCookie,
         },
         expression: whiteListAllExceptTwitter,
-        openTabStatus: OpenTabStatus.TabsWasNotIgnored,
         reason: ReasonClean.ExpiredCookie,
       };
       const result = filterSiteData(cleanReasonObj, SiteDataType.LOCALSTORAGE);
@@ -1918,7 +1893,6 @@ describe('CleanupService', () => {
         ...cleanupProperties,
       });
       expect(result.reason).toBe(ReasonKeep.OpenTabs);
-      expect(result.openTabStatus).toBe(OpenTabStatus.TabsWasNotIgnored);
       expect(result.cleanCookie).toBe(false);
     });
 
@@ -1960,7 +1934,6 @@ describe('CleanupService', () => {
         openTabDomains: {},
       });
       expect(result.reason).toBe(ReasonClean.NoMatchedExpression);
-      expect(result.openTabStatus).toBe(OpenTabStatus.TabsWereIgnored);
       expect(result.cleanCookie).toBe(true);
     });
 
@@ -2417,7 +2390,6 @@ describe('CleanupService', () => {
         {
           cleanCookie: true,
           cookie: { ...mockCookie, domain: '.shared.com' },
-          openTabStatus: OpenTabStatus.TabsWasNotIgnored,
           reason: ReasonClean.NoMatchedExpression,
         },
       ];

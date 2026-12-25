@@ -77,24 +77,7 @@ export default class TabEvents extends StoreUser {
     tab: browser.tabs.Tab,
   ): void {
     if (tab.status !== 'complete') return;
-    if (
-      changeInfo.status === undefined &&
-      changeInfo.url === undefined &&
-      changeInfo.cookieChanged === undefined
-    ) {
-      return;
-    }
-    // CookieEvents already coalesces cookie bursts, so skip the delay below.
-    if (changeInfo.cookieChanged) {
-      TabEvents.getAllCookieActions(tab).catch((e) => {
-        TabEvents.debugLog(
-          `TabEvents.onTabUpdate: getAllCookieActions failed: ${e}`,
-          undefined,
-          'warn',
-        );
-      });
-      return;
-    }
+    if (changeInfo.status === undefined && changeInfo.url === undefined) return;
     const logData = () => tabLogData(tabId, changeInfo, tab);
     if (!TabEvents.pendingTabUpdates.has(tabId)) {
       TabEvents.pendingTabUpdates.add(tabId);

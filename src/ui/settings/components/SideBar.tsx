@@ -47,7 +47,6 @@ interface OwnProps {
 }
 
 class SideBar extends React.Component<OwnProps> {
-  // Switches tabs
   public toggleClass(element: HTMLElement | null, className: string): void {
     if (!element) return;
     const classes = element.className.split(/\s+/);
