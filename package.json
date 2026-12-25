@@ -19,13 +19,13 @@
     "ipaddr.js": "^2.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-redux": "^9.3.2",
+    "react-redux": "^9.3.3",
     "redux": "^5.0.1",
     "redux-thunk": "^3.1.0"
   },
   "devDependencies": {
     "@eslint-react/eslint-plugin": "^5.30.10",
-    "@eslint/js": "^10.0.0",
+    "@eslint/js": "^10.0.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/firefox-webext-browser": "^143.0.1",
