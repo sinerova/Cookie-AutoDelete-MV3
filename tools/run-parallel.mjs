@@ -25,8 +25,8 @@ const run = (script) =>
   new Promise((resolve) => {
     const start = performance.now();
     const output = [];
-    // A single command string lets the shell find npm (npm.cmd on Windows).
-    const child = spawn(`npm run --silent ${script}`, { env, shell: true });
+    // `node --run` starts a package.json script in 25 ms, `npm run` takes 200 ms.
+    const child = spawn(process.execPath, ['--run', script], { env });
     child.stdout.on('data', (chunk) => output.push(chunk));
     child.stderr.on('data', (chunk) => output.push(chunk));
     child.on('error', (e) => output.push(Buffer.from(`${e.stack}\n`)));
