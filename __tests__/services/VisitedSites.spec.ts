@@ -109,6 +109,14 @@ describe('VisitedSites', () => {
     expect(saved()).toEqual({});
   });
 
+  it('should save a new visit to a site that was partly cleaned', async () => {
+    await rememberSite(state, tab('https://a.com'));
+    getVisitedSites()[0].cleanedTypes?.push(SiteDataType.LOCALSTORAGE);
+    await forgetCleanedSites(state);
+    await rememberSite(state, tab('https://a.com'));
+    expect(saved()).toEqual({ 'firefox-default': { 'https://a.com': [] } });
+  });
+
   it('should count a visit during a cleanup as a new one', async () => {
     await rememberSite(state, tab('https://a.com'));
     const [{ cleanedTypes }] = getVisitedSites();
