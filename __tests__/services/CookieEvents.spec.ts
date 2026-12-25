@@ -16,8 +16,8 @@ import { when } from 'jest-when';
 import CookieEvents from '../../src/services/CookieEvents';
 import * as Lib from '../../src/services/Libs';
 import TabEvents from '../../src/services/TabEvents';
+import { sampleTab } from './fixtures';
 
-jest.requireActual('../../src/services/Libs');
 const spyLib: JestSpyObject = global.generateSpies(Lib);
 
 const defaultCookie = {
@@ -34,20 +34,10 @@ const defaultCookie = {
 } as browser.cookies.Cookie;
 
 const defaultTab: browser.tabs.Tab = {
-  active: true,
-  cookieStoreId: 'firefox-container-00',
-  hidden: false,
-  highlighted: false,
-  incognito: false,
+  ...sampleTab,
   id: 1,
-  index: 0,
-  isArticle: false,
-  isInReaderMode: false,
-  lastAccessed: 12345678,
-  pinned: false,
   status: 'complete',
   url: 'https://domain.com',
-  windowId: 1,
 };
 
 // Fast-forwards through the 250 ms window in which CookieEvents collects a burst.

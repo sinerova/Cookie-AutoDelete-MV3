@@ -12,20 +12,14 @@
  */
 
 import { when } from 'jest-when';
-import { Store } from 'redux';
 
-import { resetSettings, updateSetting } from '../../src/redux/Actions';
-import { initialState } from '../../src/redux/State';
-import createStore from '../../src/redux/Store';
-import { ReduxAction, ReduxConstants } from '../../src/typings/ReduxConstants';
 import CleanupScheduler from '../../src/services/CleanupScheduler';
 import * as BrowserActionService from '../../src/services/BrowserActionService';
 import * as Lib from '../../src/services/Libs';
 import TabEvents from '../../src/services/TabEvents';
-import StoreUser from '../../src/services/StoreUser';
 import { SettingID } from '../../src/typings/Enums';
+import { addCache, changeSetting, resetSettings, sampleTab } from './fixtures';
 
-jest.requireActual('../../src/services/CleanupScheduler');
 // Static class methods are not enumerable, so spy on them explicitly.
 const spyScheduler = {
   isPending: jest.spyOn(CleanupScheduler, 'isPending'),
@@ -33,37 +27,10 @@ const spyScheduler = {
 };
 const spyBrowserActions: JestSpyObject =
   global.generateSpies(BrowserActionService);
-jest.requireActual('../../src/services/Libs');
 const spyLib: JestSpyObject = global.generateSpies(Lib);
-jest.requireActual('../../src/services/TabEvents');
 const spyTabEvents: JestSpyObject = global.generateSpies(TabEvents);
 
-jest.requireActual('../../src/services/StoreUser');
-
 jest.useFakeTimers();
-
-const store: Store<State, ReduxAction> = createStore(initialState);
-StoreUser.init(store);
-
-class TestStore extends StoreUser {
-  public static addCache({ key, value }: { key: string; value: unknown }) {
-    StoreUser.store.dispatch({
-      payload: { [key]: value },
-      type: ReduxConstants.ADD_CACHE,
-    });
-  }
-
-  public static changeSetting(
-    name: SettingID,
-    value: string | boolean | number,
-  ) {
-    StoreUser.store.dispatch(updateSetting({ name, value }));
-  }
-
-  public static resetSetting() {
-    StoreUser.store.dispatch(resetSettings());
-  }
-}
 
 class TestTabEvents extends TabEvents {
   public static getTabToDomain() {
@@ -80,22 +47,6 @@ const sampleChangeInfo: browser.tabs.TabChangeInfo = {
   status: 'loading|complete',
   title: 'newTitle',
   url: 'sampleURL',
-};
-
-const sampleTab: browser.tabs.Tab = {
-  active: true,
-  cookieStoreId: 'firefox-default',
-  discarded: false,
-  hidden: false,
-  highlighted: false,
-  incognito: false,
-  index: 0,
-  isArticle: false,
-  isInReaderMode: false,
-  lastAccessed: 12345678,
-  pinned: false,
-  url: 'https://www.example.com',
-  windowId: 1,
 };
 
 describe('TabEvents', () => {
@@ -115,7 +66,7 @@ describe('TabEvents', () => {
   afterEach(() => {
     jest.runAllTimers();
     jest.clearAllTimers();
-    TestStore.resetSetting();
+    resetSettings();
   });
 
   describe('getAllCookieActions', () => {
@@ -178,7 +129,7 @@ describe('TabEvents', () => {
     });
 
     it('should count the cookies of a private tab, without adding one', async () => {
-      TestStore.changeSetting(SettingID.CLEANUP_LOCALSTORAGE, true);
+      changeSetting(SettingID.CLEANUP_LOCALSTORAGE, true);
       await TabEvents.getAllCookieActions({
         ...sampleTab,
         cookieStoreId: undefined,
@@ -210,7 +161,7 @@ describe('TabEvents', () => {
     });
 
     it('should not show cookie count in non-existent icon in Firefox Android', async () => {
-      TestStore.addCache({ key: 'platformOs', value: 'android' });
+      addCache('platformOs', 'android');
       await TabEvents.getAllCookieActions({
         ...sampleTab,
         url: 'http://domain.com',
@@ -223,20 +174,20 @@ describe('TabEvents', () => {
 
   describe('onTabDiscarded', () => {
     it('should do nothing if clean discarded tabs setting is not enabled', () => {
-      TestStore.changeSetting(SettingID.CLEAN_DISCARDED, false);
+      changeSetting(SettingID.CLEAN_DISCARDED, false);
       TabEvents.onTabDiscarded(0, sampleChangeInfo, sampleTab);
       expect(spyLib.createPartialTabInfo).not.toHaveBeenCalled();
       expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
     });
 
     it('should do nothing if the tab that was updated is not discarded, even if discardedCleanup was true', () => {
-      TestStore.changeSetting(SettingID.CLEAN_DISCARDED, true);
+      changeSetting(SettingID.CLEAN_DISCARDED, true);
       TabEvents.onTabDiscarded(0, sampleChangeInfo, sampleTab);
       expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
     });
 
     it('should trigger cleaning if clean discarded tabs is enabled and changeInfo was discarded', () => {
-      TestStore.changeSetting(SettingID.CLEAN_DISCARDED, true);
+      changeSetting(SettingID.CLEAN_DISCARDED, true);
       TabEvents.onTabDiscarded(
         0,
         { ...sampleChangeInfo, discarded: true },
@@ -246,8 +197,8 @@ describe('TabEvents', () => {
     });
 
     it('should sanitize favIconUrl if debug was enabled', () => {
-      TestStore.changeSetting(SettingID.CLEAN_DISCARDED, true);
-      TestStore.changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting(SettingID.CLEAN_DISCARDED, true);
+      changeSetting(SettingID.DEBUG_MODE, true);
       TabEvents.onTabDiscarded(0, { ...sampleChangeInfo }, sampleTab);
       expect(spyLib.cadLog.mock.calls[0][0].x.changeInfo.favIconUrl).toBe(
         '***',
@@ -300,7 +251,7 @@ describe('TabEvents', () => {
     });
 
     it('should sanitize favIconUrl if status=complete and debug is true', () => {
-      TestStore.changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting(SettingID.DEBUG_MODE, true);
       TabEvents.onTabUpdate(0, sampleChangeInfo, {
         ...sampleTab,
         status: 'complete',
@@ -311,7 +262,7 @@ describe('TabEvents', () => {
     });
 
     it('should not queue getAllCookieActions if one is pending already', async () => {
-      TestStore.changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting(SettingID.DEBUG_MODE, true);
       expect(TestTabEvents.isTabUpdatePending(0)).toBe(false);
       TabEvents.onTabUpdate(0, sampleChangeInfo, {
         ...sampleTab,
@@ -391,7 +342,7 @@ describe('TabEvents', () => {
     });
 
     it('should truncate favIconUrl if debug=true', () => {
-      TestStore.changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting(SettingID.DEBUG_MODE, true);
       expect(Object.keys(TestTabEvents.getTabToDomain()).length).toBe(1);
       TabEvents.onDomainChange(0, sampleChangeInfo, {
         ...sampleTab,
@@ -423,7 +374,7 @@ describe('TabEvents', () => {
     });
 
     it('should trigger clean if mainDomain was changed and domainChangeCleanup is enabled', () => {
-      TestStore.changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
+      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
       // reuse previous tabId to change domain
       expect(TestTabEvents.getTabToDomain()[0]).toBe('domain.cad');
       TabEvents.onDomainChange(0, sampleChangeInfo, {
@@ -435,7 +386,7 @@ describe('TabEvents', () => {
     });
 
     it('should trigger clean if mainDomain was changed to a home/blank/new tab and domainChangeCleanup is enabled', () => {
-      TestStore.changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
+      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
       // reuse previous tabId to change domain to blank
       expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
       TabEvents.onDomainChange(0, sampleChangeInfo, {
@@ -448,7 +399,7 @@ describe('TabEvents', () => {
     });
 
     it('should not trigger cleaning if previous domain was a new/blank/home tab with domainChangeCleanup enabled', () => {
-      TestStore.changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
+      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
       // reuse previous tabId of blank tab to new domain.
       expect(TestTabEvents.getTabToDomain()[0]).toBe('');
       TabEvents.onDomainChange(0, sampleChangeInfo, {
@@ -462,7 +413,7 @@ describe('TabEvents', () => {
     it.each(['about:blank', 'chrome://newtab/'])(
       'should not trigger cleaning for a new tab that starts at %s and then opens a site',
       (url) => {
-        TestStore.changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
+        changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
         const open = (newUrl: string) =>
           TabEvents.onDomainChange(99, sampleChangeInfo, {
             ...sampleTab,
@@ -481,7 +432,7 @@ describe('TabEvents', () => {
     );
 
     it('should not trigger if next domain is an empty string (highly unlikely scenario)', () => {
-      TestStore.changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
+      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
       // reuse previous tabId to go from domain to empty string...which usually doesn't happen
       expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
       TabEvents.onDomainChange(0, sampleChangeInfo, {
@@ -519,15 +470,15 @@ describe('TabEvents', () => {
 
     it('should schedule a cleanup when activeMode is enabled and none is pending', async () => {
       spyScheduler.isPending.mockResolvedValue(false);
-      TestStore.changeSetting(SettingID.ACTIVE_MODE, true);
-      TestStore.changeSetting(SettingID.CLEAN_DELAY, 1);
+      changeSetting(SettingID.ACTIVE_MODE, true);
+      changeSetting(SettingID.CLEAN_DELAY, 1);
       await TabEvents.cleanFromTabEvents();
       expect(spyScheduler.schedule).toHaveBeenCalledTimes(1);
     });
 
     it('should not schedule another cleanup if one is pending when activeMode is enabled', async () => {
       spyScheduler.isPending.mockResolvedValue(true);
-      TestStore.changeSetting(SettingID.ACTIVE_MODE, true);
+      changeSetting(SettingID.ACTIVE_MODE, true);
       await TabEvents.cleanFromTabEvents();
       expect(spyScheduler.schedule).not.toHaveBeenCalled();
     });
@@ -598,8 +549,8 @@ describe('TabEvents', () => {
     it('should skip debug-only object builders when debug mode is disabled', async () => {
       global.browser.storage.session.get.mockResolvedValue({});
       await TabEvents.restore();
-      TestStore.changeSetting(SettingID.DEBUG_MODE, false);
-      TestStore.changeSetting(SettingID.CLEAN_DISCARDED, true);
+      changeSetting(SettingID.DEBUG_MODE, false);
+      changeSetting(SettingID.CLEAN_DISCARDED, true);
       spyLib.createPartialTabInfo.mockClear();
       spyLib.cadLog.mockClear();
 
