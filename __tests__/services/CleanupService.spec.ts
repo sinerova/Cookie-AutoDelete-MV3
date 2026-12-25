@@ -1368,6 +1368,14 @@ describe('CleanupService', () => {
   });
 
   describe('clearSiteDataForThisDomain()', () => {
+    // Notifications are shown for real; fake timers keep their clearing
+    // timers from outliving the test.
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
     it('should return false if hostname is empty', async () => {
       expect(
         await clearSiteDataForThisDomain(initialState, 'All', '', sampleTab),
