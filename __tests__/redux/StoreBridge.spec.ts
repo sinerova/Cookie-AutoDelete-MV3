@@ -203,6 +203,41 @@ describe('StoreBridge', () => {
       expect(listener).toHaveBeenCalledTimes(1);
     });
 
+    it('should receive only what changed, and keep the rest as it was', async () => {
+      const { background, ui } = createPortPair();
+      global.browser.runtime.connect.mockReturnValue(ui);
+      createBridgeServer(Promise.resolve(store), actions)(background as never);
+      const uiStore = await createUIStore();
+      const before = uiStore.getState();
+      background.postMessage.mockClear();
+      store.dispatch({ payload: { k: 'v' }, type: 'ADD_CACHE' } as never);
+      expect(background.postMessage.mock.calls).toEqual([
+        [{ data: { cache: store.getState().cache }, type: 'state' }],
+      ]);
+      expect(uiStore.getState()).toEqual(store.getState());
+      expect(uiStore.getState().lists).toBe(before.lists);
+    });
+
+    it('should receive the whole state again after a reconnect', async () => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] as never });
+      const first = createPortPair();
+      const second = createPortPair();
+      const server = createBridgeServer(Promise.resolve(store), actions);
+      for (const { background, ui } of [first, second]) {
+        global.browser.runtime.connect.mockImplementationOnce(() => {
+          server(background as never);
+          return ui;
+        });
+      }
+      const uiStore = await createUIStore();
+      first.background.disconnect();
+      // Missed by the UI, which is not connected.
+      store.dispatch({ payload: { k: 'v' }, type: 'ADD_CACHE' } as never);
+      await jest.advanceTimersByTimeAsync(300);
+      await flush();
+      expect(uiStore.getState()).toEqual(store.getState());
+    });
+
     it('should reconnect after the background went away and send queued dispatches', async () => {
       jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] as never });
       const first = createPortPair();
