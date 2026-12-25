@@ -22,7 +22,6 @@ import {
   updateSetting,
 } from '../../redux/Actions';
 import {
-  CADCOOKIENAME,
   extractMainDomain,
   getAllCookiesForDomain,
   getHostname,
@@ -160,10 +159,7 @@ class App extends Component<PopupAppComponentProps, InitialState> {
         const cookies = await getAllCookiesForDomain({ cache, settings }, tab);
 
         if (this.unmounted) return;
-        const cookieCount = cookies
-          ? cookies.length -
-            cookies.filter((cookie) => cookie.name === CADCOOKIENAME).length
-          : 0;
+        const cookieCount = cookies?.length ?? 0;
         this.setState((prev) =>
           prev.cookieCount === cookieCount ? null : { cookieCount },
         );
@@ -323,18 +319,13 @@ class App extends Component<PopupAppComponentProps, InitialState> {
             iconName="gear"
             className="btn-info m-1"
             onClick={() => {
-              if (isFirefoxNotAndroid(cache)) {
-                browser.tabs.create({
+              browser.tabs.create({
+                ...(isFirefoxNotAndroid(cache) && {
                   cookieStoreId: tab.cookieStoreId,
-                  index: tab.index + 1,
-                  url: '/settings/settings.html#tabSettings',
-                });
-              } else {
-                browser.tabs.create({
-                  index: tab.index + 1,
-                  url: '/settings/settings.html#tabSettings',
-                });
-              }
+                }),
+                index: tab.index + 1,
+                url: '/settings/settings.html#tabSettings',
+              });
               window.close();
             }}
             title={browser.i18n.getMessage('preferencesText')}
@@ -342,7 +333,7 @@ class App extends Component<PopupAppComponentProps, InitialState> {
           />
         </div>
         <CleanCollapseGroup
-          hostname={hostname || ''}
+          hostname={hostname}
           open={this.state.cleanOpen}
           tab={tab}
         />

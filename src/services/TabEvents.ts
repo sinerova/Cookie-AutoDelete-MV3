@@ -17,13 +17,11 @@ import {
   showNumberOfCookiesInIcon,
 } from './BrowserActionService';
 import {
-  CADCOOKIENAME,
   createPartialTabInfo,
   extractMainDomain,
   getAllCookiesForDomain,
   getHostname,
   getSetting,
-  isInternalURL,
 } from './Libs';
 import { getSession, setSession } from './SessionState';
 import StoreUser from './StoreUser';
@@ -190,24 +188,13 @@ export default class TabEvents extends StoreUser {
 
   public static cleanFromTabEvents = async (): Promise<void> => {
     if (getSetting(StoreUser.store.getState(), SettingID.ACTIVE_MODE)) {
-      if (await CleanupScheduler.isPending()) {
-        TabEvents.debugLog(
-          'TabEvents.cleanFromTabEvents:  A cleanup is scheduled already.  Cleaning will commence soon.',
-        );
-      } else {
-        TabEvents.debugLog(
-          'TabEvents.cleanFromTabEvents:  No cleanup scheduled.  Scheduling cleanup...',
-        );
-        await CleanupScheduler.schedule();
-      }
+      await CleanupScheduler.schedule();
     }
   };
 
   public static getAllCookieActions = async (
     tab: browser.tabs.Tab,
   ): Promise<void> => {
-    if (!tab.url || tab.url === '') return;
-    if (isInternalURL(tab.url)) return;
     const partialTabInfo = createPartialTabInfo(tab);
     const cookies = await getAllCookiesForDomain(
       StoreUser.store.getState(),
@@ -222,25 +209,10 @@ export default class TabEvents extends StoreUser {
       return;
     }
 
-    const internalCookies = cookies.filter((c) => {
-      return c.name === CADCOOKIENAME;
-    });
-
-    // Filter out cookie(s) that were set by this extension, up to version 4.2.1.
-    const cookieLength = cookies.length - internalCookies.length;
-    if (cookies.length !== cookieLength) {
-      TabEvents.debugLog(
-        'TabEvents.getAllCookieActions:  New Cookie Count after filtering out cookie set by extension',
-        () => ({
-          preFilterCount: cookies.length,
-          newCookieCount: cookieLength,
-        }),
-      );
-    }
     TabEvents.debugLog(
       'TabEvents.getAllCookieActions: executing checkIfProtected to update Icons and Title.',
     );
-    await checkIfProtected(StoreUser.store.getState(), tab, cookieLength);
+    await checkIfProtected(StoreUser.store.getState(), tab, cookies.length);
 
     // Exclude Firefox Android for browser icons and badge texts
     if (
@@ -250,7 +222,7 @@ export default class TabEvents extends StoreUser {
       TabEvents.debugLog(
         'TabEvents.getAllCookieActions: executing showNumberOfCookiesInIcon.',
       );
-      showNumberOfCookiesInIcon(tab, cookieLength);
+      showNumberOfCookiesInIcon(tab, cookies.length);
     }
   };
   /** Reloads the tab -> domain map after the background was suspended. */

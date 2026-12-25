@@ -13,6 +13,7 @@
 
 import { addExpression, cookieCleanup, updateSetting } from '../redux/Actions';
 import {
+  clearAllForThisDomain,
   clearCookiesForThisDomain,
   clearLocalStorageForThisDomain,
   clearSiteDataForThisDomain,
@@ -323,18 +324,17 @@ export default class ContextMenuEvents extends StoreUser {
       ContextMenuEvents.debugLog(
         `ContextMenuEvents.onContextMenuClicked triggered Clean Site Data (${siteData}) For This Domain.`,
       );
-      if (siteData === 'Cookies') {
-        await clearCookiesForThisDomain(StoreUser.store.getState(), tab);
-        return;
-      }
       switch (siteData) {
-        case 'All': {
-          const state = StoreUser.store.getState();
-          await clearSiteDataForThisDomain(state, 'All', hostname, tab);
-          await clearCookiesForThisDomain(state, tab);
-          await clearLocalStorageForThisDomain(state, tab);
+        case 'All':
+          await clearAllForThisDomain(
+            StoreUser.store.getState(),
+            hostname,
+            tab,
+          );
           break;
-        }
+        case 'Cookies':
+          await clearCookiesForThisDomain(StoreUser.store.getState(), tab);
+          break;
         case SiteDataType.CACHE:
         case SiteDataType.INDEXEDDB:
         case SiteDataType.SERVICEWORKERS:

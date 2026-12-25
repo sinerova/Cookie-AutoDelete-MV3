@@ -193,6 +193,35 @@ export const isSafeToClean = (
   );
 };
 
+/** What browser.cookies.remove() needs to find a cookie. */
+const removalDetails = (
+  state: SettingsAndCache,
+  cookie: browser.cookies.CookieProperties,
+  url: string,
+) =>
+  returnOptionalCookieAPIAttributes(state, {
+    firstPartyDomain: cookie.firstPartyDomain,
+    name: cookie.name,
+    partitionKey: cookie.partitionKey,
+    storeId: cookie.storeId,
+    url,
+  }) as { name: string; url: string };
+
+/** Reports a cleanup that the user asked for, unless that is switched off. */
+const notifyManual = (
+  state: SettingsAndCache,
+  msg: string,
+  title?: string,
+): void =>
+  showNotification(
+    {
+      duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
+      msg,
+      title,
+    },
+    getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
+  );
+
 /** Removes the cookies. Returns those that were removed, and reports a failure. */
 export const cleanCookies = async (
   state: State,
@@ -202,17 +231,11 @@ export const cleanCookies = async (
   const errors: unknown[] = [];
   const removed = await Promise.all(
     markedForDeletion.map(async (obj) => {
-      const cookieProperties = obj.cookie;
-      const cookieRemove = returnOptionalCookieAPIAttributes(state, {
-        firstPartyDomain: cookieProperties.firstPartyDomain,
-        name: cookieProperties.name,
-        partitionKey: cookieProperties.partitionKey,
-        storeId: cookieProperties.storeId,
-        url: cookieProperties.preparedCookieDomain,
-      }) as {
-        name: string;
-        url: string;
-      };
+      const cookieRemove = removalDetails(
+        state,
+        obj.cookie,
+        obj.cookie.preparedCookieDomain,
+      );
       debugLog(
         debug,
         'CleanupService.cleanCookies: Cookie being removed through browser.cookies.remove via Promises:',
@@ -267,54 +290,33 @@ export const clearCookiesForThisDomain = async (
     const results = await Promise.allSettled(
       cookies.map((cookie) =>
         browser.cookies.remove(
-          returnOptionalCookieAPIAttributes(state, {
-            firstPartyDomain: cookie.firstPartyDomain,
-            name: cookie.name,
-            partitionKey: cookie.partitionKey,
-            storeId: cookie.storeId,
-            url: prepareCookieDomain(cookie),
-          }) as {
-            // This explicit type is required as cookies.remove requires these two
-            // parameters, but url is not defined in cookies.Cookie as it is made
-            // up of cookie.domain + cookie.path, and neither required parameters
-            // can take 'undefined'.  returnOptionalCookieAPIAttributes has the
-            // parameters set to Partial<CookiePropertiesCleanup>, which appends
-            // '| undefined' to all parameters.
-            name: string;
-            url: string;
-          },
+          removalDetails(state, cookie, prepareCookieDomain(cookie)),
         ),
       ),
     );
     const cookieDeletedCount = results.filter(
       (r) => r.status === 'fulfilled' && Boolean(r.value),
     ).length;
-    showNotification(
-      {
-        duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
-        msg: `${browser.i18n.getMessage('manualCleanSuccess', [
-          browser.i18n.getMessage('cookiesText'),
-          hostname,
-        ])}\n${browser.i18n.getMessage('manualCleanRemoved', [
-          cookieDeletedCount.toString(),
-          cookies.length.toString(),
-        ])}`,
-      },
-      getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
+    notifyManual(
+      state,
+      `${browser.i18n.getMessage('manualCleanSuccess', [
+        browser.i18n.getMessage('cookiesText'),
+        hostname,
+      ])}\n${browser.i18n.getMessage('manualCleanRemoved', [
+        cookieDeletedCount.toString(),
+        cookies.length.toString(),
+      ])}`,
     );
 
     return cookieDeletedCount > 0;
   }
 
-  showNotification(
-    {
-      duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
-      msg: `${browser.i18n.getMessage('manualCleanNothing', [
-        browser.i18n.getMessage('cookiesText'),
-        hostname,
-      ])}`,
-    },
-    getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
+  notifyManual(
+    state,
+    browser.i18n.getMessage('manualCleanNothing', [
+      browser.i18n.getMessage('cookiesText'),
+      hostname,
+    ]),
   );
 
   return false;
@@ -347,21 +349,18 @@ export const clearLocalStorageForThisDomain = async (
       local += frame.result?.local ?? 0;
       session += frame.result?.session ?? 0;
     });
-    showNotification(
-      {
-        duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
-        msg: `${browser.i18n.getMessage('manualCleanSuccess', [
-          browser.i18n.getMessage('localStorageText'),
-          getHostname(tab.url),
-        ])}\n${browser.i18n.getMessage('removeStorageCount', [
-          local.toString(),
-          browser.i18n.getMessage('localStorageText'),
-        ])}\n${browser.i18n.getMessage('removeStorageCount', [
-          session.toString(),
-          browser.i18n.getMessage('sessionStorageText'),
-        ])}`,
-      },
-      getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
+    notifyManual(
+      state,
+      `${browser.i18n.getMessage('manualCleanSuccess', [
+        browser.i18n.getMessage('localStorageText'),
+        getHostname(tab.url),
+      ])}\n${browser.i18n.getMessage('removeStorageCount', [
+        local.toString(),
+        browser.i18n.getMessage('localStorageText'),
+      ])}\n${browser.i18n.getMessage('removeStorageCount', [
+        session.toString(),
+        browser.i18n.getMessage('sessionStorageText'),
+      ])}`,
     );
     return true;
   } catch (e: unknown) {
@@ -395,13 +394,7 @@ export const clearSiteDataForThisDomain = async (
   ) {
     // Chrome's browsingData API only reaches the regular profile, and Firefox's
     // skips IndexedDB in private windows.
-    showNotification(
-      {
-        duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
-        msg: browser.i18n.getMessage('incognitoSiteDataText'),
-      },
-      getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
-    );
+    notifyManual(state, browser.i18n.getMessage('incognitoSiteDataText'));
     return false;
   }
   if (hostname.trim() === '') return false;
@@ -436,16 +429,13 @@ export const clearSiteDataForThisDomain = async (
     );
     if (siteDataCleaned.length === 0) return false;
     // To consolidate the notification shown, we do it out here.
-    showNotification(
-      {
-        duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
-        msg: browser.i18n.getMessage('activityLogSiteDataDomainsText', [
-          siteDataCleaned.join(', '),
-          domains.join(', '),
-        ]),
-        title: browser.i18n.getMessage('notificationTitleSiteData'),
-      },
-      getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
+    notifyManual(
+      state,
+      browser.i18n.getMessage('activityLogSiteDataDomainsText', [
+        siteDataCleaned.join(', '),
+        domains.join(', '),
+      ]),
+      browser.i18n.getMessage('notificationTitleSiteData'),
     );
     return true;
   }
@@ -458,6 +448,23 @@ export const clearSiteDataForThisDomain = async (
     true,
     tab.cookieStoreId,
   );
+};
+
+/** Clears everything a site stores. Returns whether anything was removed. */
+export const clearAllForThisDomain = async (
+  state: SettingsAndCache,
+  hostname: string,
+  tab: browser.tabs.Tab,
+): Promise<boolean> => {
+  const siteData = await clearSiteDataForThisDomain(
+    state,
+    'All',
+    hostname,
+    tab,
+  );
+  const cookies = await clearCookiesForThisDomain(state, tab);
+  const storage = await clearLocalStorageForThisDomain(state, tab);
+  return siteData || cookies || storage;
 };
 
 /** Firefox can clean these types in one container. It rejects a cookieStoreId for others. */
@@ -496,15 +503,15 @@ export const removeSiteData = async (
       },
       browsingDataTypes(siteData, bName),
     );
-    if (manual && (getSetting(state, SettingID.NOTIFY_MANUAL) as boolean)) {
-      showNotification({
-        duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
-        msg: browser.i18n.getMessage('activityLogSiteDataDomainsText', [
+    if (manual) {
+      notifyManual(
+        state,
+        browser.i18n.getMessage('activityLogSiteDataDomainsText', [
           browser.i18n.getMessage(`${sd}Text`),
           domains.join(', '),
         ]),
-        title: browser.i18n.getMessage('notificationTitleSiteData'),
-      });
+        browser.i18n.getMessage('notificationTitleSiteData'),
+      );
     }
     return true;
   } catch (e: unknown) {
