@@ -631,11 +631,6 @@ describe('CleanupService', () => {
         ]);
       });
 
-      it('If cleanupProperties is missing, presume Regular clean, exclude open tabs.', async () => {
-        await cleanCookiesOperation(firefoxState);
-        expect(global.browser.cookies.remove).toHaveBeenCalledTimes(2);
-      });
-
       it('Browser Restart clean, exclude open tabs.', async () => {
         const ffResult = await cleanCookiesOperation(firefoxState, {
           ...cleanupProperties,

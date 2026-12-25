@@ -33,7 +33,7 @@ export default class StoreUser {
   protected static debugLog(
     msg: string,
     data?: () => unknown,
-    type?: string,
+    type?: CADLogItem['type'],
   ): void {
     debugLog(
       getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE) as boolean,

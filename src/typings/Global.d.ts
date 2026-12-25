@@ -67,8 +67,8 @@ type CookieCountMsg = Readonly<{
 }>;
 
 type CADLogItem = Readonly<{
-  type?: string;
-  msg?: string;
+  type?: 'debug' | 'error' | 'info' | 'log' | 'warn';
+  msg: string;
   x?: any;
 }>;
 

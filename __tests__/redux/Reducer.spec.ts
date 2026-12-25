@@ -110,24 +110,12 @@ describe('Reducer', () => {
       });
       expect(newState).toBe(0);
     });
-    it('should return 6', () => {
-      const newState = cookieDeletedCounterTotal(state, {
-        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
-      });
-      expect(newState).toBe(6);
-    });
     it('should return 10', () => {
       const newState = cookieDeletedCounterTotal(state, {
         payload: 5,
         type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
       });
       expect(newState).toBe(10);
-    });
-    it('should return 1 if nothing was given', () => {
-      const newState = cookieDeletedCounterTotal(undefined, {
-        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
-      });
-      expect(newState).toBe(1);
     });
   });
 
@@ -151,12 +139,6 @@ describe('Reducer', () => {
         type: ReduxConstants.ON_STARTUP,
       });
       expect(newState).toBe(0);
-    });
-    it('should return 6', () => {
-      const newState = cookieDeletedCounterSession(state, {
-        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
-      });
-      expect(newState).toBe(6);
     });
     it('should return 10', () => {
       const newState = cookieDeletedCounterSession(state, {

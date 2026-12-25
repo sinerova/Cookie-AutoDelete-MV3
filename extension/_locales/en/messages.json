@@ -359,16 +359,6 @@
     "message": "Import Core Settings...",
     "description": "Import Core Settings... Found in CAD Settings."
   },
-  "importFileNotFound": {
-    "message": "File not found: $filename$",
-    "description": "File not found: $filename$.  Found in List of Expressions and CAD Settings.",
-    "placeholders": {
-      "filename": {
-        "content": "$1",
-        "example": "filename.json"
-      }
-    }
-  },
   "importFileTypeInvalid": {
     "message": "File given is not a type we handle",
     "description": "File given is not a type we handle"

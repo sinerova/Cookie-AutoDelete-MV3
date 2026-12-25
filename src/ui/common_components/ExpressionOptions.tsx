@@ -187,23 +187,14 @@ class ExpressionOptions extends React.PureComponent<
       : false;
     const localeKeyPart =
       cleanData === SiteDataType.LOCALSTORAGE ? 'Localstorage' : cleanData;
-    const localeText = ((lt: ListType) => {
-      switch (lt) {
-        case ListType.WHITE:
-          return `keep${localeKeyPart}Text`;
-        case ListType.GREY:
-          return `keep${localeKeyPart}GreyText`;
-        default:
-          return '';
-      }
-    })(expression.listType);
+    const greyPart = expression.listType === ListType.GREY ? 'Grey' : '';
     // The box reads "keep ...", so it is ticked while the data is not cleaned.
     return (
       <div className={'checkbox'}>
         <Checkbox
           id={keyID}
           checked={!checked}
-          text={browser.i18n.getMessage(localeText)}
+          text={browser.i18n.getMessage(`keep${localeKeyPart}${greyPart}Text`)}
           onToggle={() => this.toggleCleanSiteData(cleanData, !checked)}
         />
       </div>

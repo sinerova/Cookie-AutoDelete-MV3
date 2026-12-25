@@ -24,7 +24,7 @@ import {
 } from './renderWithStore';
 
 const prompt = jest.spyOn(window, 'prompt');
-const download = jest.spyOn(UILibs, 'downloadObjectAsJSON').mockReturnValue({});
+const download = jest.spyOn(UILibs, 'downloadObjectAsJSON').mockReturnValue('');
 
 beforeEach(() => {
   // jsdom has no prompt; every test that reaches one sets the answer.
@@ -816,13 +816,13 @@ describe('default expression options', () => {
   ];
 
   it.each([
-    ['Chrome', CHROME, false, ['0']],
-    ['Firefox', FIREFOX, false, ['firefox-default']],
+    ['Chrome', CHROME, false, ['default']],
+    ['Firefox', FIREFOX, false, ['default']],
     [
       'Firefox with containers',
       FIREFOX,
       true,
-      ['firefox-container-1', 'firefox-default'],
+      ['default', 'firefox-container-1'],
     ],
   ])('%s creates them for every list', async (_, cache, containers, ids) => {
     global.browser.contextualIdentities.query.mockResolvedValue([work]);

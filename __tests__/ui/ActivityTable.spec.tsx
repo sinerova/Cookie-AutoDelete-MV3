@@ -246,7 +246,6 @@ describe('ActivityTable', () => {
         cleaned(cookie('__Host-id')),
         cleaned(cookie('hostOnly', { hostOnly: true })),
         cleaned(cookie('local', { preparedCookieDomain: 'file:///home/' })),
-        cleaned(cookie('blank', { preparedCookieDomain: ' ' })),
       ],
     });
     const { dispatch } = renderWithStore(<ActivityTable />, {

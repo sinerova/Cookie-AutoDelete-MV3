@@ -49,13 +49,7 @@ const sortExpressionAlgorithm = (a: Expression, b: Expression) => {
 };
 
 export const expression = (
-  state: Expression = {
-    cookieNames: [],
-    expression: '',
-    id: '1',
-    listType: ListType.WHITE,
-    storeId: 'default',
-  },
+  state: Expression,
   action: ReduxAction,
 ): Expression => {
   switch (action.type) {
@@ -214,7 +208,7 @@ export const cookieDeletedCounterTotal = (
 ): number => {
   switch (action.type) {
     case ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER:
-      return state + (action.payload === undefined ? 1 : action.payload);
+      return state + action.payload;
     case ReduxConstants.RESET_ALL:
     case ReduxConstants.RESET_COOKIE_DELETED_COUNTER:
       return 0;
@@ -228,11 +222,8 @@ export const cookieDeletedCounterSession = (
   action: ReduxAction,
 ): number => {
   switch (action.type) {
-    case ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER: {
-      const incrementBy = action.payload === undefined ? 1 : action.payload;
-      return state + incrementBy;
-    }
-
+    case ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER:
+      return state + action.payload;
     case ReduxConstants.RESET_ALL:
     case ReduxConstants.ON_STARTUP:
     case ReduxConstants.RESET_COOKIE_DELETED_COUNTER:

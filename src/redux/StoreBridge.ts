@@ -41,21 +41,13 @@ export const dispatchFromUI = (
   actions: ActionCreators,
   action: BridgeAction,
 ): void => {
-  const { type, ...rest } = action;
+  const { payload, type } = action;
   const creator = actions[type];
   if (!creator) {
     // eslint-disable-next-line no-console
     console.error(`Background actions do not contain an action for "${type}"`);
     return;
   }
-  // Actions without any data are called without a payload; a missing payload
-  // on an action that has other data becomes an empty object (redux-webext behavior).
-  const payload =
-    Object.keys(rest).length > 0
-      ? rest.payload === undefined
-        ? {}
-        : rest.payload
-      : undefined;
   // A thunk returns a promise: report its failure instead of leaving it unhandled.
   Promise.resolve(store.dispatch(creator(payload) as ReduxAction)).catch(
     (e) => {

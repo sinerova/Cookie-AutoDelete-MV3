@@ -10,7 +10,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { ListType, SettingID, browserName } from '../../../typings/Enums';
+import { ListType, SettingID } from '../../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
@@ -23,7 +23,6 @@ import {
 import { sanitizeExpression } from '../../../redux/Migrate';
 import {
   cadLog,
-  detectBrowser,
   getMatchedExpressions,
   getSetting,
   validateExpressionDomain,
@@ -46,7 +45,6 @@ const styles = {
 };
 
 interface StateProps {
-  bName: browserName;
   contextualIdentities: boolean;
   debug: boolean;
   lists: StoreIdToExpressionList;
@@ -132,19 +130,11 @@ class Expressions extends React.Component<ExpressionProps> {
       return;
     }
     const reader = new FileReader();
-    reader.onload = (file) => {
+    reader.onload = () => {
       const validExps: Expression[] = [];
       try {
-        if (!file.target) {
-          this.setError(
-            new Error(
-              browser.i18n.getMessage('importFileNotFound', [importFile.name]),
-            ),
-          );
-          return;
-        }
         // FileReader.result is always string as we used readAsText()
-        const result = file.target.result as string;
+        const result = reader.result as string;
         const newExpressions: StoreIdToExpressionList = JSON.parse(result);
         const storeIds = Object.keys(newExpressions);
         const errExps: string[] = [];
@@ -353,25 +343,12 @@ class Expressions extends React.Component<ExpressionProps> {
   }
 
   public createDefaultOptions() {
-    const { bName, contextualIdentities, lists, onNewExpressions } = this.props;
+    const { contextualIdentities, lists, onNewExpressions } = this.props;
     const { contextualIdentitiesObjects } = this.state;
-    const containers = new Set<string>(Object.keys(lists));
+    const containers = new Set<string>(['default', ...Object.keys(lists)]);
     if (contextualIdentities) {
       contextualIdentitiesObjects.forEach((c) =>
         containers.add(c.cookieStoreId),
-      );
-    }
-    if (!containers.has('default')) {
-      containers.add(
-        ((browser) => {
-          switch (browser) {
-            case browserName.Chrome:
-              return '0';
-            case browserName.Firefox:
-            default:
-              return 'firefox-default';
-          }
-        })(bName),
       );
     }
     onNewExpressions(
@@ -709,15 +686,13 @@ class Expressions extends React.Component<ExpressionProps> {
 }
 
 const mapStateToProps = (state: State) => {
-  const { cache, lists } = state;
   return {
-    bName: cache.browserDetect || detectBrowser(),
     contextualIdentities: getSetting(
       state,
       SettingID.CONTEXTUAL_IDENTITIES,
     ) as boolean,
     debug: getSetting(state, SettingID.DEBUG_MODE) as boolean,
-    lists,
+    lists: state.lists,
   };
 };
 

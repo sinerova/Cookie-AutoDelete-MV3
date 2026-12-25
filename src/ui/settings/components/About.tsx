@@ -14,7 +14,7 @@ import { SettingID, browserName } from '../../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
-import { cadLog, detectBrowser, isFirefox } from '../../../services/Libs';
+import { detectBrowser, isFirefox } from '../../../services/Libs';
 import IconButton from '../../common_components/IconButton';
 
 const styles = {
@@ -78,30 +78,8 @@ const copyResetTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const copyDebugText = (id: 'debugInfo' | 'debugSettings'): void => {
   const textarea = document.getElementById(id) as HTMLTextAreaElement | null;
   const spanCopy = document.getElementById(`copy-${id}`);
-  if (!textarea || !spanCopy) {
-    cadLog(
-      {
-        type: 'error',
-        msg: `Could not find either textarea or span for ${id}`,
-      },
-      true,
-    );
-    return;
-  }
-  if (!textarea.value) {
-    cadLog(
-      {
-        type: 'error',
-        msg: `Could not get the text from textarea for ${id}`,
-      },
-      true,
-    );
-    return;
-  }
-  const existingTimer = copyResetTimers.get(id);
-  if (existingTimer !== undefined) {
-    clearTimeout(existingTimer);
-  }
+  if (!textarea || !spanCopy) return;
+  clearTimeout(copyResetTimers.get(id));
   spanCopy.classList.remove('text-danger', 'text-success');
   navigator.clipboard.writeText(textarea.value).then(
     () => {
