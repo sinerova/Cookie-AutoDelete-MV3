@@ -195,7 +195,10 @@ describe('ContextMenuEvents', () => {
       // Required otherwise NodeJS will complain about unhandledPromiseRejects
       when(spyCleanupService.cleanCookiesOperation)
         .calledWith(expect.any(Object), expect.any(Object))
-        .mockResolvedValue(undefined as never);
+        .mockResolvedValue({
+          cachedResults: { browsingDataCleanup: {}, storeIds: {} },
+          setOfDeletedDomainCookies: [],
+        } as never);
       when(spyCleanupService.clearCookiesForThisDomain)
         .calledWith(expect.any(Object), expect.any(Object))
         .mockResolvedValue(true as never);

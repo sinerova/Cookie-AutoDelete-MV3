@@ -317,7 +317,7 @@ export const clearCookiesForThisDomain = async (
     getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
   );
 
-  return cookies.length > 0;
+  return false;
 };
 
 export const clearLocalStorageForThisDomain = async (
@@ -479,15 +479,7 @@ export const removeSiteData = async (
   cookieStoreId?: string,
 ): Promise<boolean> => {
   if (domains.length === 0) return false;
-  const listName = ((b: browserName) => {
-    switch (b) {
-      case browserName.Chrome:
-        return 'origins';
-      case browserName.Firefox:
-      default:
-        return 'hostnames';
-    }
-  })(bName);
+  const listName = bName === browserName.Chrome ? 'origins' : 'hostnames';
   const sd = siteDataToBrowser(siteData);
   debugLog(
     debug,
@@ -730,11 +722,11 @@ export const returnContainersOfOpenTabDomains = async (
 /** Main function for cookie cleanup. Returns a list of domains that cookies and other site data were deleted from */
 export const cleanCookiesOperation = async (
   state: State,
-  cleanupProperties: CleanupProperties = {
-    greyCleanup: false,
-    ignoreOpenTabs: false,
-  },
-): Promise<Record<string, any>> => {
+  cleanupProperties: CleanupProperties,
+): Promise<{
+  cachedResults: Required<ActivityLog>;
+  setOfDeletedDomainCookies: string[];
+}> => {
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const setOfDeletedDomainCookies = new Set<string>();
   const cachedResults: Required<ActivityLog> = {

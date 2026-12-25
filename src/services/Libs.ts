@@ -95,63 +95,25 @@ const mayBeIP = (s: string): boolean => {
 };
 
 /* --- FUNCTIONS --- */
-/**
- * Console Log Outputs - Mostly For Debugging
- */
-export const cadLog = (x: CADLogItem, output: boolean): void => {
-  if (!x.msg || x.msg.trim() === '') return;
+/** Writes a message, and optional data, to the browser console. */
+export const cadLog = (
+  { msg, type = 'debug', x }: CADLogItem,
+  output: boolean,
+): void => {
   if (!output) return;
-  const h = `CAD_${browser.runtime.getManifest().version}`;
-  const cOut = [
-    // eslint-disable-next-line no-console
-    console.debug,
-    // eslint-disable-next-line no-console
-    console.error,
-    // eslint-disable-next-line no-console
-    console.info,
-    // eslint-disable-next-line no-console
-    console.log,
-    // eslint-disable-next-line no-console
-    console.warn,
-  ];
-  const cTypes = ['debug', 'error', 'info', 'log', 'warn'];
-  let type = (x.type || 'debug').toLowerCase();
-  if (!cTypes.includes(type)) {
-    // eslint-disable-next-line no-console
-    console.error(
-      `${h} - Invalid Console Output Type given [ ${type} ].  Using [debug] instead.`,
-    );
-    type = 'debug';
-  }
-  // Try to determine what type of object it is.
-  const tx = typeof x.x;
-  let data = '';
-  switch (tx) {
-    case 'boolean':
-    case 'number':
-    case 'string':
-      data = x.x.toString();
-      break;
-    case 'undefined':
-      break;
-    case 'object':
-      // An Error has no enumerable properties, so it would print as {}.
-      data = JSON.stringify(
-        x.x,
-        (_key, value) => (value instanceof Error ? String(value) : value),
-        2,
-      );
-      break;
-    default:
-      // eslint-disable-next-line no-console
-      console.warn(
-        `${h} - Received unexpected typeof [ ${tx} ].  Attempting to display it...`,
-      );
-      data = x.x.toString();
-      break;
-  }
-  // Output to console.
-  cOut[cTypes.indexOf(type)](`${h} - ${type} - ${x.msg}\n${data}`);
+  // An Error has no enumerable properties, so it would print as {}.
+  const data =
+    typeof x === 'object'
+      ? JSON.stringify(
+          x,
+          (_key, value) => (value instanceof Error ? String(value) : value),
+          2,
+        )
+      : (x ?? '');
+  // eslint-disable-next-line no-console
+  console[type](
+    `CAD_${browser.runtime.getManifest().version} - ${type} - ${msg}\n${data}`,
+  );
 };
 
 /**
@@ -162,7 +124,7 @@ export const debugLog = (
   debug: boolean,
   msg: string,
   data?: () => unknown,
-  type = 'debug',
+  type?: CADLogItem['type'],
 ): void => {
   if (debug) cadLog({ msg, type, x: data?.() }, true);
 };
@@ -221,7 +183,7 @@ export const getAllCookiesForDomain = async (
   state: SettingsAndCache,
   tab: browser.tabs.Tab,
 ): Promise<browser.cookies.Cookie[] | undefined> => {
-  if (!tab.url || tab.url === '') return;
+  if (!tab.url) return;
   if (isInternalURL(tab.url)) return;
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const partialTabInfo = createPartialTabInfo(tab);
@@ -821,51 +783,21 @@ export const detectBrowser = (): browserName => {
   return browserName.Unknown;
 };
 
-/**
- * Test if browser is Chrome
- * @param cache Cache containing browserDetect
- */
-export const isChrome = (cache: CacheMap): boolean => {
-  return (
-    Object.prototype.hasOwnProperty.call(cache, 'browserDetect') &&
-    cache.browserDetect === browserName.Chrome
-  );
-};
+export const isChrome = (cache: CacheMap): boolean =>
+  cache.browserDetect === browserName.Chrome;
 
-/**
- * Test if browser is Firefox (Desktop or Mobile/Android)
- * @param cache Cache containing browserDetect
- */
-export const isFirefox = (cache: CacheMap): boolean => {
-  return (
-    Object.prototype.hasOwnProperty.call(cache, 'browserDetect') &&
-    cache.browserDetect === browserName.Firefox
-  );
-};
+/** Firefox on any platform. */
+export const isFirefox = (cache: CacheMap): boolean =>
+  cache.browserDetect === browserName.Firefox;
 
-/**
- * Test if browser is Firefox Mobile/Android
- * @param cache Cache containing browserDetect and platformOs
- */
-export const isFirefoxAndroid = (cache: CacheMap): boolean => {
-  return (
-    isFirefox(cache) &&
-    Object.prototype.hasOwnProperty.call(cache, 'platformOs') &&
-    cache.platformOs === 'android'
-  );
-};
+export const isFirefoxAndroid = (cache: CacheMap): boolean =>
+  isFirefox(cache) && cache.platformOs === 'android';
 
-/**
- * Test if browser is Firefox but not Android/mobile version
- * @param cache Cache containing browserDetect and platformOs
- */
-export const isFirefoxNotAndroid = (cache: CacheMap): boolean => {
-  return (
-    isFirefox(cache) &&
-    Object.prototype.hasOwnProperty.call(cache, 'platformOs') &&
-    cache.platformOs !== 'android'
-  );
-};
+/** False while the platform is not known yet. */
+export const isFirefoxNotAndroid = (cache: CacheMap): boolean =>
+  isFirefox(cache) &&
+  cache.platformOs !== undefined &&
+  cache.platformOs !== 'android';
 
 /**
  * Test for FirstPartyIsolation (Firefox).
@@ -1159,16 +1091,8 @@ export const browsingDataTypes = (
     bName === browserName.Chrome && { fileSystems: true }),
 });
 
-/**
- * Sleep execution for ms.
- * Ensures no 0 second setTimeout otherwise side effects.
- * Ensures we don't go over max signed 32-bit Int of 2,147,483,647
- */
-export const sleep = (ms: number): Promise<any> => {
-  return new Promise((r) =>
-    setTimeout(r, ms < 250 ? 250 : ms > 2147483500 ? 2147483500 : ms),
-  );
-};
+export const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Show an Error notification

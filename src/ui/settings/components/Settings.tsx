@@ -108,18 +108,10 @@ class Settings extends React.Component<SettingProps> {
     const { onUpdateSettings } = this.props;
     const initialSettingKeys = Object.keys(initialState.settings);
     const reader = new FileReader();
-    reader.onload = (file) => {
+    reader.onload = () => {
       try {
-        if (!file.target) {
-          this.setError(
-            new Error(
-              browser.i18n.getMessage('importFileNotFound', [importFile.name]),
-            ),
-          );
-          return;
-        }
-        const target: FileReader = file.target;
-        const result: string = target.result as string;
+        // Always a string, as it is read with readAsText().
+        const result = reader.result as string;
         const jsonImport: { [k: string]: Record<string, unknown> } =
           JSON.parse(result);
         if (!Array.isArray(jsonImport.settings)) {
@@ -206,7 +198,7 @@ class Settings extends React.Component<SettingProps> {
     const { settings } = this.props;
     // Convert from name:{name, value} to {name, value}
     const exportSettings: Setting[] = Object.values(settings);
-    const r = downloadObjectAsJSON(
+    const downloadName = downloadObjectAsJSON(
       { settings: exportSettings },
       'CoreSettings',
     );
@@ -214,15 +206,13 @@ class Settings extends React.Component<SettingProps> {
       {
         msg: 'exportCoreSettings: Core Settings Exported.',
         type: 'info',
-        x: r,
+        x: downloadName,
       },
       settings[SettingID.DEBUG_MODE].value as boolean,
     );
     this.setState({
       error: '',
-      success: `${browser.i18n.getMessage('exportSettingsText')}: ${
-        r.downloadName
-      }`,
+      success: `${browser.i18n.getMessage('exportSettingsText')}: ${downloadName}`,
     });
   }
 

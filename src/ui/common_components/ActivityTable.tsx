@@ -147,31 +147,30 @@ export const returnReasonMessages = (cleanReasonObject: CleanReasonObject) => {
     case ReasonClean.CADSiteDataCookie:
     case ReasonClean.CADSiteDataCookieRestart:
     case ReasonClean.ExpiredCookie:
-    case ReasonClean.ExpiredCookieRestart: {
+    case ReasonClean.ExpiredCookieRestart:
+    case ReasonClean.NoMatchedExpression:
+    case ReasonClean.StartupNoMatchedExpression: {
       return browser.i18n.getMessage(reason, [hostname]);
     }
     case ReasonKeep.OpenTabs: {
       return browser.i18n.getMessage(reason, [mainDomain]);
     }
 
-    case ReasonClean.NoMatchedExpression:
-    case ReasonClean.StartupNoMatchedExpression: {
-      return browser.i18n.getMessage(reason, [hostname]);
-    }
-
     case ReasonClean.StartupCleanupAndGreyList: {
       return browser.i18n.getMessage(reason, [
-        matchedExpression ? matchedExpression.expression : '',
+        matchedExpression?.expression ?? '',
       ]);
     }
 
     case ReasonClean.MatchedExpressionButNoCookieName:
     case ReasonKeep.MatchedExpression: {
       return browser.i18n.getMessage(reason, [
-        matchedExpression ? matchedExpression.expression : '',
-        matchedExpression && matchedExpression.listType === ListType.GREY
-          ? browser.i18n.getMessage('greyListWordText')
-          : browser.i18n.getMessage('whiteListWordText'),
+        matchedExpression?.expression ?? '',
+        browser.i18n.getMessage(
+          matchedExpression?.listType === ListType.GREY
+            ? 'greyListWordText'
+            : 'whiteListWordText',
+        ),
       ]);
     }
 
@@ -234,18 +233,6 @@ const restoreCookies = async (
         cadLog(
           {
             msg: 'Cookie appears to come from a local file.  Cannot be restored normally.',
-            type: 'warn',
-            x: { ...obj.cookie, value: '***' },
-          },
-          debug,
-        );
-        continue;
-      }
-      // Silently ignore cookies with no domain
-      if (obj.cookie.preparedCookieDomain.trim() === '') {
-        cadLog(
-          {
-            msg: 'Cookie appears to have no domain.  Cannot restore.',
             type: 'warn',
             x: { ...obj.cookie, value: '***' },
           },

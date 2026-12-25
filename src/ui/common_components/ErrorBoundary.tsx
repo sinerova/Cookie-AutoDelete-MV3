@@ -36,10 +36,7 @@ type ErrorBoundaryProps = ChildrenProps & DispatchProps & StateProps;
 
 class ErrorBoundary extends React.Component<ErrorBoundaryProps> {
   public static getDerivedStateFromError(error: Error) {
-    if (error.message !== 'state is undefined') {
-      return { error, hasError: true };
-    }
-    return { hasError: false };
+    return { error, hasError: true };
   }
 
   public state = {

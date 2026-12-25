@@ -88,7 +88,7 @@ export type ADD_CACHE = Readonly<{
 }>;
 export type INCREMENT_COOKIE_DELETED_COUNTER = Readonly<{
   type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER;
-  payload?: number;
+  payload: number;
 }>;
 export type RESET_COOKIE_DELETED_COUNTER = Readonly<{
   type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER;

@@ -39,7 +39,6 @@ import {
   returnMatchedExpressionObject,
   returnOptionalCookieAPIAttributes,
   showNotification,
-  sleep,
   throwErrorNotification,
   trimDot,
   validateExpressionDomain,
@@ -157,32 +156,6 @@ describe('Library Functions', () => {
         { type: 'warn', msg: 'CAD_0.12.34 - warn - warnType\n' },
       ]);
     });
-    it('should default back to debug type when invalid type is given', () => {
-      expect.assertions(1);
-      cadLog({ type: 'invalid', msg: 'invalidType' }, true);
-      expect(consoleOutput).toEqual([
-        {
-          type: 'error',
-          msg: 'CAD_0.12.34 - Invalid Console Output Type given [ invalid ].  Using [debug] instead.',
-        },
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - invalidType\n' },
-      ]);
-    });
-
-    it('should attempt to parse function as string for display', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'objectFunction', x: RegExp.toString }, true);
-      expect(consoleOutput).toEqual([
-        {
-          type: 'warn',
-          msg: 'CAD_0.12.34 - Received unexpected typeof [ function ].  Attempting to display it...',
-        },
-        {
-          type: 'debug',
-          msg: 'CAD_0.12.34 - debug - objectFunction\nfunction toString() { [native code] }',
-        },
-      ]);
-    });
 
     it('should parse object for display', () => {
       expect.assertions(1);
@@ -235,12 +208,6 @@ describe('Library Functions', () => {
       expect(consoleOutput).toEqual([
         { type: 'debug', msg: 'CAD_0.12.34 - debug - undefinedString\n' },
       ]);
-    });
-
-    it('should not output to console on empty input object (no message), even if output=true', () => {
-      expect.assertions(1);
-      cadLog({}, true);
-      expect(consoleOutput.length).toEqual(0);
     });
   });
 
@@ -2034,6 +2001,7 @@ describe('Library Functions', () => {
 
   describe('showNotification()', () => {
     beforeAll(() => {
+      jest.useFakeTimers();
       when(global.browser.notifications.create)
         .calledWith(expect.any(String), expect.any(Object))
         .mockResolvedValue('testID' as never);
@@ -2051,10 +2019,10 @@ describe('Library Functions', () => {
         .mockReturnValue('');
     });
     afterAll(() => {
+      jest.useRealTimers();
       global.browser.i18n.getMessage.mockClear();
       global.browser.runtime.getManifest.mockClear();
       global.browser.runtime.getURL.mockClear();
-      jest.clearAllTimers();
     });
 
     it('should expect one call to browser.notifications.create with default title', async () => {
@@ -2106,51 +2074,6 @@ describe('Library Functions', () => {
     });
   });
 
-  describe('sleep()', () => {
-    jest.useFakeTimers();
-    const spySetTimeout = jest.spyOn(global, 'setTimeout');
-    afterEach(() => {
-      spySetTimeout.mockClear();
-      jest.clearAllTimers();
-    });
-
-    it('setTimeout in Promise should be set to 250ms if input was 100', () => {
-      expect.assertions(3);
-      const result = sleep(100).then((r) => {
-        expect(r).toEqual(undefined);
-        expect(spySetTimeout).toHaveBeenCalledTimes(1);
-        expect(spySetTimeout).toHaveBeenCalledWith(expect.any(Function), 250);
-      });
-      jest.runAllTimers();
-      return result;
-    });
-
-    it('setTimeout in Promise should be set to 1500ms if input was 1500', () => {
-      expect.assertions(3);
-      const result = sleep(1500).then((r) => {
-        expect(r).toEqual(undefined);
-        expect(spySetTimeout).toHaveBeenCalledTimes(1);
-        expect(spySetTimeout).toHaveBeenCalledWith(expect.any(Function), 1500);
-      });
-      jest.runAllTimers();
-      return result;
-    });
-
-    it('setTimeout in Promise should be set to 2147483500ms if input was greater than 2147483500', () => {
-      expect.assertions(3);
-      const result = sleep(2345678901).then((r) => {
-        expect(r).toEqual(undefined);
-        expect(spySetTimeout).toHaveBeenCalledTimes(1);
-        expect(spySetTimeout).toHaveBeenCalledWith(
-          expect.any(Function),
-          2147483500,
-        );
-      });
-      jest.runAllTimers();
-      return result;
-    });
-  });
-
   describe('trimDot()', () => {
     it('should return example.com with no leading dots', () => {
       const results = trimDot('.example.com');
@@ -2164,6 +2087,7 @@ describe('Library Functions', () => {
 
   describe('throwErrorNotification()', () => {
     beforeAll(() => {
+      jest.useFakeTimers();
       when(global.browser.notifications.create)
         .calledWith(expect.any(String), expect.any(Object))
         .mockResolvedValue('testID' as never);
@@ -2187,6 +2111,7 @@ describe('Library Functions', () => {
       jest.clearAllTimers();
     });
     afterAll(() => {
+      jest.useRealTimers();
       global.browser.i18n.getMessage.mockClear();
       global.browser.runtime.getManifest.mockClear();
       global.browser.runtime.getURL.mockClear();

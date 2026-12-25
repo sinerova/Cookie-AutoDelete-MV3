@@ -78,7 +78,7 @@ export const showNumberOfCookiesInTitle = async (
   tab: browser.tabs.Tab,
   otherInfo: {
     cookieLength?: number;
-    listType?: string;
+    listType: string;
     platformOS?: string;
   },
 ): Promise<void> => {
@@ -89,23 +89,16 @@ export const showNumberOfCookiesInTitle = async (
   }`;
 
   try {
-    // Only read the current title when it has to fill in something missing.
-    const curData =
-      otherInfo.cookieLength != null && otherInfo.listType
-        ? null
-        : /\[(.*)] \((\d*)\)/.exec(
-            await browser.action.getTitle({
-              tabId: tab.id,
-            }),
-          );
-    const newData = {
-      cookies: otherInfo.cookieLength ?? curData?.[2] ?? 0,
-      list: otherInfo.listType || curData?.[1] || 'NO LIST',
-    };
-
+    // Without a new count, keep the one in the current title.
+    const cookies =
+      otherInfo.cookieLength ??
+      /\((\d+)\)$/.exec(
+        await browser.action.getTitle({ tabId: tab.id }),
+      )?.[1] ??
+      0;
     await browser.action.setTitle({
       tabId: tab.id,
-      title: `${tabTitle} [${newData.list}] (${newData.cookies})`,
+      title: `${tabTitle} [${otherInfo.listType}] (${cookies})`,
     });
   } catch {
     // Tab may have closed before the title update completed.

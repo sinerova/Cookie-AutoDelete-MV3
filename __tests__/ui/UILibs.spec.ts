@@ -51,55 +51,33 @@ describe('isJsonFile', () => {
 });
 
 describe('downloadObjectAsJSON', () => {
+  // jsdom has neither of these.
+  const createObjectURL = jest.fn<string, [Blob]>(() => 'blob:mock-url');
+  const revokeObjectURL = jest.fn();
+  beforeEach(() => {
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    jest.useFakeTimers({ now: new Date('2020-05-08 01:23:45') });
+  });
   afterEach(() => {
-    clear();
+    jest.useRealTimers();
   });
-  it('should use default Export Name if one is not supplied', () => {
-    expect.assertions(1);
-    advanceTo(new Date('2020-05-08 01:23:45'));
-    expect(downloadObjectAsJSON({})).toEqual({
-      downloadHref: 'data:application/json;charset=utf-8,%7B%7D',
-      downloadName: 'CAD_ExportedData_2020-05-08_01.23.45.json',
-      status: true,
-    });
-  });
-  it('should parse the object for downloading.', () => {
-    expect.assertions(1);
-    advanceTo(new Date('2020-05-08 01:23:45'));
-    expect(
-      downloadObjectAsJSON(
-        { test: 'string', foo: 'bar', export: true, number: 123 },
-        'TestExport',
-      ),
-    ).toEqual({
-      downloadHref:
-        'data:application/json;charset=utf-8,%7B%0A%20%20%22test%22%3A%20%22string%22%2C%0A%20%20%22foo%22%3A%20%22bar%22%2C%0A%20%20%22export%22%3A%20true%2C%0A%20%20%22number%22%3A%20123%0A%7D',
-      downloadName: 'CAD_TestExport_2020-05-08_01.23.45.json',
-      status: true,
-    });
-  });
-  it('should use Blob URL when URL.createObjectURL is available', () => {
-    const origCreate = URL.createObjectURL;
-    const origRevoke = URL.revokeObjectURL;
-    const createMock = jest.fn(() => 'blob:mock-url');
-    const revokeMock = jest.fn();
-    URL.createObjectURL = createMock;
-    URL.revokeObjectURL = revokeMock;
-    try {
-      jest.useFakeTimers({ now: new Date('2020-05-08 01:23:45') });
-      expect(downloadObjectAsJSON({ ok: true }, 'BlobTest')).toEqual({
-        downloadHref: 'blob:mock-url',
-        downloadName: 'CAD_BlobTest_2020-05-08_01.23.45.json',
-        status: true,
+  it('should download the object under a dated name, then free its URL', async () => {
+    const click = jest
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) {
+        expect(this.href).toBe('blob:mock-url');
+        expect(this.download).toBe('CAD_Test_2020-05-08_01.23.45.json');
       });
-      expect(createMock).toHaveBeenCalledTimes(1);
-      expect(revokeMock).not.toHaveBeenCalled();
-      jest.advanceTimersByTime(1000);
-      expect(revokeMock).toHaveBeenCalledWith('blob:mock-url');
-    } finally {
-      URL.createObjectURL = origCreate;
-      URL.revokeObjectURL = origRevoke;
-    }
+    expect(downloadObjectAsJSON({ foo: 'bar' }, 'Test')).toBe(
+      'CAD_Test_2020-05-08_01.23.45.json',
+    );
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(createObjectURL.mock.calls[0][0].type).toBe(
+      'application/json;charset=utf-8',
+    );
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1000);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
   });
 });
 

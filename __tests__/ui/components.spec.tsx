@@ -162,7 +162,7 @@ describe('ErrorBoundary', () => {
   };
   const download = jest
     .spyOn(UILibs, 'downloadObjectAsJSON')
-    .mockReturnValue({});
+    .mockReturnValue('');
 
   const renderBoom = () => {
     const result = renderWithStore(

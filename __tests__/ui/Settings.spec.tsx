@@ -15,7 +15,7 @@ import { ANDROID, CHROME, FIREFOX, renderWithStore } from './renderWithStore';
 
 const download = jest
   .spyOn(UILibs, 'downloadObjectAsJSON')
-  .mockReturnValue({ downloadName: 'CAD_CoreSettings.json' });
+  .mockReturnValue('CAD_CoreSettings.json');
 
 // Checkboxes and selects use the setting name as their id.
 const byId = (id: string) => document.getElementById(id);

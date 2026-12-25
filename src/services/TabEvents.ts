@@ -245,7 +245,7 @@ export default class TabEvents extends StoreUser {
     // Exclude Firefox Android for browser icons and badge texts
     if (
       getSetting(StoreUser.store.getState(), SettingID.NUM_COOKIES_ICON) &&
-      (StoreUser.store.getState().cache.platformOs || '') !== 'android'
+      StoreUser.store.getState().cache.platformOs !== 'android'
     ) {
       TabEvents.debugLog(
         'TabEvents.getAllCookieActions: executing showNumberOfCookiesInIcon.',
