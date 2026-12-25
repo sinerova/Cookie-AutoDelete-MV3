@@ -7,7 +7,8 @@
  * Shares the background's Redux store with the popup and settings pages over
  * a runtime port (a replacement for the vendored redux-webext).
  *
- * - The background pushes the full state whenever the state object changes.
+ * - The background pushes the full state once, then only the parts that change.
+ *   The cleanup log alone can take megabytes, and is copied with every push.
  * - The UI sends actions over the same port; the background maps an action
  *   type to the action creator registered in Store.ts and dispatches that.
  * - The background can be suspended in Manifest V3, which closes the port. The
@@ -20,9 +21,19 @@ export const CONNECTION_NAME = 'cad-store';
 
 export type BridgeAction = { type: string; payload?: unknown };
 type ToBackground = { type: 'dispatch'; action: BridgeAction };
-type ToUI = { type: 'state'; data: State };
+type ToUI = { type: 'state'; data: Partial<State> };
 type ActionCreators = { [type: string]: (payload: any) => unknown };
 type AppStore = Store<State, ReduxAction>;
+
+/** The top-level parts of the state that differ. Reducers keep the others identical. */
+const changedParts = (state: State, last: State | undefined): Partial<State> =>
+  last
+    ? Object.fromEntries(
+        Object.entries(state).filter(
+          ([part, value]) => value !== last[part as keyof State],
+        ),
+      )
+    : state;
 
 /** Dispatches the action creator registered for an action sent by the UI. */
 export const dispatchFromUI = (
@@ -70,9 +81,10 @@ export const createBridgeServer =
       if (closed) return;
       const state = store.getState();
       if (state === last) return;
+      const data = changedParts(state, last);
       last = state;
       try {
-        port.postMessage({ type: 'state', data: state } satisfies ToUI);
+        port.postMessage({ type: 'state', data } satisfies ToUI);
       } catch {
         // The port closed just before onDisconnect fired.
         closed = true;
@@ -166,7 +178,8 @@ export const createUIStore = (): Promise<UIStore> =>
       current.onMessage.addListener((raw) => {
         const msg = raw as ToUI;
         if (msg?.type !== 'state') return;
-        state = msg.data;
+        // The first message of a connection holds every part.
+        state = { ...state, ...msg.data } as State;
         attempts = 0;
         if (!resolved) {
           resolved = true;

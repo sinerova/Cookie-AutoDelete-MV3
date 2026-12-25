@@ -4,7 +4,7 @@
  * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import * as Libs from '../../src/services/Libs';
 import ActivityTable, {
   returnReasonMessages,
@@ -17,7 +17,7 @@ import {
   SettingID,
 } from '../../src/typings/Enums';
 import { ReduxConstants } from '../../src/typings/ReduxConstants';
-import { FIREFOX, renderWithStore } from './renderWithStore';
+import { FIREFOX, renderWithStore, waitForCall } from './renderWithStore';
 
 const cookie = (
   name: string,
@@ -257,7 +257,7 @@ describe('ActivityTable', () => {
     });
 
     fireEvent.click(screen.getByTitle('restoreText'));
-    await waitFor(() =>
+    await waitForCall(() =>
       expect(dispatch).toHaveBeenCalledWith({
         payload: log,
         type: ReduxConstants.REMOVE_ACTIVITY_LOG,
@@ -298,7 +298,7 @@ describe('ActivityTable', () => {
     });
 
     fireEvent.click(screen.getByTitle('restoreText'));
-    await waitFor(() =>
+    await waitForCall(() =>
       expect(global.console.error).toHaveBeenCalledWith(failure),
     );
     global.console.error.mockClear();

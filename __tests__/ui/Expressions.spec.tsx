@@ -4,7 +4,7 @@
  * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import ipaddr from 'ipaddr.js';
 import { Provider } from 'react-redux';
 import * as Libs from '../../src/services/Libs';
@@ -16,7 +16,13 @@ import ExpressionTable from '../../src/ui/common_components/ExpressionTable';
 import IconButton from '../../src/ui/common_components/IconButton';
 import Expressions from '../../src/ui/settings/components/Expressions';
 import * as UILibs from '../../src/ui/UILibs';
-import { ANDROID, CHROME, FIREFOX, renderWithStore } from './renderWithStore';
+import {
+  ANDROID,
+  CHROME,
+  FIREFOX,
+  renderWithStore,
+  waitForCall,
+} from './renderWithStore';
 
 const prompt = jest.spyOn(window, 'prompt');
 const download = jest.spyOn(UILibs, 'downloadObjectAsJSON').mockReturnValue({});
@@ -556,7 +562,7 @@ describe('ExpressionOptions', () => {
       />,
       { state: { cache: CHROME } },
     );
-    await waitFor(() =>
+    await waitForCall(() =>
       expect(global.browser.cookies.getAll).toHaveBeenCalledWith(
         expect.objectContaining({ storeId: '1' }),
       ),

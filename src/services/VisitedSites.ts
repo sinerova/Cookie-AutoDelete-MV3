@@ -43,20 +43,25 @@ const isCleaned = (state: State, storeId: string): boolean =>
   (!storeId.startsWith('firefox-container') ||
     Boolean(getSetting(state, SettingID.CONTEXTUAL_IDENTITIES)));
 
+/** Returns whether the list changed, so that a tab event about a known site costs nothing. */
 const add = (
   state: State,
   tab: Pick<browser.tabs.Tab, 'cookieStoreId' | 'incognito' | 'url'>,
-): void => {
+): boolean => {
   const storeId = getTabCookieStoreId(tab);
   // Site data of private windows is never cleaned automatically, so an entry
   // would only leave a trace of the visit.
-  if (tab.incognito || !isCleaned(state, storeId)) return;
-  if (!tab.url || !/^https?:/.test(tab.url)) return;
+  if (tab.incognito || !isCleaned(state, storeId)) return false;
+  if (!tab.url || !/^https?:/.test(tab.url)) return false;
   const origins = (sites[storeId] ??= {});
+  const { origin } = new URL(tab.url);
+  const cleanedTypes = origins[origin];
   // Always a new array, so that a cleanup still running does not mark this visit.
-  origins[new URL(tab.url).origin] = [];
-  const [oldest, ...others] = Object.keys(origins);
-  if (others.length >= MAX_SITES_PER_STORE) delete origins[oldest];
+  origins[origin] = [];
+  if (cleanedTypes) return cleanedTypes.length > 0;
+  const all = Object.keys(origins);
+  if (all.length > MAX_SITES_PER_STORE) delete origins[all[0]];
+  return true;
 };
 
 /** Reloads the list after the background was suspended. */
@@ -70,8 +75,8 @@ export const rememberSite = async (
   state: State,
   tab: browser.tabs.Tab,
 ): Promise<void> => {
-  add(state, tab);
-  await save();
+  // An empty savedSites means that the last save failed: try again.
+  if (add(state, tab) || savedSites === '') await save();
 };
 
 /** For pages that no tab event will report, and after a change of settings. */

@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '0 20 * * 6'
 
+# A newer commit replaces the scan of the one before it. The weekly scan has its own group.
+concurrency:
+  group: codeql-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     name: Analyze (javascript-typescript)

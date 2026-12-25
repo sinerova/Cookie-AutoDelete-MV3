@@ -1,10 +1,10 @@
 name: CI
 
+# Other branches are checked by their pull request. To check one without, start this by hand.
 on:
   push:
-    branches-ignore:
-      - '_archived__**'
-      - 'l10n_**'
+    branches: [4.X.X-Branch]
+  workflow_dispatch:
   pull_request:
     branches-ignore:
       - '_archived__**'

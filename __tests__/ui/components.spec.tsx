@@ -21,7 +21,7 @@ import { animateFlash } from '../../src/ui/popup/popupLib';
 import * as UILibs from '../../src/ui/UILibs';
 import { ListType, SettingID } from '../../src/typings/Enums';
 import { ReduxConstants } from '../../src/typings/ReduxConstants';
-import { renderWithStore } from './renderWithStore';
+import { renderWithStore, waitForCall } from './renderWithStore';
 
 describe('Checkbox', () => {
   it('is labelled by its text and toggles on click, Space and Enter', () => {
@@ -221,7 +221,7 @@ describe('ErrorBoundary', () => {
     const { dispatch } = renderBoom();
 
     fireEvent.click(screen.getByTitle('resetExtensionDataText'));
-    await waitFor(() => expect(reload).toHaveBeenCalled());
+    await waitForCall(() => expect(reload).toHaveBeenCalled());
     expect(dispatch).toHaveBeenCalledWith({ type: ReduxConstants.RESET_ALL });
     const order = [clear, dispatch, reload].map(
       (fn) => fn.mock.invocationCallOrder[0],

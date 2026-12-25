@@ -1,6 +1,8 @@
 # CLAUDE.md
 
-Cookie AutoDelete: a Firefox/Chrome Manifest V3 WebExtension (TypeScript, React, Redux, esbuild). Run `npm run test-all` before finishing.
+Cookie AutoDelete: a Firefox/Chrome Manifest V3 WebExtension (TypeScript, React, Redux, esbuild). Run `node --run test-all` before finishing.
+
+While iterating, run only the specs that cover your change: `node_modules/.bin/jest --coverage=false -i <spec>` (`npx` and `npm run` add 0.2 to 0.4 s to every start). Run `test-all` once at the end, not after every edit. Sessions and subagents share one machine, so never run several full suites at the same time.
 
 ## What the checks cannot catch
 
