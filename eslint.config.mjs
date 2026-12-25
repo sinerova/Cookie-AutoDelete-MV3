@@ -96,9 +96,12 @@ export default defineConfig(
     },
   },
   {
-    files: ['tools/**/*.mjs', 'eslint.config.mjs'],
+    files: ['tools/**/*.{cjs,mjs}', 'eslint.config.mjs'],
     languageOptions: { globals: globals.node },
-    rules: { 'no-console': 'off' },
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+      'no-console': 'off',
+    },
   },
   prettier,
 );

@@ -16,7 +16,8 @@ module.exports = {
   testMatch: ['**/?(*.)+(spec|test).[jt]s?(x)'],
   transform: {
     '^.+\\.tsx?$': [
-      'ts-jest',
+      // ts-jest, but TypeScript is only loaded for files that are not in Jest's cache.
+      '<rootDir>/tools/jest-transform.cjs',
       // Transpile only: type checking is a separate gate (npm run typecheck).
       // CommonJS output keeps jest.spyOn working on module exports.
       {
