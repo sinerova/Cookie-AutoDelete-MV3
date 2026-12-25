@@ -238,54 +238,36 @@ const gated =
       });
   };
 
-const greyCleanup = async (): Promise<void> => {
-  if (getSetting(appStore.getState(), SettingID.ACTIVE_MODE)) {
-    cadLog(
-      {
-        msg: `background.greyCleanup:  dispatching browser restart greyCleanup.`,
-      },
-      getSetting(appStore.getState(), SettingID.DEBUG_MODE) as boolean,
-    );
-    await appStore.dispatch(
-      cookieCleanup({
-        greyCleanup: true,
-        ignoreOpenTabs: getSetting(
-          appStore.getState(),
-          SettingID.CLEAN_OPEN_TABS_STARTUP,
-        ),
-      }),
-    );
-  }
-};
-
 const onBrowserStartup = async () => {
   const state = appStore.getState();
-  const debug = getSetting(state, SettingID.DEBUG_MODE) === true;
-  if (getSetting(state, SettingID.ACTIVE_MODE) === true) {
-    if (getSetting(state, SettingID.ENABLE_GREYLIST) === true) {
-      let isFFSessionRestore = false;
-      const startupTabs = await browser.tabs.query({ windowType: 'normal' });
-      startupTabs.forEach((tab) => {
-        if (tab.url === 'about:sessionrestore') isFFSessionRestore = true;
-      });
-      if (!isFFSessionRestore) {
-        await greyCleanup();
-      } else {
-        cadLog(
-          {
-            msg: 'Found a tab with [ about:sessionrestore ] in Firefox. Skipping Grey startup cleanup this time.',
-            type: 'info',
-          },
-          debug,
-        );
-      }
-    } else {
+  if (getSetting(state, SettingID.ACTIVE_MODE)) {
+    const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
+    if (!getSetting(state, SettingID.ENABLE_GREYLIST)) {
       cadLog(
         {
           msg: 'GreyList Cleanup setting is disabled.  Not cleaning cookies on startup.',
           type: 'info',
         },
         debug,
+      );
+    } else if (
+      (await browser.tabs.query({ windowType: 'normal' })).some(
+        (tab) => tab.url === 'about:sessionrestore',
+      )
+    ) {
+      cadLog(
+        {
+          msg: 'Found a tab with [ about:sessionrestore ] in Firefox. Skipping Grey startup cleanup this time.',
+          type: 'info',
+        },
+        debug,
+      );
+    } else {
+      await appStore.dispatch(
+        cookieCleanup({
+          greyCleanup: true,
+          ignoreOpenTabs: getSetting(state, SettingID.CLEAN_OPEN_TABS_STARTUP),
+        }),
       );
     }
   }

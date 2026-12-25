@@ -10,19 +10,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-.addHover:hover {
-  cursor: pointer;
-}
-
-.alertPreWrap {
-  white-space: pre-wrap;
-}
-
-label:hover {
-  background-color: var(--cad-label-hover, #d3d3d3);
-  cursor: pointer;
-}
-
 @keyframes successAnimation {
   0% {
   }

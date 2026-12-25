@@ -22,6 +22,18 @@
   padding-right: var(--bs-btn-padding-x);
 }
 
+/* Shared by the popup and the settings page. */
+.addHover:hover {
+  cursor: pointer;
+}
+.alertPreWrap {
+  white-space: pre-wrap;
+}
+label:hover {
+  background-color: var(--cad-label-hover);
+  cursor: pointer;
+}
+
 /*
  * Icons (common_components/Icon.tsx): the rules of the stylesheet that Font Awesome's
  * runtime used to inject, for the classes the icons use.

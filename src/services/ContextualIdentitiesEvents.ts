@@ -118,23 +118,11 @@ export default class ContextualIdentitiesEvents extends StoreUser {
   public static onContainerUpdated(
     changeInfo: contextualIdentitiesChangeInfo,
   ): void {
-    if (
-      !getSetting(StoreUser.store.getState(), SettingID.CONTEXTUAL_IDENTITIES)
-    )
-      return;
-    const cache = StoreUser.store.getState().cache;
-    if (
-      cache[changeInfo.contextualIdentity.cookieStoreId] &&
-      cache[changeInfo.contextualIdentity.cookieStoreId] !==
-        changeInfo.contextualIdentity.name
-    ) {
-      StoreUser.store.dispatch({
-        payload: {
-          [changeInfo.contextualIdentity.cookieStoreId]:
-            changeInfo.contextualIdentity.name,
-        },
-        type: ReduxConstants.ADD_CACHE,
-      });
+    const { cookieStoreId, name } = changeInfo.contextualIdentity;
+    const cachedName = StoreUser.store.getState().cache[cookieStoreId];
+    // Most updates only change the color or the icon.
+    if (cachedName && cachedName !== name) {
+      ContextualIdentitiesEvents.onContainerCreated(changeInfo);
     }
   }
 

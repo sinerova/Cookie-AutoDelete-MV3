@@ -25,11 +25,6 @@ input {
   margin-top: 5px;
 }
 
-label:hover {
-  background-color: var(--cad-label-hover, #d3d3d3);
-  cursor: pointer;
-}
-
 table {
   width: 100%;
 }
@@ -38,10 +33,6 @@ td {
   border-collapse: collapse;
   margin: 5px;
   max-height: 10px;
-}
-
-.alertPreWrap {
-  white-space: pre-wrap;
 }
 
 .menu {
@@ -88,10 +79,6 @@ td {
   font-weight: 700;
   margin-left: 5px;
   text-decoration: none;
-}
-
-.addHover:hover {
-  cursor: pointer;
 }
 
 .expressionTable tr .showOnRowHover {
