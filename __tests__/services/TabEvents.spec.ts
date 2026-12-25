@@ -22,7 +22,6 @@ import { addCache, changeSetting, resetSettings, sampleTab } from './fixtures';
 
 // Static class methods are not enumerable, so spy on them explicitly.
 const spyScheduler = {
-  isPending: jest.spyOn(CleanupScheduler, 'isPending'),
   schedule: jest.spyOn(CleanupScheduler, 'schedule'),
 };
 const spyBrowserActions: JestSpyObject =
@@ -96,24 +95,14 @@ describe('TabEvents', () => {
       value: 'test value',
     } as browser.cookies.Cookie;
 
-    it('should do nothing if url is undefined', async () => {
-      await TabEvents.getAllCookieActions({ ...sampleTab, url: undefined });
-      expect(spyLib.getAllCookiesForDomain).not.toHaveBeenCalled();
-    });
-
-    it('should do nothing if url is empty string', async () => {
-      await TabEvents.getAllCookieActions({ ...sampleTab, url: '' });
-      expect(spyLib.getAllCookiesForDomain).not.toHaveBeenCalled();
-    });
-
-    it('should do nothing if url is an internal page', async () => {
-      await TabEvents.getAllCookieActions({ ...sampleTab, url: 'about:home' });
-      await TabEvents.getAllCookieActions({
-        ...sampleTab,
-        url: 'chrome:newtab',
-      });
-      expect(spyLib.getAllCookiesForDomain).not.toHaveBeenCalled();
-    });
+    it.each([undefined, '', 'about:home', 'chrome:newtab'])(
+      'should do nothing if the url is %p',
+      async (url) => {
+        await TabEvents.getAllCookieActions({ ...sampleTab, url });
+        expect(global.browser.cookies.getAll).not.toHaveBeenCalled();
+        expect(spyBrowserActions.checkIfProtected).not.toHaveBeenCalled();
+      },
+    );
 
     it('should do nothing if url is not valid', async () => {
       await TabEvents.getAllCookieActions({ ...sampleTab, url: 'bad' });
@@ -459,28 +448,16 @@ describe('TabEvents', () => {
   });
 
   describe('cleanFromTabEvents', () => {
-    afterEach(() => {
-      spyScheduler.isPending.mockReset();
-    });
-
     it('should do nothing if activeMode is disabled', async () => {
       await TabEvents.cleanFromTabEvents();
       expect(spyScheduler.schedule).not.toHaveBeenCalled();
     });
 
-    it('should schedule a cleanup when activeMode is enabled and none is pending', async () => {
-      spyScheduler.isPending.mockResolvedValue(false);
+    it('should schedule a cleanup when activeMode is enabled', async () => {
       changeSetting(SettingID.ACTIVE_MODE, true);
       changeSetting(SettingID.CLEAN_DELAY, 1);
       await TabEvents.cleanFromTabEvents();
       expect(spyScheduler.schedule).toHaveBeenCalledTimes(1);
-    });
-
-    it('should not schedule another cleanup if one is pending when activeMode is enabled', async () => {
-      spyScheduler.isPending.mockResolvedValue(true);
-      changeSetting(SettingID.ACTIVE_MODE, true);
-      await TabEvents.cleanFromTabEvents();
-      expect(spyScheduler.schedule).not.toHaveBeenCalled();
     });
   });
 

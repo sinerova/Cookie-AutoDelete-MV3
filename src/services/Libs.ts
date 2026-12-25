@@ -175,7 +175,8 @@ export const getTabCookieStoreId = (
 ): string => tab.cookieStoreId || (tab.incognito ? '1' : '0');
 
 /**
- * This fetches all (first party) cookies for a given tab domain
+ * This fetches all (first party) cookies for a given tab domain, without the
+ * marker cookies that this extension set up to version 4.2.1.
  * @param state The webextension state
  * @param tab The tab to fetch all (first party) cookies for.
  */
@@ -273,6 +274,7 @@ export const getAllCookiesForDomain = async (
     cookiesDomain.forEach((c) => cookies.push(c));
   }
 
+  const siteCookies = cookies.filter((c) => c.name !== CADCOOKIENAME);
   debugLog(
     debug,
     'Libs.getAllCookiesForDomain:  Filtered Cookie Count',
@@ -280,11 +282,11 @@ export const getAllCookiesForDomain = async (
       partialTabInfo,
       tabURL: tab.url,
       hostname,
-      cookieCount: cookies.length,
+      cookieCount: siteCookies.length,
     }),
   );
 
-  return cookies;
+  return siteCookies;
 };
 
 /**
