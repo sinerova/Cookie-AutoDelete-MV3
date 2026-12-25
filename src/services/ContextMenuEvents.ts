@@ -33,18 +33,32 @@ import StoreUser from './StoreUser';
 import { ListType, SettingID, SiteDataType } from '../typings/Enums';
 
 const EXPRESSION_SOURCES = [
-  { context: 'link', key: 'LINK', title: 'Link' },
-  { context: 'page', key: 'PAGE', title: 'Page' },
-  { context: 'selection', key: 'SELECT', title: 'Text' },
+  { context: 'link', key: 'link', title: 'Link' },
+  { context: 'page', key: 'page', title: 'Page' },
+  { context: 'selection', key: 'select', title: 'Text' },
 ] as const;
 const EXPRESSION_SCOPES = [
-  { key: 'DOMAIN', subs: false, title: 'Domain' },
-  { key: 'SUBS', subs: true, title: 'Subdomain' },
+  { key: 'domain', subs: false, title: 'Domain' },
+  { key: 'subs', subs: true, title: 'Subdomain' },
 ] as const;
 const EXPRESSION_LISTS = [
-  { key: 'GREY', listType: ListType.GREY, title: 'toGreyListText' },
-  { key: 'WHITE', listType: ListType.WHITE, title: 'toWhiteListText' },
+  { key: 'grey', listType: ListType.GREY, title: 'toGreyListText' },
+  { key: 'white', listType: ListType.WHITE, title: 'toWhiteListText' },
 ] as const;
+/** The submenus with "add expression" items, e.g. for the domain of a link. */
+const EXPRESSION_MENUS = EXPRESSION_SOURCES.flatMap((source) =>
+  EXPRESSION_SCOPES.map((scope) => ({
+    id: `cad-parent-${source.key}-${scope.key}`,
+    items: EXPRESSION_LISTS.map((list) => ({
+      id: `cad-${source.key}-add-${list.key}-${scope.key}`,
+      list,
+      scope,
+      source,
+    })),
+    scope,
+    source,
+  })),
+);
 
 export default class ContextMenuEvents extends StoreUser {
   public static MenuID = {
@@ -52,53 +66,14 @@ export default class ContextMenuEvents extends StoreUser {
     CLEAN: 'cad-clean',
     CLEAN_OPEN: 'cad-clean-open',
     CLEAN_WARNING: 'cad-clean-warning',
-    LINK_ADD_GREY_DOMAIN: 'cad-link-add-grey-domain',
-    LINK_ADD_GREY_SUBS: 'cad-link-add-grey-subs',
-    LINK_ADD_WHITE_DOMAIN: 'cad-link-add-white-domain',
-    LINK_ADD_WHITE_SUBS: 'cad-link-add-white-subs',
-    PAGE_ADD_GREY_DOMAIN: 'cad-page-add-grey-domain',
-    PAGE_ADD_GREY_SUBS: 'cad-page-add-grey-subs',
-    PAGE_ADD_WHITE_DOMAIN: 'cad-page-add-white-domain',
-    PAGE_ADD_WHITE_SUBS: 'cad-page-add-white-subs',
     PARENT_CLEAN: 'cad-parent-clean',
     PARENT_EXPRESSION: 'cad-parent-expression',
-    PARENT_LINK_DOMAIN: 'cad-parent-link-domain',
-    PARENT_LINK_SUBS: 'cad-parent-link-subs',
-    PARENT_PAGE_DOMAIN: 'cad-parent-page-domain',
-    PARENT_PAGE_SUBS: 'cad-parent-page-subs',
-    PARENT_SELECT_DOMAIN: 'cad-parent-select-domain',
-    PARENT_SELECT_SUBS: 'cad-parent-select-subs',
     MANUAL_CLEAN_SITEDATA: 'cad-clean-sitedata-',
-    SELECT_ADD_GREY_DOMAIN: 'cad-select-add-grey-domain',
-    SELECT_ADD_GREY_SUBS: 'cad-select-add-grey-subs',
-    SELECT_ADD_WHITE_DOMAIN: 'cad-select-add-white-domain',
-    SELECT_ADD_WHITE_SUBS: 'cad-select-add-white-subs',
     SEPARATOR_ACTIVE_MODE: 'cad-separator-active-mode',
     SEPARATOR_CLEAN: 'cad-separator-clean',
     SEPARATOR_EXPRESSION: 'cad-separator-expression',
     SETTINGS: 'cad-settings',
   };
-
-  /** The id of a menu item, by its MenuID key. */
-  protected static menuId(key: string): string {
-    return ContextMenuEvents.MenuID[
-      key as keyof typeof ContextMenuEvents.MenuID
-    ];
-  }
-
-  /** The "add expression" menu item with this id, if it is one. */
-  protected static expressionRule(menuItemId: string | number) {
-    for (const source of EXPRESSION_SOURCES) {
-      for (const scope of EXPRESSION_SCOPES) {
-        for (const list of EXPRESSION_LISTS) {
-          const name = `${source.key}_ADD_${list.key}_${scope.key}`;
-          if (ContextMenuEvents.menuId(name) === menuItemId)
-            return { list, name, scope, source };
-        }
-      }
-    }
-    return undefined;
-  }
 
   public static menuInit(): void {
     if (!browser.contextMenus) return;
@@ -154,30 +129,23 @@ export default class ContextMenuEvents extends StoreUser {
       id: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
       title: browser.i18n.getMessage('contextMenusParentExpression'),
     });
-    for (const source of EXPRESSION_SOURCES) {
-      for (const scope of EXPRESSION_SCOPES) {
-        const parentId = ContextMenuEvents.menuId(
-          `PARENT_${source.key}_${scope.key}`,
-        );
+    for (const { id: parentId, items, scope, source } of EXPRESSION_MENUS) {
+      ContextMenuEvents.menuCreate({
+        contexts: [source.context],
+        id: parentId,
+        parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
+        title: browser.i18n.getMessage(
+          `contextMenusSelected${scope.title}${source.title}`,
+          source.key === 'select' ? ['%s'] : undefined,
+        ),
+      });
+      for (const { id, list } of items) {
         ContextMenuEvents.menuCreate({
           contexts: [source.context],
-          id: parentId,
-          parentId: ContextMenuEvents.MenuID.PARENT_EXPRESSION,
-          title: browser.i18n.getMessage(
-            `contextMenusSelected${scope.title}${source.title}`,
-            source.key === 'SELECT' ? ['%s'] : undefined,
-          ),
+          id,
+          parentId,
+          title: browser.i18n.getMessage(list.title),
         });
-        for (const list of EXPRESSION_LISTS) {
-          ContextMenuEvents.menuCreate({
-            contexts: [source.context],
-            id: ContextMenuEvents.menuId(
-              `${source.key}_ADD_${list.key}_${scope.key}`,
-            ),
-            parentId,
-            title: browser.i18n.getMessage(list.title),
-          });
-        }
       }
     }
     ContextMenuEvents.menuCreate({
@@ -359,15 +327,17 @@ export default class ContextMenuEvents extends StoreUser {
       return;
     }
 
-    const rule = ContextMenuEvents.expressionRule(info.menuItemId);
+    const rule = EXPRESSION_MENUS.flatMap(({ items }) => items).find(
+      ({ id }) => id === info.menuItemId,
+    );
     if (rule) {
-      const url = rule.source.key === 'LINK' ? info.linkUrl : info.pageUrl;
+      const url = rule.source.key === 'link' ? info.linkUrl : info.pageUrl;
       ContextMenuEvents.debugLog(
-        `ContextMenuEvents.onContextMenuClicked:  menuItemId was ${rule.name}.`,
+        `ContextMenuEvents.onContextMenuClicked:  menuItemId was ${rule.id}.`,
         () => ({
           selectionText: info.selectionText,
           url,
-          hostname: rule.source.key === 'SELECT' ? undefined : getHostname(url),
+          hostname: rule.source.key === 'select' ? undefined : getHostname(url),
           cookieStoreId,
           parsedCookieStoreId: parseCookieStoreId(
             contextualIdentities,
@@ -376,7 +346,7 @@ export default class ContextMenuEvents extends StoreUser {
         }),
       );
       const prefix = rule.scope.subs ? '*.' : '';
-      if (rule.source.key === 'SELECT') {
+      if (rule.source.key === 'select') {
         // A selection may hold several comma separated domains.
         selectionText
           .trim()

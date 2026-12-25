@@ -320,7 +320,7 @@ describe('ContextMenuEvents', () => {
       await ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickLink,
-          menuItemId: ContextMenuEvents.MenuID.LINK_ADD_WHITE_DOMAIN,
+          menuItemId: 'cad-link-add-white-domain',
         },
         { ...sampleTab, cookieStoreId: undefined, incognito: true },
       );
@@ -333,7 +333,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickLink,
-          menuItemId: ContextMenuEvents.MenuID.LINK_ADD_GREY_DOMAIN,
+          menuItemId: 'cad-link-add-grey-domain',
         },
         sampleTab,
       );
@@ -347,7 +347,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickLink,
-          menuItemId: ContextMenuEvents.MenuID.LINK_ADD_WHITE_SUBS,
+          menuItemId: 'cad-link-add-white-subs',
         },
         sampleTab,
       );
@@ -362,7 +362,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickPage,
-          menuItemId: ContextMenuEvents.MenuID.PAGE_ADD_WHITE_DOMAIN,
+          menuItemId: 'cad-page-add-white-domain',
         },
         sampleTab,
       );
@@ -376,7 +376,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickPage,
-          menuItemId: ContextMenuEvents.MenuID.PAGE_ADD_GREY_SUBS,
+          menuItemId: 'cad-page-add-grey-subs',
         },
         sampleTab,
       );
@@ -391,7 +391,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickText,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_GREY_DOMAIN,
+          menuItemId: 'cad-select-add-grey-domain',
         },
         sampleTab,
       );
@@ -407,7 +407,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickText,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_GREY_DOMAIN,
+          menuItemId: 'cad-select-add-grey-domain',
         },
         { ...sampleTab, cookieStoreId: 'firefox-container-1' },
       );
@@ -427,7 +427,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickText,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_GREY_DOMAIN,
+          menuItemId: 'cad-select-add-grey-domain',
         },
         { ...sampleTab, cookieStoreId: 'firefox-container-2' },
       );
@@ -446,7 +446,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickText,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_WHITE_SUBS,
+          menuItemId: 'cad-select-add-white-subs',
         },
         sampleTab,
       );
@@ -460,7 +460,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickTextMultiple,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_WHITE_SUBS,
+          menuItemId: 'cad-select-add-white-subs',
         },
         sampleTab,
       );
@@ -472,7 +472,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...defaultOnClickData,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_WHITE_SUBS,
+          menuItemId: 'cad-select-add-white-subs',
           selectionText: '  ',
         },
         sampleTab,
@@ -486,7 +486,7 @@ describe('ContextMenuEvents', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickText,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_WHITE_SUBS,
+          menuItemId: 'cad-select-add-white-subs',
         },
         { ...sampleTab, cookieStoreId: undefined },
       );
@@ -501,7 +501,7 @@ describe('ContextMenuEvents', () => {
         {
           ...defaultOnClickData,
           selectionText: undefined,
-          menuItemId: ContextMenuEvents.MenuID.SELECT_ADD_WHITE_SUBS,
+          menuItemId: 'cad-select-add-white-subs',
         },
         { ...sampleTab, cookieStoreId: undefined },
       );

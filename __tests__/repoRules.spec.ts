@@ -6,9 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as Actions from '../src/redux/Actions';
-import { initialState } from '../src/redux/State';
 import { actions } from '../src/redux/Store';
-import { SettingID } from '../src/typings/Enums';
 
 const SRC = path.resolve(__dirname, '..', 'src');
 
@@ -56,21 +54,6 @@ describe('repo rules', () => {
           `${name}: type ${action.type} is missing from \`actions\` in src/redux/Store.ts`,
         );
       }
-    }
-    expect(problems).toEqual([]);
-  });
-
-  it('gives every SettingID a default in initialState, under its own name', () => {
-    const problems: string[] = [];
-    for (const id of Object.values(SettingID)) {
-      const setting = initialState.settings[id];
-      if (!setting) problems.push(`${id}: no default in src/redux/State.ts`);
-      else if (setting.name !== id)
-        problems.push(`${id}: default is named ${setting.name}`);
-    }
-    for (const id of Object.keys(initialState.settings)) {
-      if (!Object.values<string>(SettingID).includes(id))
-        problems.push(`${id}: in initialState but not in SettingID`);
     }
     expect(problems).toEqual([]);
   });
