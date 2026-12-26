@@ -62,7 +62,7 @@ describe('BrowserActionService', () => {
     });
   });
 
-  it('showNumberOfCookiesInTitle() reads the current title only when it needs a part of it', async () => {
+  it('showNumberOfCookiesInTitle() reads the current title only when it needs the count', async () => {
     global.browser.action.getTitle.mockResolvedValue(
       'Cookie AutoDelete 4.1.0 [GREY] (5)',
     );
@@ -77,15 +77,8 @@ describe('BrowserActionService', () => {
       title: 'Cookie AutoDelete 4.1.0 [WHITE] (2)',
     });
 
-    await showNumberOfCookiesInTitle(tab, { cookieLength: 2 });
-    expect(global.browser.action.getTitle).toHaveBeenCalledTimes(1);
-    expect(global.browser.action.setTitle).toHaveBeenLastCalledWith({
-      tabId: 7,
-      title: 'Cookie AutoDelete 4.1.0 [GREY] (2)',
-    });
-
     await showNumberOfCookiesInTitle(tab, { listType: 'WHITE' });
-    expect(global.browser.action.getTitle).toHaveBeenCalledTimes(2);
+    expect(global.browser.action.getTitle).toHaveBeenCalledTimes(1);
     expect(global.browser.action.setTitle).toHaveBeenLastCalledWith({
       tabId: 7,
       title: 'Cookie AutoDelete 4.1.0 [WHITE] (5)',

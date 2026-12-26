@@ -95,63 +95,25 @@ const mayBeIP = (s: string): boolean => {
 };
 
 /* --- FUNCTIONS --- */
-/**
- * Console Log Outputs - Mostly For Debugging
- */
-export const cadLog = (x: CADLogItem, output: boolean): void => {
-  if (!x.msg || x.msg.trim() === '') return;
+/** Writes a message, and optional data, to the browser console. */
+export const cadLog = (
+  { msg, type = 'debug', x }: CADLogItem,
+  output: boolean,
+): void => {
   if (!output) return;
-  const h = `CAD_${browser.runtime.getManifest().version}`;
-  const cOut = [
-    // eslint-disable-next-line no-console
-    console.debug,
-    // eslint-disable-next-line no-console
-    console.error,
-    // eslint-disable-next-line no-console
-    console.info,
-    // eslint-disable-next-line no-console
-    console.log,
-    // eslint-disable-next-line no-console
-    console.warn,
-  ];
-  const cTypes = ['debug', 'error', 'info', 'log', 'warn'];
-  let type = (x.type || 'debug').toLowerCase();
-  if (!cTypes.includes(type)) {
-    // eslint-disable-next-line no-console
-    console.error(
-      `${h} - Invalid Console Output Type given [ ${type} ].  Using [debug] instead.`,
-    );
-    type = 'debug';
-  }
-  // Try to determine what type of object it is.
-  const tx = typeof x.x;
-  let data = '';
-  switch (tx) {
-    case 'boolean':
-    case 'number':
-    case 'string':
-      data = x.x.toString();
-      break;
-    case 'undefined':
-      break;
-    case 'object':
-      // An Error has no enumerable properties, so it would print as {}.
-      data = JSON.stringify(
-        x.x,
-        (_key, value) => (value instanceof Error ? String(value) : value),
-        2,
-      );
-      break;
-    default:
-      // eslint-disable-next-line no-console
-      console.warn(
-        `${h} - Received unexpected typeof [ ${tx} ].  Attempting to display it...`,
-      );
-      data = x.x.toString();
-      break;
-  }
-  // Output to console.
-  cOut[cTypes.indexOf(type)](`${h} - ${type} - ${x.msg}\n${data}`);
+  // An Error has no enumerable properties, so it would print as {}.
+  const data =
+    typeof x === 'object'
+      ? JSON.stringify(
+          x,
+          (_key, value) => (value instanceof Error ? String(value) : value),
+          2,
+        )
+      : (x ?? '');
+  // eslint-disable-next-line no-console
+  console[type](
+    `CAD_${browser.runtime.getManifest().version} - ${type} - ${msg}\n${data}`,
+  );
 };
 
 /**
@@ -162,13 +124,13 @@ export const debugLog = (
   debug: boolean,
   msg: string,
   data?: () => unknown,
-  type = 'debug',
+  type?: CADLogItem['type'],
 ): void => {
   if (debug) cadLog({ msg, type, x: data?.() }, true);
 };
 
 /**
- * Create Partial Cookie info for debug
+ * The fields of a tab that are useful in a debug log
  */
 export const createPartialTabInfo = (
   tab: Partial<browser.tabs.Tab>,
@@ -213,7 +175,8 @@ export const getTabCookieStoreId = (
 ): string => tab.cookieStoreId || (tab.incognito ? '1' : '0');
 
 /**
- * This fetches all (first party) cookies for a given tab domain
+ * This fetches all (first party) cookies for a given tab domain, without the
+ * marker cookies that this extension set up to version 4.2.1.
  * @param state The webextension state
  * @param tab The tab to fetch all (first party) cookies for.
  */
@@ -221,7 +184,7 @@ export const getAllCookiesForDomain = async (
   state: SettingsAndCache,
   tab: browser.tabs.Tab,
 ): Promise<browser.cookies.Cookie[] | undefined> => {
-  if (!tab.url || tab.url === '') return;
+  if (!tab.url) return;
   if (isInternalURL(tab.url)) return;
   const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
   const partialTabInfo = createPartialTabInfo(tab);
@@ -311,6 +274,7 @@ export const getAllCookiesForDomain = async (
     cookiesDomain.forEach((c) => cookies.push(c));
   }
 
+  const siteCookies = cookies.filter((c) => c.name !== CADCOOKIENAME);
   debugLog(
     debug,
     'Libs.getAllCookiesForDomain:  Filtered Cookie Count',
@@ -318,11 +282,11 @@ export const getAllCookiesForDomain = async (
       partialTabInfo,
       tabURL: tab.url,
       hostname,
-      cookieCount: cookies.length,
+      cookieCount: siteCookies.length,
     }),
   );
 
-  return cookies;
+  return siteCookies;
 };
 
 /**
@@ -650,20 +614,11 @@ const compileSearchQuery = (input: string): CompiledSearchQuery => {
   return { inputTrim, inputLower, queryRegExp };
 };
 
-const compileSearchRegExp = (exp: string): RegExp | null => {
-  try {
-    return new RegExp(globExpressionToRegExp(exp), 'i');
-  } catch {
-    return null;
-  }
-};
-
 const getSearchRegExp = (
   exp: string,
-  compiled?: CompiledList,
-  index?: number,
+  compiled: CompiledList,
+  index: number,
 ): RegExp | null => {
-  if (!compiled || index === undefined) return compileSearchRegExp(exp);
   let cache = compiled.searchRegExps;
   if (!cache) {
     cache = new Map();
@@ -671,7 +626,12 @@ const getSearchRegExp = (
   }
   const cached = cache.get(index);
   if (cached !== undefined) return cached;
-  const regExp = compileSearchRegExp(exp);
+  let regExp: RegExp | null = null;
+  try {
+    regExp = new RegExp(globExpressionToRegExp(exp), 'i');
+  } catch {
+    // An invalid regular expression matches nothing.
+  }
   cache.set(index, regExp);
   return regExp;
 };
@@ -679,8 +639,8 @@ const getSearchRegExp = (
 const matchSearchExpression = (
   exp: Expression['expression'],
   query: CompiledSearchQuery,
-  compiled?: CompiledList,
-  index?: number,
+  compiled: CompiledList,
+  index: number,
 ): boolean => {
   const trimmed = exp.trim();
   if (isFallbackPattern(trimmed)) {
@@ -734,16 +694,6 @@ export const getMatchedExpressions = (
   if (search) return searchExpressions(expressions, input);
   return findAllMatches(expressions, compiledList(expressions), input);
 };
-
-/**
- * Attempts to match an expression string in a variety of ways.
- * @param exp  string - The expression/domain string
- * @param input  string - The string to search for
- */
-export const getSearchResults = (
-  exp: Expression['expression'],
-  input: string,
-): boolean => matchSearchExpression(exp, compileSearchQuery(input));
 
 /**
  * Gets the value of the setting
@@ -835,51 +785,21 @@ export const detectBrowser = (): browserName => {
   return browserName.Unknown;
 };
 
-/**
- * Test if browser is Chrome
- * @param cache Cache containing browserDetect
- */
-export const isChrome = (cache: CacheMap): boolean => {
-  return (
-    Object.prototype.hasOwnProperty.call(cache, 'browserDetect') &&
-    cache.browserDetect === browserName.Chrome
-  );
-};
+export const isChrome = (cache: CacheMap): boolean =>
+  cache.browserDetect === browserName.Chrome;
 
-/**
- * Test if browser is Firefox (Desktop or Mobile/Android)
- * @param cache Cache containing browserDetect
- */
-export const isFirefox = (cache: CacheMap): boolean => {
-  return (
-    Object.prototype.hasOwnProperty.call(cache, 'browserDetect') &&
-    cache.browserDetect === browserName.Firefox
-  );
-};
+/** Firefox on any platform. */
+export const isFirefox = (cache: CacheMap): boolean =>
+  cache.browserDetect === browserName.Firefox;
 
-/**
- * Test if browser is Firefox Mobile/Android
- * @param cache Cache containing browserDetect and platformOs
- */
-export const isFirefoxAndroid = (cache: CacheMap): boolean => {
-  return (
-    isFirefox(cache) &&
-    Object.prototype.hasOwnProperty.call(cache, 'platformOs') &&
-    cache.platformOs === 'android'
-  );
-};
+export const isFirefoxAndroid = (cache: CacheMap): boolean =>
+  isFirefox(cache) && cache.platformOs === 'android';
 
-/**
- * Test if browser is Firefox but not Android/mobile version
- * @param cache Cache containing browserDetect and platformOs
- */
-export const isFirefoxNotAndroid = (cache: CacheMap): boolean => {
-  return (
-    isFirefox(cache) &&
-    Object.prototype.hasOwnProperty.call(cache, 'platformOs') &&
-    cache.platformOs !== 'android'
-  );
-};
+/** False while the platform is not known yet. */
+export const isFirefoxNotAndroid = (cache: CacheMap): boolean =>
+  isFirefox(cache) &&
+  cache.platformOs !== undefined &&
+  cache.platformOs !== 'android';
 
 /**
  * Test for FirstPartyIsolation (Firefox).
@@ -904,9 +824,7 @@ export const isFirstPartyIsolate = async (
   }
 };
 
-/*
- * Checks if the hostname given is a local file
- */
+/** Escapes a local file path for use in an expression. Anything else stays as it is. */
 export const localFileToRegex = (hostname: string): string => {
   if (hostname === '') return '';
   if (hostname.startsWith('file:') || hostname.indexOf('/') === 0) {
@@ -1175,16 +1093,8 @@ export const browsingDataTypes = (
     bName === browserName.Chrome && { fileSystems: true }),
 });
 
-/**
- * Sleep execution for ms.
- * Ensures no 0 second setTimeout otherwise side effects.
- * Ensures we don't go over max signed 32-bit Int of 2,147,483,647
- */
-export const sleep = (ms: number): Promise<any> => {
-  return new Promise((r) =>
-    setTimeout(r, ms < 250 ? 250 : ms > 2147483500 ? 2147483500 : ms),
-  );
-};
+export const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Show an Error notification
@@ -1211,7 +1121,7 @@ export const trimDot = (str: string): string => str.replace(/^[.]+|[.]+$/g, '');
 
 /**
  * Validate a single Expression.
- * Returns undefined if valid.  Otherwise returns an error message.
+ * Returns an empty string if valid.  Otherwise returns an error message.
  * @param input The Domain Expression to validate.
  */
 export const validateExpressionDomain = (input: string): string => {

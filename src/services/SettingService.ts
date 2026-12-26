@@ -21,8 +21,13 @@ import {
   detectBrowser,
   SITEDATATYPES,
   siteDataToBrowser,
+  throwErrorNotification,
 } from './Libs';
-import { checkIfProtected, setGlobalIcon } from './BrowserActionService';
+import {
+  checkIfProtected,
+  setGlobalIcon,
+  showNumberOfCookiesInIcon,
+} from './BrowserActionService';
 import ContextMenuEvents from './ContextMenuEvents';
 import { rememberOpenTabs } from './VisitedSites';
 import { SettingID } from '../typings/Enums';
@@ -31,13 +36,9 @@ export default class SettingService extends StoreUser {
   public static init(): void {
     SettingService.current = StoreUser.store.getState().settings;
     SettingService.currentLists = StoreUser.store.getState().lists;
-    SettingService.isInitialized = true;
   }
 
   public static onSettingsChange(): Promise<void> {
-    if (!SettingService.isInitialized) {
-      SettingService.init();
-    }
     const previous = SettingService.current;
     const { lists, settings } = StoreUser.store.getState();
     const listsChanged = lists !== SettingService.currentLists;
@@ -103,10 +104,29 @@ export default class SettingService extends StoreUser {
           );
           continue;
         }
-        await browser.browsingData.remove(
-          { since: 0 },
-          browsingDataTypes(siteData, detectBrowser()),
-        );
+        try {
+          await browser.browsingData.remove(
+            { since: 0 },
+            browsingDataTypes(siteData, detectBrowser()),
+          );
+        } catch (e) {
+          // The changes below must still be applied.
+          cadLog(
+            {
+              msg: `${siteData} setting activated, but the existing ${siteData} could not be cleared.`,
+              type: 'error',
+              x: e,
+            },
+            true,
+          );
+          if (e instanceof Error) {
+            throwErrorNotification(
+              e,
+              Number(settings[SettingID.NOTIFY_DURATION].value),
+            );
+          }
+          continue;
+        }
         cadLog(
           {
             msg: `${siteData} setting activated.  All previous ${siteData} has been cleared for a clean slate.`,
@@ -141,6 +161,19 @@ export default class SettingService extends StoreUser {
       }
     }
 
+    // Cookie counts that are already shown stay until their tab navigates.
+    if (
+      SettingService.hasChanged(
+        previous,
+        settings,
+        SettingID.NUM_COOKIES_ICON,
+      ) &&
+      !settings[SettingID.NUM_COOKIES_ICON]?.value
+    ) {
+      const tabs = await browser.tabs.query({});
+      tabs.forEach((tab) => showNumberOfCookiesInIcon(tab, 0));
+    }
+
     await checkIfProtected(StoreUser.store.getState());
 
     // Validate Settings Again
@@ -160,6 +193,5 @@ export default class SettingService extends StoreUser {
 
   protected static current: MapToSettingObject;
   protected static currentLists: StoreIdToExpressionList | undefined;
-  protected static isInitialized = false;
   private static queue: Promise<void> = Promise.resolve();
 }

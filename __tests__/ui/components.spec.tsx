@@ -64,16 +64,15 @@ describe('CheckboxSetting', () => {
 });
 
 describe('SelectInput', () => {
-  const renderSelect = (
-    props: Partial<React.ComponentProps<typeof SelectInput>>,
-  ) => {
+  const renderSelect = () => {
     const updateSetting = jest.fn();
     render(
       <SelectInput
+        numSize={3}
+        numStart={1}
         settingObject={{ name: 'select', value: 2 }}
         text="Pick"
         updateSetting={updateSetting}
-        {...props}
       />,
     );
     const select = screen.getByLabelText('Pick') as HTMLSelectElement;
@@ -81,7 +80,7 @@ describe('SelectInput', () => {
   };
 
   it('offers numSize + 1 numbers from numStart and sends a Number', () => {
-    const { select, updateSetting } = renderSelect({ numSize: 3, numStart: 1 });
+    const { select, updateSetting } = renderSelect();
     expect(Array.from(select.options, (o) => o.value)).toEqual([
       '1',
       '2',
@@ -92,24 +91,6 @@ describe('SelectInput', () => {
 
     fireEvent.change(select, { target: { value: '4' } });
     expect(updateSetting).toHaveBeenCalledWith({ name: 'select', value: 4 });
-  });
-
-  it('sends a string from inputOptions', () => {
-    const { select, updateSetting } = renderSelect({
-      inputOptions: ['auto', 'dark', 'light'],
-      settingObject: { name: 'select', value: 'auto' },
-    });
-    fireEvent.change(select, { target: { value: 'dark' } });
-    expect(updateSetting).toHaveBeenCalledWith({
-      name: 'select',
-      value: 'dark',
-    });
-  });
-
-  it('keeps the current value when the selection is not an option', () => {
-    const { select, updateSetting } = renderSelect({ numSize: 3, numStart: 1 });
-    fireEvent.change(select, { target: { value: 'bogus' } });
-    expect(updateSetting).toHaveBeenCalledWith({ name: 'select', value: 2 });
   });
 });
 
@@ -181,7 +162,7 @@ describe('ErrorBoundary', () => {
   };
   const download = jest
     .spyOn(UILibs, 'downloadObjectAsJSON')
-    .mockReturnValue({});
+    .mockReturnValue('');
 
   const renderBoom = () => {
     const result = renderWithStore(

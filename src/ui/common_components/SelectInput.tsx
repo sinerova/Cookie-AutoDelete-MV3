@@ -12,9 +12,9 @@
  */
 import * as React from 'react';
 interface OwnProps {
-  numSize?: number;
-  numStart?: number;
-  inputOptions?: string[];
+  /** The last option is numStart + numSize. */
+  numSize: number;
+  numStart: number;
   settingObject: Setting;
   text: string;
   updateSetting: (payload: Setting) => void;
@@ -23,34 +23,19 @@ interface OwnProps {
 const SelectInput: React.FunctionComponent<OwnProps> = ({
   numSize,
   numStart,
-  inputOptions,
   settingObject,
   text,
   updateSetting,
 }) => {
   const { name, value } = settingObject;
-  const numbers: string[] = numSize
-    ? Array.from(Array(numSize + 1), (x, i) => i + (numStart || 0)).map(String)
-    : [];
-  const options: string[] = inputOptions || numbers || [];
+  const options = Array.from({ length: numSize + 1 }, (_, i) => numStart + i);
   return (
     <span>
       <select
         name={name}
         id={name}
         className={'selectOptions form-select'}
-        onChange={(e) => {
-          const raw = e.target.value;
-          const newValue = options.includes(raw)
-            ? numSize !== undefined
-              ? Number(raw)
-              : raw
-            : value;
-          updateSetting({
-            name,
-            value: newValue,
-          });
-        }}
+        onChange={(e) => updateSetting({ name, value: Number(e.target.value) })}
         style={{ minWidth: '5em', width: 'auto' }}
         value={String(value)}
       >

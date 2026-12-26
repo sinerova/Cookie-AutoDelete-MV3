@@ -12,57 +12,14 @@
  */
 
 import { when } from 'jest-when';
-import { Store } from 'redux';
 
-import * as Actions from '../../src/redux/Actions';
-import { initialState } from '../../src/redux/State';
-// tslint:disable-next-line: import-name
-import createStore from '../../src/redux/Store';
-import { ReduxAction, ReduxConstants } from '../../src/typings/ReduxConstants';
+import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import ContextualIdentitiesEvents from '../../src/services/ContextualIdentitiesEvents';
 import * as Lib from '../../src/services/Libs';
-import StoreUser from '../../src/services/StoreUser';
 import { ListType, SettingID } from '../../src/typings/Enums';
+import { addCache, changeSetting, resetSettings, store } from './fixtures';
 
-jest.requireActual('../../src/services/Libs');
 const spyLib: JestSpyObject = global.generateSpies(Lib);
-
-const store: Store<State, ReduxAction> = createStore(initialState);
-StoreUser.init(store);
-
-class TestStore extends StoreUser {
-  public static addCache({ key, value }: { key: string; value: unknown }) {
-    StoreUser.store.dispatch({
-      payload: { [key]: value },
-      type: ReduxConstants.ADD_CACHE,
-    });
-  }
-  public static dispatch(payload: any, type: ReduxConstants) {
-    StoreUser.store.dispatch({
-      payload,
-      type,
-    });
-  }
-
-  public static getCacheValue(key: string) {
-    return StoreUser.store.getState().cache[key];
-  }
-
-  public static getLists() {
-    return StoreUser.store.getState().lists;
-  }
-
-  public static changeSetting(
-    name: SettingID,
-    value: string | boolean | number,
-  ) {
-    StoreUser.store.dispatch(Actions.updateSetting({ name, value }));
-  }
-
-  public static resetSetting() {
-    StoreUser.store.dispatch(Actions.resetSettings());
-  }
-}
 
 const wildCardWhiteListGoogle: Expression = {
   expression: '*.google.com',
@@ -96,10 +53,10 @@ describe('ContextualIdentitiesEvents', () => {
   });
   beforeEach(() => {
     // The container listeners are registered at start-up and ignore events while this is off.
-    TestStore.changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
+    changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
   });
   afterEach(() => {
-    TestStore.resetSetting();
+    resetSettings();
   });
 
   describe('init', () => {
@@ -113,17 +70,17 @@ describe('ContextualIdentitiesEvents', () => {
       global.browser.contextualIdentities = jestContextualIdentities;
     });
     it('should do nothing if contextualIdentities setting is false/disabled', async () => {
-      TestStore.changeSetting(SettingID.CONTEXTUAL_IDENTITIES, false);
+      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, false);
       await ContextualIdentitiesEvents.init();
       expect(global.browser.contextualIdentities.query).not.toHaveBeenCalled();
     });
     it('should populate cache with existing container maps', async () => {
-      TestStore.changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
+      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
       await ContextualIdentitiesEvents.init();
-      expect(TestStore.getCacheValue('firefox-container-1')).toEqual(
+      expect(store.getState().cache['firefox-container-1']).toEqual(
         'Testing Container',
       );
-      expect(TestStore.getCacheValue('firefox-default')).toEqual('Default');
+      expect(store.getState().cache['firefox-default']).toEqual('Default');
     });
   });
 
@@ -137,25 +94,22 @@ describe('ContextualIdentitiesEvents', () => {
       global.browser.contextualIdentities = jestContextualIdentities;
     });
     it('should remove all existing containers from cache', async () => {
-      TestStore.addCache({
-        key: 'firefox-container-99',
-        value: 'TestContainer',
-      });
+      addCache('firefox-container-99', 'TestContainer');
       await ContextualIdentitiesEvents.deInit();
-      expect(TestStore.getCacheValue('firefox-container-99')).toBeUndefined();
+      expect(store.getState().cache['firefox-container-99']).toBeUndefined();
     });
   });
 
   describe('listeners', () => {
     it('should ignore container events while the containers setting is disabled', () => {
-      TestStore.changeSetting(SettingID.CONTEXTUAL_IDENTITIES, false);
+      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, false);
       ContextualIdentitiesEvents.onContainerCreated({
         contextualIdentity: {
           ...defaultContextualIdentity,
           cookieStoreId: 'ignored-container',
         },
       });
-      expect(TestStore.getCacheValue('ignored-container')).toBeUndefined();
+      expect(store.getState().cache['ignored-container']).toBeUndefined();
     });
   });
 
@@ -167,7 +121,7 @@ describe('ContextualIdentitiesEvents', () => {
           cookieStoreId: 'new-container-1',
         },
       });
-      expect(TestStore.getCacheValue('new-container-1')).toEqual(
+      expect(store.getState().cache['new-container-1']).toEqual(
         'Testing Container',
       );
     });
@@ -175,48 +129,42 @@ describe('ContextualIdentitiesEvents', () => {
 
   describe('onContainerRemoved()', () => {
     it('should set undefined that cookieStoreId from cache', () => {
-      TestStore.addCache({
-        key: 'remove-container-1',
-        value: 'AShortLivedContainer',
-      });
+      addCache('remove-container-1', 'AShortLivedContainer');
       ContextualIdentitiesEvents.onContainerRemoved({
         contextualIdentity: {
           ...defaultContextualIdentity,
           cookieStoreId: 'remove-container-1',
         },
       });
-      expect(TestStore.getCacheValue('remove-container-1')).toBeUndefined();
+      expect(store.getState().cache['remove-container-1']).toBeUndefined();
     });
     it('should not remove expression list if related setting is disabled', () => {
-      TestStore.changeSetting(
-        SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE,
-        false,
-      );
-      TestStore.dispatch(
-        wildCardWhiteListGoogle,
-        ReduxConstants.ADD_EXPRESSION,
-      );
+      changeSetting(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE, false);
+      store.dispatch({
+        payload: wildCardWhiteListGoogle,
+        type: ReduxConstants.ADD_EXPRESSION,
+      });
       ContextualIdentitiesEvents.onContainerRemoved({
         contextualIdentity: {
           ...defaultContextualIdentity,
           cookieStoreId: 'remove-container-1',
         },
       });
-      expect(TestStore.getLists()).toHaveProperty('remove-container-1');
+      expect(store.getState().lists).toHaveProperty('remove-container-1');
     });
     it('should remove expression list if related setting is enabled', () => {
-      TestStore.changeSetting(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE, true);
-      TestStore.dispatch(
-        wildCardWhiteListGoogle,
-        ReduxConstants.ADD_EXPRESSION,
-      );
+      changeSetting(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE, true);
+      store.dispatch({
+        payload: wildCardWhiteListGoogle,
+        type: ReduxConstants.ADD_EXPRESSION,
+      });
       ContextualIdentitiesEvents.onContainerRemoved({
         contextualIdentity: {
           ...defaultContextualIdentity,
           cookieStoreId: 'remove-container-1',
         },
       });
-      expect(TestStore.getLists()).not.toHaveProperty('remove-container-1');
+      expect(store.getState().lists).not.toHaveProperty('remove-container-1');
     });
   });
 
@@ -228,11 +176,11 @@ describe('ContextualIdentitiesEvents', () => {
           cookieStoreId: 'non-existent-0',
         },
       });
-      expect(TestStore.getCacheValue('non-existent-0')).toBeUndefined();
+      expect(store.getState().cache['non-existent-0']).toBeUndefined();
     });
 
     it('should update the container name accordingly', () => {
-      TestStore.addCache({ key: 'container-01', value: 'oldValue' });
+      addCache('container-01', 'oldValue');
       ContextualIdentitiesEvents.onContainerUpdated({
         contextualIdentity: {
           ...defaultContextualIdentity,
@@ -240,7 +188,7 @@ describe('ContextualIdentitiesEvents', () => {
           name: 'newValue',
         },
       });
-      expect(TestStore.getCacheValue('container-01')).toEqual('newValue');
+      expect(store.getState().cache['container-01']).toEqual('newValue');
     });
   });
 });

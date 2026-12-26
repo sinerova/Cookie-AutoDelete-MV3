@@ -3,7 +3,7 @@
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
 
-import { cadLog, extractMainDomain, trimDot } from './Libs';
+import { extractMainDomain, trimDot } from './Libs';
 
 export const POPUP_PORT_PREFIX = 'popupCAD_';
 
@@ -45,16 +45,6 @@ const extractPortHostname = (portName: string): string => {
  */
 export const onPopupConnect = (port: browser.runtime.Port): void => {
   if (!port.name.startsWith(POPUP_PORT_PREFIX)) return;
-  port.onMessage.addListener((m) => {
-    cadLog(
-      {
-        msg: 'Received unexpected message from CAD Popup',
-        type: 'warn',
-        x: JSON.stringify(m),
-      },
-      true,
-    );
-  });
   port.onDisconnect.addListener(() => removePort(port));
   ports.push(port);
   safePostMessage(port, { cookieUpdated: true });

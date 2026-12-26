@@ -49,37 +49,25 @@ export const isJsonFile = (file: File): boolean =>
     file.name.toLowerCase().endsWith('.json'));
 
 /**
- * Dynamically generate data to be downloaded and executes the download.
+ * Downloads an object as a JSON file. Returns the name of the file.
  * https://stackoverflow.com/questions/19721439/download-json-object-as-a-file-from-browser
  */
 export const downloadObjectAsJSON = (
   exportObj: Record<string, unknown>,
-  exportName = 'ExportedData',
-): Record<string, boolean | null | string> => {
+  exportName: string,
+): string => {
   const json = JSON.stringify(exportObj, null, 2);
-  const useBlob =
-    typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function';
-  const dataHref = useBlob
-    ? URL.createObjectURL(
-        new Blob([json], { type: 'application/json;charset=utf-8' }),
-      )
-    : `data:application/json;charset=utf-8,${encodeURIComponent(json)}`;
+  const dataHref = URL.createObjectURL(
+    new Blob([json], { type: 'application/json;charset=utf-8' }),
+  );
+  const downloadName = `CAD_${exportName}_${appendDynamicTimestamp()}.json`;
   const downloadNode = document.createElement('a');
   downloadNode.setAttribute('href', dataHref);
-  downloadNode.setAttribute(
-    'download',
-    `CAD_${exportName}_${appendDynamicTimestamp()}.json`,
-  );
+  downloadNode.setAttribute('download', downloadName);
   downloadNode.setAttribute('target', '_blank');
   document.body.appendChild(downloadNode);
   downloadNode.click();
   downloadNode.remove();
-  if (useBlob) {
-    setTimeout(() => URL.revokeObjectURL(dataHref), 1000);
-  }
-  return {
-    status: true,
-    downloadHref: downloadNode.getAttribute('href'),
-    downloadName: downloadNode.getAttribute('download'),
-  };
+  setTimeout(() => URL.revokeObjectURL(dataHref), 1000);
+  return downloadName;
 };

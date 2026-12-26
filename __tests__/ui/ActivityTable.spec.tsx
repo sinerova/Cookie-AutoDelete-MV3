@@ -11,7 +11,6 @@ import ActivityTable, {
 } from '../../src/ui/common_components/ActivityTable';
 import {
   ListType,
-  OpenTabStatus,
   ReasonClean,
   ReasonKeep,
   SettingID,
@@ -46,7 +45,6 @@ const cleaned = (
 ): CleanReasonObject => ({
   cleanCookie: true,
   cookie: c,
-  openTabStatus: OpenTabStatus.TabsWasNotIgnored,
   reason,
 });
 
@@ -248,7 +246,6 @@ describe('ActivityTable', () => {
         cleaned(cookie('__Host-id')),
         cleaned(cookie('hostOnly', { hostOnly: true })),
         cleaned(cookie('local', { preparedCookieDomain: 'file:///home/' })),
-        cleaned(cookie('blank', { preparedCookieDomain: ' ' })),
       ],
     });
     const { dispatch } = renderWithStore(<ActivityTable />, {

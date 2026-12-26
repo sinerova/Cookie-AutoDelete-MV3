@@ -10,8 +10,6 @@ import { getSession, removeSession, setSession } from './SessionState';
 import StoreUser from './StoreUser';
 
 export const CLEANUP_ALARM = 'activeModeAlarm';
-// Libs.sleep never waited less than this, and neither do we.
-const MIN_DELAY_MS = 250;
 // setTimeout stores its delay as a signed 32-bit integer.
 const MAX_DELAY_MS = 2147483500;
 
@@ -40,10 +38,8 @@ export default class CleanupScheduler extends StoreUser {
       const seconds = Number(
         getSetting(StoreUser.store.getState(), SettingID.CLEAN_DELAY),
       );
-      const delayMs = Math.max(
-        (seconds > 0 ? seconds : 0.5) * 1000,
-        MIN_DELAY_MS,
-      );
+      // A setting that was just imported may not have been validated yet.
+      const delayMs = (seconds > 0 ? seconds : 0.5) * 1000;
       const when = Date.now() + delayMs;
       await setSession({ pendingCleanupAt: when });
       await browser.alarms.create(CLEANUP_ALARM, { when });

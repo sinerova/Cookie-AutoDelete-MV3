@@ -27,14 +27,10 @@
 // event listeners (a fresh set of mocks per event)
 const createEventListeners = () => ({
   addListener: jest.fn(),
-  clearListeners: jest.fn(),
-  hasListener: jest.fn(),
-  removeListener: jest.fn(),
 });
 
 // storage functions
 const createStorageArea = () => ({
-  storage: {},
   get: jest.fn(),
   set: jest.fn(),
   remove: jest.fn(),
@@ -120,10 +116,7 @@ const browser = {
   },
   storage: {
     local: createStorageArea(),
-    managed: createStorageArea(),
-    onChanged: createEventListeners(),
     session: createStorageArea(),
-    sync: createStorageArea(),
   },
 };
 
@@ -156,11 +149,6 @@ global.chrome = browser;
  * This hides the test console debug logs from jest results.
  */
 global.console = {
-  _error: console.error, // eslint-disable-line no-console
-  _debug: console.debug, // eslint-disable-line no-console
-  _info: console.info, // eslint-disable-line no-console
-  _log: console.log, // eslint-disable-line no-console
-  _warn: console.warn, // eslint-disable-line no-console
   error: jest.fn(),
   debug: jest.fn(),
   info: jest.fn(),

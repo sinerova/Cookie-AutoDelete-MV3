@@ -62,7 +62,6 @@ export type ADD_EXPRESSIONS = Readonly<{
 }>;
 export type CLEAR_EXPRESSIONS = Readonly<{
   type: ReduxConstants.CLEAR_EXPRESSIONS;
-  payload: StoreIdToExpressionList;
 }>;
 export type REMOVE_EXPRESSION = Readonly<{
   type: ReduxConstants.REMOVE_EXPRESSION;
@@ -89,7 +88,7 @@ export type ADD_CACHE = Readonly<{
 }>;
 export type INCREMENT_COOKIE_DELETED_COUNTER = Readonly<{
   type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER;
-  payload?: number;
+  payload: number;
 }>;
 export type RESET_COOKIE_DELETED_COUNTER = Readonly<{
   type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER;

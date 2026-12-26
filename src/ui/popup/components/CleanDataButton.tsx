@@ -15,8 +15,7 @@ import { SiteDataType } from '../../../typings/Enums';
 import * as React from 'react';
 import { connect } from 'react-redux';
 import {
-  clearCookiesForThisDomain,
-  clearLocalStorageForThisDomain,
+  clearAllForThisDomain,
   clearSiteDataForThisDomain,
 } from '../../../services/CleanupService';
 import { animateFlash } from '../popupLib';
@@ -36,25 +35,6 @@ interface StateProps {
   cache: CacheMap;
   settings: MapToSettingObject;
 }
-
-const cleanSiteDataUI = async (
-  state: SettingsAndCache,
-  siteData: SiteDataType | 'All',
-  hostname: string,
-  tab: browser.tabs.Tab,
-): Promise<boolean> => {
-  if (!hostname) return false;
-  let result = await clearSiteDataForThisDomain(state, siteData, hostname, tab);
-  if (siteData === 'All') {
-    const cookieSuccess = await clearCookiesForThisDomain(state, tab);
-    const localStorageSuccess = await clearLocalStorageForThisDomain(
-      state,
-      tab,
-    );
-    result = result || cookieSuccess || localStorageSuccess;
-  }
-  return result;
-};
 
 const CleanDataButton: React.FunctionComponent<OwnProps & StateProps> = (
   props,
@@ -81,12 +61,16 @@ const CleanDataButton: React.FunctionComponent<OwnProps & StateProps> = (
         if (onClick) {
           result = await onClick();
         } else if (siteData && hostname) {
-          result = await cleanSiteDataUI(
-            { cache, settings },
-            siteData,
-            hostname,
-            tab,
-          );
+          const state = { cache, settings };
+          result =
+            siteData === 'All'
+              ? await clearAllForThisDomain(state, hostname, tab)
+              : await clearSiteDataForThisDomain(
+                  state,
+                  siteData,
+                  hostname,
+                  tab,
+                );
         }
         animateFlash(document.getElementById('cleanButtonContainer'), result);
       }}

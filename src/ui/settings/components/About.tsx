@@ -14,7 +14,7 @@ import { SettingID, browserName } from '../../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
-import { cadLog, detectBrowser, isFirefox } from '../../../services/Libs';
+import { detectBrowser, isFirefox } from '../../../services/Libs';
 import IconButton from '../../common_components/IconButton';
 
 const styles = {
@@ -24,9 +24,6 @@ const styles = {
     width: 'max-content',
   },
 };
-interface OwnProps {
-  style?: React.CSSProperties;
-}
 
 interface StateProps {
   bName: browserName;
@@ -73,7 +70,7 @@ const settingOrder = [
   SettingID.DEBUG_MODE,
 ];
 
-type AboutProps = OwnProps & StateProps;
+type AboutProps = StateProps;
 
 const copyResetTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -81,30 +78,8 @@ const copyResetTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const copyDebugText = (id: 'debugInfo' | 'debugSettings'): void => {
   const textarea = document.getElementById(id) as HTMLTextAreaElement | null;
   const spanCopy = document.getElementById(`copy-${id}`);
-  if (!textarea || !spanCopy) {
-    cadLog(
-      {
-        type: 'error',
-        msg: `Could not find either textarea or span for ${id}`,
-      },
-      true,
-    );
-    return;
-  }
-  if (!textarea.value) {
-    cadLog(
-      {
-        type: 'error',
-        msg: `Could not get the text from textarea for ${id}`,
-      },
-      true,
-    );
-    return;
-  }
-  const existingTimer = copyResetTimers.get(id);
-  if (existingTimer !== undefined) {
-    clearTimeout(existingTimer);
-  }
+  if (!textarea || !spanCopy) return;
+  clearTimeout(copyResetTimers.get(id));
   spanCopy.classList.remove('text-danger', 'text-success');
   navigator.clipboard.writeText(textarea.value).then(
     () => {
@@ -128,7 +103,7 @@ const copyDebugText = (id: 'debugInfo' | 'debugSettings'): void => {
 
 class About extends React.Component<AboutProps> {
   public render() {
-    const { bName, cache, platformInfo, settings, style } = this.props;
+    const { bName, cache, platformInfo, settings } = this.props;
     const settingSlim = settingOrder
       .map((s) => settings[s])
       .filter((so): so is Setting => so !== undefined)
@@ -142,7 +117,7 @@ class About extends React.Component<AboutProps> {
       ? `${cache.browserVersion ?? 'Unknown'} (${cache.browserInfo?.buildID ?? 'unknown'})`
       : `(Please add version number on paste)`;
     return (
-      <div style={style}>
+      <div>
         <h1>{browser.i18n.getMessage('aboutText')}</h1>
         <h5>
           {browser.i18n.getMessage('versionNumberText', ['CAD'])}:

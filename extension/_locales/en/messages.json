@@ -359,16 +359,6 @@
     "message": "Import Core Settings...",
     "description": "Import Core Settings... Found in CAD Settings."
   },
-  "importFileNotFound": {
-    "message": "File not found: $filename$",
-    "description": "File not found: $filename$.  Found in List of Expressions and CAD Settings.",
-    "placeholders": {
-      "filename": {
-        "content": "$1",
-        "example": "filename.json"
-      }
-    }
-  },
   "importFileTypeInvalid": {
     "message": "File given is not a type we handle",
     "description": "File given is not a type we handle"
@@ -878,14 +868,6 @@
         "example": "google.com"
       }
     }
-  },
-  "reasonTabsWereIgnored": {
-    "message": "and also open tabs were ignored",
-    "description": "[Clean because of sub.google.com is not in the White or Grey lists] and also open tabs were ignored"
-  },
-  "reasonTabsWereNotIgnored": {
-    "message": "or in any open tabs",
-    "description": "[Clean because of sub.google.com is not in the White or Grey lists] or in any open tabs"
   },
   "releaseNotesText": {
     "message": "Release Notes",

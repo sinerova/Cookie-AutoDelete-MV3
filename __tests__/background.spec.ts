@@ -72,12 +72,32 @@ const loadBackground = async (opts: {
   return getStore();
 };
 
+const stateWith = (settings: { [id: string]: Setting['value'] }): State => {
+  const { initialState } = require('../src/redux/State');
+  return {
+    ...initialState,
+    settings: {
+      ...initialState.settings,
+      ...Object.fromEntries(
+        Object.entries(settings).map(([name, value]) => [
+          name,
+          { name, value },
+        ]),
+      ),
+    },
+  };
+};
+
 const titles = () =>
   global.browser.action.setTitle.mock.calls.map(
     ([details]: [{ title: string }]) => details.title,
   );
 
 describe('background (MV3 lifecycle)', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('should register every listener synchronously, before the store is ready', () => {
     // Nothing resolves yet: storage.local.get never answers.
     global.browser.storage.local.get.mockReturnValue(
@@ -136,6 +156,7 @@ describe('background (MV3 lifecycle)', () => {
   );
 
   it('should hold listener work until the store was restored', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] });
     let release: (v: unknown) => void = () => undefined;
     global.browser.storage.local.get.mockReturnValue(
       new Promise((r) => {
@@ -160,9 +181,73 @@ describe('background (MV3 lifecycle)', () => {
     onRemoved(1, { isWindowClosing: false, windowId: 1 });
     await flush();
     // Store restore has not finished, so the listener did nothing yet.
-    expect(global.browser.tabs.query).not.toHaveBeenCalled();
-    release({});
+    expect(global.browser.alarms.create).not.toHaveBeenCalled();
+    release({
+      state: JSON.stringify(stateWith({ [SettingID.ACTIVE_MODE]: true })),
+    });
     await flush();
+    expect(global.browser.alarms.create).toHaveBeenCalledTimes(1);
+  });
+
+  describe('greylist cleanup at browser start', () => {
+    const greyCookie = {
+      domain: 'grey.com',
+      name: 'sid',
+      path: '/',
+      secure: true,
+      storeId: '0',
+      value: 'v',
+    };
+    const start = async (
+      settings: { [id: string]: Setting['value'] } = {},
+      startupTabs: unknown[] = [],
+    ) => {
+      const { cookies } = global.browser;
+      cookies.getAllCookieStores.mockResolvedValueOnce([{ id: '0' }]);
+      cookies.getAll.mockResolvedValueOnce([greyCookie]);
+      await loadBackground({
+        sessionStarted: true,
+        state: {
+          ...stateWith({
+            [SettingID.ACTIVE_MODE]: true,
+            [SettingID.NOTIFY_AUTO]: false,
+            ...settings,
+          }),
+          cache: { browserDetect: 'Chrome', platformOs: 'win' },
+          lists: {
+            default: [
+              { expression: 'grey.com', listType: 'GREY', storeId: 'default' },
+            ],
+          },
+        },
+      });
+      when(global.browser.tabs.query)
+        .calledWith({ windowType: 'normal' })
+        .mockResolvedValue(startupTabs as never);
+      global.browser.runtime.onStartup.addListener.mock.calls.at(-1)[0]();
+      await flush();
+      cookies.getAllCookieStores.mockReset();
+      cookies.getAll.mockReset();
+      return cookies.remove.mock.calls.map(
+        ([details]: [{ url: string }]) => details.url,
+      );
+    };
+
+    it('should clean the cookies of greylisted sites', async () => {
+      expect(await start()).toEqual(['https://grey.com/']);
+    });
+
+    it.each([
+      ['automatic cleaning is off', { [SettingID.ACTIVE_MODE]: false }, []],
+      ['its setting is off', { [SettingID.ENABLE_GREYLIST]: false }, []],
+      [
+        'Firefox offers to restore the session',
+        {},
+        [{ id: 1, url: 'about:sessionrestore' }],
+      ],
+    ])('should clean nothing when %s', async (_, settings, startupTabs) => {
+      expect(await start(settings, startupTabs)).toEqual([]);
+    });
   });
 
   describe('new browser session (no cadSessionStarted flag)', () => {

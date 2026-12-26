@@ -22,7 +22,6 @@ import {
   getContainerExpressionDefault,
   getHostname,
   getMatchedExpressions,
-  getSearchResults,
   getStoreId,
   globExpressionToRegExp,
   isAnIP,
@@ -40,7 +39,6 @@ import {
   returnMatchedExpressionObject,
   returnOptionalCookieAPIAttributes,
   showNotification,
-  sleep,
   throwErrorNotification,
   trimDot,
   validateExpressionDomain,
@@ -54,6 +52,7 @@ import {
   SiteDataType,
   browserName,
 } from '../../src/typings/Enums';
+import { sampleTab } from './fixtures';
 
 const mockCookie = {
   domain: 'domain.com',
@@ -76,172 +75,40 @@ describe('Library Functions', () => {
         .mockReturnValue({ version: '0.12.34' });
     });
 
-    const origDebug = console.debug; // eslint-disable-line no-console
-    const origError = console.error; // eslint-disable-line no-console
-    const origInfo = console.info; // eslint-disable-line no-console
-    const origLog = console.log; // eslint-disable-line no-console
-    const origWarn = console.warn; // eslint-disable-line no-console
-
-    afterEach(() => {
-      console.debug = origDebug; // eslint-disable-line no-console
-      console.error = origError; // eslint-disable-line no-console
-      console.info = origInfo; // eslint-disable-line no-console
-      console.log = origLog; // eslint-disable-line no-console
-      console.warn = origWarn; // eslint-disable-line no-console
-    });
-
-    const consoleOutput = [] as { type: string; msg: string }[];
-    const mockedDebug = (msg: string) =>
-      consoleOutput.push({ type: 'debug', msg });
-    const mockedError = (msg: string) =>
-      consoleOutput.push({ type: 'error', msg });
-    const mockedInfo = (msg: string) =>
-      consoleOutput.push({ type: 'info', msg });
-    const mockedLog = (msg: string) => consoleOutput.push({ type: 'log', msg });
-    const mockedWarn = (msg: string) =>
-      consoleOutput.push({ type: 'warn', msg });
-
-    beforeEach(() => {
-      console.debug = mockedDebug; // eslint-disable-line no-console
-      console.error = mockedError; // eslint-disable-line no-console
-      console.info = mockedInfo; // eslint-disable-line no-console
-      console.log = mockedLog; // eslint-disable-line no-console
-      console.warn = mockedWarn; // eslint-disable-line no-console
-      consoleOutput.length = 0;
-    });
-
     it('should do nothing if output=false', () => {
-      expect.assertions(1);
       cadLog({ msg: 'nothing' }, false);
-      expect(consoleOutput.length).toBe(0);
+      expect(global.console.debug).not.toHaveBeenCalled();
     });
 
     it('should output to debug when no type is given', () => {
-      expect.assertions(1);
       cadLog({ msg: 'noType' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - noType\n' },
-      ]);
-    });
-    it('should output to debug when type is debug', () => {
-      expect.assertions(1);
-      cadLog({ type: 'debug', msg: 'debugType' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - debugType\n' },
-      ]);
-    });
-    it('should output to error when type is error', () => {
-      expect.assertions(1);
-      cadLog({ type: 'error', msg: 'errorType' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'error', msg: 'CAD_0.12.34 - error - errorType\n' },
-      ]);
-    });
-    it('should output to info when type is info', () => {
-      expect.assertions(1);
-      cadLog({ type: 'info', msg: 'infoType' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'info', msg: 'CAD_0.12.34 - info - infoType\n' },
-      ]);
-    });
-    it('should output to log when type is log', () => {
-      expect.assertions(1);
-      cadLog({ type: 'log', msg: 'logType' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'log', msg: 'CAD_0.12.34 - log - logType\n' },
-      ]);
-    });
-    it('should output to warn when type is warn', () => {
-      expect.assertions(1);
-      cadLog({ type: 'warn', msg: 'warnType' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'warn', msg: 'CAD_0.12.34 - warn - warnType\n' },
-      ]);
-    });
-    it('should default back to debug type when invalid type is given', () => {
-      expect.assertions(1);
-      cadLog({ type: 'invalid', msg: 'invalidType' }, true);
-      expect(consoleOutput).toEqual([
-        {
-          type: 'error',
-          msg: 'CAD_0.12.34 - Invalid Console Output Type given [ invalid ].  Using [debug] instead.',
-        },
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - invalidType\n' },
+      expect(global.console.debug.mock.calls).toEqual([
+        ['CAD_0.12.34 - debug - noType\n'],
       ]);
     });
 
-    it('should attempt to parse function as string for display', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'objectFunction', x: RegExp.toString }, true);
-      expect(consoleOutput).toEqual([
-        {
-          type: 'warn',
-          msg: 'CAD_0.12.34 - Received unexpected typeof [ function ].  Attempting to display it...',
-        },
-        {
-          type: 'debug',
-          msg: 'CAD_0.12.34 - debug - objectFunction\nfunction toString() { [native code] }',
-        },
-      ]);
-    });
+    it.each(['debug', 'error', 'info', 'log', 'warn'] as const)(
+      'should output to %s when that is the type',
+      (type) => {
+        cadLog({ msg: 'typed', type }, true);
+        expect(global.console[type].mock.calls).toEqual([
+          [`CAD_0.12.34 - ${type} - typed\n`],
+        ]);
+      },
+    );
 
-    it('should parse object for display', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'objectString', x: { a: 'abc' } }, true);
-      expect(consoleOutput).toEqual([
-        {
-          type: 'debug',
-          msg: 'CAD_0.12.34 - debug - objectString\n{\n  "a": "abc"\n}',
-        },
+    it.each([
+      [{ a: 'abc' }, '{\n  "a": "abc"\n}'],
+      [[new Error('why')], '[\n  "Error: why"\n]'],
+      [123, '123'],
+      [true, 'true'],
+      ['test', 'test'],
+      [undefined, ''],
+    ])('should print the data %p', (x, output) => {
+      cadLog({ msg: 'data', x }, true);
+      expect(global.console.debug.mock.calls).toEqual([
+        [`CAD_0.12.34 - debug - data\n${output}`],
       ]);
-    });
-
-    it('should show the message of an error', () => {
-      cadLog({ type: 'error', msg: 'failed', x: [new Error('why')] }, true);
-      expect(consoleOutput).toEqual([
-        {
-          type: 'error',
-          msg: 'CAD_0.12.34 - error - failed\n[\n  "Error: why"\n]',
-        },
-      ]);
-    });
-
-    it('should parse number as string.', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'numberString', x: 123 }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - numberString\n123' },
-      ]);
-    });
-
-    it('should parse boolean as string.', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'booleanString', x: true }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - booleanString\ntrue' },
-      ]);
-    });
-
-    it('should parse string as string.', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'stringString', x: 'test' }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - stringString\ntest' },
-      ]);
-    });
-
-    it('should parse undefined as empty string.', () => {
-      expect.assertions(1);
-      cadLog({ msg: 'undefinedString', x: undefined }, true);
-      expect(consoleOutput).toEqual([
-        { type: 'debug', msg: 'CAD_0.12.34 - debug - undefinedString\n' },
-      ]);
-    });
-
-    it('should not output to console on empty input object (no message), even if output=true', () => {
-      expect.assertions(1);
-      cadLog({}, true);
-      expect(consoleOutput.length).toEqual(0);
     });
   });
 
@@ -277,70 +144,27 @@ describe('Library Functions', () => {
   });
 
   describe('extractMainDomain()', () => {
-    it('should return itself from file:///home/user/file.html', () => {
-      expect(extractMainDomain('file:///home/user/file.html')).toEqual(
-        'file:///home/user/file.html',
-      );
-    });
-
-    it('should return workplace.com from work-12345678.workplace.com', () => {
-      expect(extractMainDomain('work-12345678.workplace.com')).toEqual(
-        'workplace.com',
-      );
-    });
-
-    it('should return domain.com from domain.com', () => {
-      expect(extractMainDomain('domain.com')).toEqual('domain.com');
-    });
-
-    it('should return domain.com from sub.domain.com', () => {
-      expect(extractMainDomain('sub.domain.com')).toEqual('domain.com');
-    });
-
-    it('should return example.co.uk from sub.example.co.uk', () => {
-      expect(extractMainDomain('sub.example.co.uk')).toEqual('example.co.uk');
-    });
-
-    it('should return example.co.uk. from sub.example.com.uk.', () => {
-      expect(extractMainDomain('sub.example.co.uk.')).toEqual('example.co.uk.');
-    });
-
-    it('should return example.com.br from sub.example.com.br', () => {
-      expect(extractMainDomain('sub.example.com.br')).toEqual('example.com.br');
-    });
-
-    it('should return the ip address from an ip address', () => {
-      expect(extractMainDomain('127.0.0.1')).toEqual('127.0.0.1');
-    });
-
-    it('should return the srv-test01 from an srv-test01', () => {
-      expect(extractMainDomain('srv-test01')).toEqual('srv-test01');
-    });
-
-    it('should return the test.i2p from an test.i2p', () => {
-      expect(extractMainDomain('test.i2p')).toEqual('test.i2p');
-    });
-
-    it('should return domain.com. from .domain.com.', () => {
-      expect(extractMainDomain('.domain.com.')).toEqual('domain.com.');
-    });
-
-    it('should return domain.com from .domain.com', () => {
-      expect(extractMainDomain('.domain.com')).toEqual('domain.com');
-    });
-
-    it('should return local from local', () => {
-      expect(extractMainDomain('local')).toEqual('local');
-    });
-
-    it('should return nothing on empty string', () => {
-      expect(extractMainDomain('')).toEqual('');
-    });
-
-    it('should return main domain for 2-letter domains under gTLDs (e.g. qq.com, vk.com, hp.com)', () => {
-      expect(extractMainDomain('mail.qq.com')).toEqual('qq.com');
-      expect(extractMainDomain('sub.vk.com')).toEqual('vk.com');
-      expect(extractMainDomain('support.hp.com')).toEqual('hp.com');
+    it.each([
+      ['file:///home/user/file.html', 'file:///home/user/file.html'],
+      ['work-12345678.workplace.com', 'workplace.com'],
+      ['domain.com', 'domain.com'],
+      ['sub.domain.com', 'domain.com'],
+      ['sub.example.co.uk', 'example.co.uk'],
+      ['sub.example.co.uk.', 'example.co.uk.'],
+      ['sub.example.com.br', 'example.com.br'],
+      ['127.0.0.1', '127.0.0.1'],
+      ['srv-test01', 'srv-test01'],
+      ['test.i2p', 'test.i2p'],
+      ['.domain.com.', 'domain.com.'],
+      ['.domain.com', 'domain.com'],
+      ['local', 'local'],
+      ['', ''],
+      // Two-letter names under generic top-level domains.
+      ['mail.qq.com', 'qq.com'],
+      ['sub.vk.com', 'vk.com'],
+      ['support.hp.com', 'hp.com'],
+    ])('should turn %p into %p', (input, expected) => {
+      expect(extractMainDomain(input)).toEqual(expected);
     });
 
     it.each([
@@ -442,22 +266,6 @@ describe('Library Functions', () => {
       storeId: 'firefox-default',
       value: 'test value',
     } as browser.cookies.Cookie;
-
-    const sampleTab: browser.tabs.Tab = {
-      active: true,
-      cookieStoreId: 'firefox-default',
-      discarded: false,
-      hidden: false,
-      highlighted: false,
-      incognito: false,
-      index: 0,
-      isArticle: false,
-      isInReaderMode: false,
-      lastAccessed: 12345678,
-      pinned: false,
-      url: 'https://www.example.com',
-      windowId: 1,
-    };
 
     const chromeState: State = {
       ...initialState,
@@ -689,52 +497,21 @@ describe('Library Functions', () => {
   });
 
   describe('getHostname()', () => {
-    it('should return en.wikipedia.org from https://en.wikipedia.org/wiki/Cat', () => {
-      expect(getHostname('https://en.wikipedia.org/wiki/Cat')).toEqual(
-        'en.wikipedia.org',
-      );
-    });
-
-    it('should return yahoo.com from http://yahoo.com', () => {
-      expect(getHostname('http://yahoo.com')).toEqual('yahoo.com');
-    });
-
-    it('should return scotiaonline.scotiabank.com from https://www1.scotiaonline.scotiabank.com/online/authentication/authentication.bns', () => {
-      expect(
-        getHostname(
-          'https://www1.scotiaonline.scotiabank.com/online/authentication/authentication.bns',
-        ),
-      ).toEqual('scotiaonline.scotiabank.com');
-    });
-
-    it('should return mint.com from https://wwws.mint.com', () => {
-      expect(getHostname('https://wwws.mint.com')).toEqual('mint.com');
-    });
-
-    it('should return file:///home/user/folder from file:///home/user/folder/file.html', () => {
-      expect(getHostname('file:///home/user/folder/file.html')).toEqual(
-        'file:///home/user/folder',
-      );
-    });
-
-    it('should return file:///C: from file:///C:/test.html', () => {
-      expect(getHostname('file:///C:/test.html')).toEqual('file:///C:');
-    });
-
-    it('should return an empty string from empty URLs', () => {
-      expect(getHostname('')).toEqual('');
-    });
-
-    it('should return an empty string from invalid URLs', () => {
-      expect(getHostname('test')).toEqual('');
-    });
-
-    it('should not strip www from registrable 2-label domains like www.com', () => {
-      expect(getHostname('https://www.com')).toEqual('www.com');
-      expect(getHostname('https://www2.org')).toEqual('www2.org');
-    });
-
     it.each([
+      ['https://en.wikipedia.org/wiki/Cat', 'en.wikipedia.org'],
+      ['http://yahoo.com', 'yahoo.com'],
+      [
+        'https://www1.scotiaonline.scotiabank.com/a.bns',
+        'scotiaonline.scotiabank.com',
+      ],
+      ['https://wwws.mint.com', 'mint.com'],
+      ['file:///home/user/folder/file.html', 'file:///home/user/folder'],
+      ['file:///C:/test.html', 'file:///C:'],
+      ['', ''],
+      ['test', ''],
+      // "www" is only a prefix when a whole domain follows.
+      ['https://www.com', 'www.com'],
+      ['https://www2.org', 'www2.org'],
       // Plain lowercase ASCII
       ['https://example.com?a=1', 'example.com'],
       ['https://example.com#section', 'example.com'],
@@ -1047,6 +824,9 @@ describe('Library Functions', () => {
       expect(
         getMatchedExpressions(searchLists, 'default', 'GitHub.com', true),
       ).toEqual([searchLists.default[0], searchLists.default[2]]);
+      expect(
+        getMatchedExpressions(searchLists, 'default', 'badgithub.com', true),
+      ).toEqual([]);
       // Glob/regex queries match expressions via hoisted query RegExp
       expect(
         getMatchedExpressions(searchLists, 'default', '*.git', true),
@@ -1084,278 +864,104 @@ describe('Library Functions', () => {
     });
   });
 
-  describe('getSearchResults()', () => {
-    it('should return false if string is not matched', () => {
-      expect(getSearchResults('*.expression.com', 'test')).toEqual(false);
-    });
-    it('should return true if string was partially matched', () => {
-      expect(getSearchResults('*.expression.com', 'express')).toEqual(true);
-    });
-    it('should return true if string was exactly matched', () => {
-      expect(getSearchResults('test', 'test')).toEqual(true);
-    });
-    it('should return false if string is invalid regex', () => {
-      expect(getSearchResults('/abc(x/', 'abc')).toEqual(false);
-    });
-    it('should match case-insensitively', () => {
-      expect(getSearchResults('*.github.com', 'GitHub')).toEqual(true);
-    });
-    it('should match subdomains, wildcards, regex queries, and file paths identically', () => {
-      expect(getSearchResults('*.github.com', 'sub.github.com')).toEqual(true);
-      expect(getSearchResults('*.github.com', 'badgithub.com')).toEqual(false);
-      expect(getSearchResults('sub.example.com', '*.example')).toEqual(true);
-      expect(getSearchResults('*.github.com', '/git[hub]{3}/')).toEqual(true);
-      expect(getSearchResults('git*b.com', 'GitHub.com')).toEqual(true);
-      expect(
-        getSearchResults('file:///C:/my\\(folder\\)', 'file:///C:/my(folder)'),
-      ).toEqual(true);
-      expect(getSearchResults('foo/abc(/', '/abc(/')).toEqual(true);
-      expect(getSearchResults('*.example.com', '/abc(/')).toEqual(false);
-    });
-  });
-
   describe('getStoreId()', () => {
-    const contextualIdentitiesFalseChrome = {
-      ...initialState,
-      cache: {
-        browserDetect: browserName.Chrome,
+    it.each([
+      ['firefox-default', browserName.Firefox, false, 'default'],
+      ['firefox-private', browserName.Firefox, false, 'firefox-private'],
+      ['firefox-private', browserName.Firefox, true, 'firefox-private'],
+      ['firefox-container-1', browserName.Firefox, true, 'firefox-container-1'],
+      ['firefox-container-1', browserName.Firefox, false, 'default'],
+      ['0', browserName.Chrome, false, 'default'],
+      ['1', browserName.Chrome, false, 'private'],
+    ])(
+      'should store %s of %s (containers: %s) as %s',
+      (storeId, browserDetect, value, expected) => {
+        const name = SettingID.CONTEXTUAL_IDENTITIES;
+        expect(
+          getStoreId(
+            {
+              ...initialState,
+              cache: { browserDetect },
+              settings: { [name]: { name, value } },
+            },
+            storeId,
+          ),
+        ).toEqual(expected);
       },
-      settings: {
-        [SettingID.CONTEXTUAL_IDENTITIES]: {
-          id: 7,
-          name: SettingID.CONTEXTUAL_IDENTITIES,
-          value: false,
-        },
-      },
-    };
-    const contextualIdentitiesFalseFF = {
-      ...initialState,
-      cache: {
-        browserDetect: browserName.Firefox,
-      },
-      settings: {
-        [SettingID.CONTEXTUAL_IDENTITIES]: {
-          id: 7,
-          name: SettingID.CONTEXTUAL_IDENTITIES,
-          value: false,
-        },
-      },
-    };
-    const contextualIdentitiesTrue = {
-      ...initialState,
-      cache: {
-        browserDetect: browserName.Firefox,
-      },
-      settings: {
-        [SettingID.CONTEXTUAL_IDENTITIES]: {
-          id: 7,
-          name: SettingID.CONTEXTUAL_IDENTITIES,
-          value: true,
-        },
-      },
-    };
-
-    // Default storeIds
-    it('should return default from firefox-default', () => {
-      expect(
-        getStoreId(contextualIdentitiesFalseFF, 'firefox-default'),
-      ).toEqual('default');
-    });
-
-    // Private storeIds
-    it('should return firefox-private from Firefox and storeId firefox-private (private)', () => {
-      expect(
-        getStoreId(contextualIdentitiesFalseFF, 'firefox-private'),
-      ).toEqual('firefox-private');
-    });
-
-    it('should return firefox-private from Firefox and storeId firefox-private (private) with containers', () => {
-      expect(getStoreId(contextualIdentitiesTrue, 'firefox-private')).toEqual(
-        'firefox-private',
-      );
-    });
-
-    it('should return private from Chrome and storeId 1 (private)', () => {
-      expect(getStoreId(contextualIdentitiesFalseChrome, '1')).toEqual(
-        'private',
-      );
-    });
-
-    // Containers
-    it('should return firefox-container-1 from Firefox and Containers on', () => {
-      expect(
-        getStoreId(contextualIdentitiesTrue, 'firefox-container-1'),
-      ).toEqual('firefox-container-1');
-    });
-
-    it('should return default from Firefox and storeId firefox-container-1 with Containers off', () => {
-      expect(
-        getStoreId(contextualIdentitiesFalseFF, 'firefox-container-1'),
-      ).toEqual('default');
-    });
+    );
   });
 
   describe('globExpressionToRegExp', () => {
-    it('should match example.com for example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('example.com'));
-      expect(regExp.test('example.com')).toEqual(true);
-    });
-    it('should not match badexample.com for example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('example.com'));
-      expect(regExp.test('badexample.com')).toEqual(false);
-    });
-    it('should match example.com for *.example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.example.com'));
-      expect(regExp.test('example.com')).toEqual(true);
-    });
-    it('should match a.example.com for *.example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.example.com'));
-      expect(regExp.test('a.example.com')).toEqual(true);
-    });
-    it('should match a.b.example.com for *.example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.example.com'));
-      expect(regExp.test('a.b.example.com')).toEqual(true);
-    });
-    it('should match a.b-c.example.com for *.example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.example.com'));
-      expect(regExp.test('a.b-c.example.com')).toEqual(true);
-    });
-    it('should match a.b_c.example.com for *.example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.example.com'));
-      expect(regExp.test('a.b_c.example.com')).toEqual(true);
-    });
-    it('should match sub-with-strage_chars.example.another.sub.example.com for *.example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.example.com'));
-      expect(
-        regExp.test('sub-with-strage_chars.example.another.sub.example.com'),
-      ).toEqual(true);
-    });
-    it('should not match badexample.com for *.example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.example.com'));
-      expect(regExp.test('badexample.com')).toEqual(false);
-    });
-    it('should not match bad.example.com.others.org for *.example.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.example.com'));
-      expect(regExp.test('bad.example.com.others.org')).toEqual(false);
+    it.each([
+      ['example.com', 'example.com', true],
+      ['example.com', 'badexample.com', false],
+      ['*.example.com', 'example.com', true],
+      ['*.example.com', 'a.example.com', true],
+      ['*.example.com', 'a.b.example.com', true],
+      ['*.example.com', 'a.b-c.example.com', true],
+      ['*.example.com', 'a.b_c.example.com', true],
+      ['*.example.com', 'badexample.com', false],
+      ['*.example.com', 'bad.example.com.others.org', false],
+      ['git*b.com', 'github.com', true],
+      ['*.git*b.com', 'sub.gitlab.com', true],
+      ['[*]', '[2a03:4000:6:310e:216:3eff:fe53:99b3]', true],
+      [
+        '[2a03:4000:6:310e:216:3eff:fe53:99b3]',
+        '[2a03:4000:6:310e:216:3eff:fe53:99b3]',
+        true,
+      ],
+      ['/^git[hub]{3}.com$/', 'github.com', true],
+      // Only a leading "*." stands for "this domain and its subdomains".
+      ['*.test*.com', 'sub.testcom.com', true],
+      ['*.test*.com', 'tests.com', true],
+      ['*.test*.com', 'test.com', true],
+      ['*.test*.com', 'a.test.com', true],
+      ['foo(bar).com', 'foo(bar).com', true],
+      [
+        localFileToRegex('file:///C:/my(folder)'),
+        'file:///C:/my(folder)',
+        true,
+      ],
+    ])('should let %p match %p: %p', (glob, hostname, expected) => {
+      expect(new RegExp(globExpressionToRegExp(glob)).test(hostname)).toBe(
+        expected,
+      );
     });
     it('should equal ^.*$ for just *', () => {
       const regExp = new RegExp(globExpressionToRegExp('*'));
       expect(regExp.toString()).toEqual('/^.*$/');
     });
-    it('should match github.com with git*b.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('git*b.com'));
-      expect(regExp.test('github.com')).toEqual(true);
-    });
-    it('should match sub.gitlab.com with *.git*b.com', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.git*b.com'));
-      expect(regExp.test('sub.gitlab.com')).toEqual(true);
-    });
-    it('should match [2a03:4000:6:310e:216:3eff:fe53:99b3] with [*]', () => {
-      const regExp = new RegExp(globExpressionToRegExp('[*]'));
-      expect(regExp.test('[2a03:4000:6:310e:216:3eff:fe53:99b3]')).toEqual(
-        true,
-      );
-    });
-    it('should match [2a03:4000:6:310e:216:3eff:fe53:99b3] with itself', () => {
-      const regExp = new RegExp(
-        globExpressionToRegExp('[2a03:4000:6:310e:216:3eff:fe53:99b3]'),
-      );
-      expect(regExp.test('[2a03:4000:6:310e:216:3eff:fe53:99b3]')).toEqual(
-        true,
-      );
-    });
-    it('should match github.com with /^git[hub]{3}.com$/', () => {
-      const regExp = new RegExp(globExpressionToRegExp('/^git[hub]{3}.com$/'));
-      expect(regExp.test('github.com')).toEqual(true);
-    });
     it('should escape all backslash properly. (should only fail on pre-3.6.0)', () => {
       expect(globExpressionToRegExp('test\\abc')).toEqual('^test\\\\abc$');
-    });
-    it('should parse *. only in the beginning as (^|.).  Otherwise as wildcard before dot.', () => {
-      const regExp = new RegExp(globExpressionToRegExp('*.test*.com'));
-      expect(regExp.test('sub.testcom.com')).toEqual(true);
-      expect(regExp.test('tests.com')).toEqual(true);
-      expect(regExp.test('test.com')).toEqual(true);
-      expect(regExp.test('a.test.com')).toEqual(true);
-    });
-    it('should escape regex metacharacters in non-regex globs and file:// paths safely', () => {
-      const regExp = new RegExp(globExpressionToRegExp('foo(bar).com'));
-      expect(regExp.test('foo(bar).com')).toEqual(true);
-      const fileExp = localFileToRegex('file:///C:/my(folder)');
-      const fileRegExp = new RegExp(globExpressionToRegExp(fileExp));
-      expect(fileRegExp.test('file:///C:/my(folder)')).toEqual(true);
     });
   });
 
   describe('isAnIP()', () => {
-    it('should return false from https://work-12345678.workplace.com', () => {
-      expect(isAnIP('https://work-12345678.workplace.com')).toEqual(false);
-    });
-
-    it('should return false from https://en.wikipedia.org/wiki/Cat', () => {
-      expect(isAnIP('https://en.wikipedia.org/wiki/Cat')).toEqual(false);
-    });
-
-    it('should return false from http://yahoo.com', () => {
-      expect(isAnIP('http://yahoo.com')).toEqual(false);
-    });
-
-    it('should return false from random', () => {
-      expect(isAnIP('random')).toEqual(false);
-    });
-
-    it('should return false from extension page', () => {
-      expect(isAnIP('moz-extension://test/settings/settings.html')).toEqual(
-        false,
-      );
-    });
-
-    it('should return true from http ip', () => {
-      expect(isAnIP('http://192.168.1.1/')).toEqual(true);
-    });
-
-    it('should return true from https ip', () => {
-      expect(isAnIP('https://192.168.1.1/')).toEqual(true);
-    });
-
-    it('should return true from IPv6 Address', () => {
-      expect(isAnIP('https://[2607:f8b0:4006:81a:0:0:0:200e]')).toEqual(true);
-    });
-
-    it('should return true from Google DNS IPv6 Address', () => {
-      expect(isAnIP('https://[2001:4860:4860::8888]')).toEqual(true);
-    });
-
-    it('should return false from undefined', () => {
-      expect(isAnIP(undefined)).toEqual(false);
+    it.each([
+      ['https://work-12345678.workplace.com', false],
+      ['https://en.wikipedia.org/wiki/Cat', false],
+      ['random', false],
+      ['moz-extension://test/settings/settings.html', false],
+      [undefined, false],
+      ['http://192.168.1.1/', true],
+      ['https://192.168.1.1/', true],
+      ['https://[2607:f8b0:4006:81a:0:0:0:200e]', true],
+      ['https://[2001:4860:4860::8888]', true],
+    ])('%p: %p', (url, expected) => {
+      expect(isAnIP(url)).toEqual(expected);
     });
   });
 
   describe('isAWebpage()', () => {
-    it('should return true from https://en.wikipedia.org/wiki/Cat', () => {
-      expect(isAWebpage('https://en.wikipedia.org/wiki/Cat')).toEqual(true);
-    });
-
-    it('should return true from http://yahoo.com', () => {
-      expect(isAWebpage('http://yahoo.com')).toEqual(true);
-    });
-
-    it('should return false from random', () => {
-      expect(isAWebpage('random')).toEqual(false);
-    });
-
-    it('should return false from extension page', () => {
-      expect(isAWebpage('moz-extension://test/settings/settings.html')).toEqual(
-        false,
-      );
-    });
-
-    it('should return true from local file file:///home/user/test.html', () => {
-      expect(isAWebpage('file:///home/user/test.html')).toEqual(true);
-    });
-
-    it('should return false from undefined', () => {
-      expect(isAWebpage(undefined)).toEqual(false);
+    it.each([
+      ['https://en.wikipedia.org/wiki/Cat', true],
+      ['http://yahoo.com', true],
+      ['file:///home/user/test.html', true],
+      ['random', false],
+      ['moz-extension://test/settings/settings.html', false],
+      [undefined, false],
+    ])('%p: %p', (url, expected) => {
+      expect(isAWebpage(url)).toEqual(expected);
     });
   });
 
@@ -1378,73 +984,33 @@ describe('Library Functions', () => {
     });
   });
 
-  describe('isChrome()', () => {
-    it('should return false if browserDetect is undefined', () => {
-      expect(isChrome({})).toBe(false);
-    });
-    it('should return false if browserDetect is not Chrome', () => {
-      expect(isChrome({ browserDetect: browserName.Unknown })).toBe(false);
-    });
-    it('should return true if browserDetect is Chrome', () => {
-      expect(isChrome({ browserDetect: browserName.Chrome })).toBe(true);
-    });
-  });
-
-  describe('isFirefox()', () => {
-    it('should return false if browserDetect is undefined', () => {
-      expect(isFirefox({})).toBe(false);
-    });
-    it('should return false if browserDetect is not Firefox', () => {
-      expect(isFirefox({ browserDetect: browserName.Unknown })).toBe(false);
-    });
-    it('should return true if browserDetect is Firefox', () => {
-      expect(isFirefox({ browserDetect: browserName.Firefox })).toBe(true);
-    });
-  });
-
-  describe('isFirefoxAndroid()', () => {
-    it('should return false if platformOs is undefined', () => {
-      expect(isFirefoxAndroid({})).toBe(false);
-    });
-    it('should return false if platformOs is not android', () => {
+  describe('isChrome(), isFirefox(), isFirefoxAndroid(), isFirefoxNotAndroid()', () => {
+    const { Chrome, Firefox, Unknown } = browserName;
+    it.each<[CacheMap, boolean[]]>([
+      [{}, [false, false, false, false]],
+      [
+        { browserDetect: Unknown, platformOs: 'linux' },
+        [false, false, false, false],
+      ],
+      [
+        { browserDetect: Chrome, platformOs: 'linux' },
+        [true, false, false, false],
+      ],
+      [{ browserDetect: Firefox }, [false, true, false, false]],
+      [
+        { browserDetect: Firefox, platformOs: 'linux' },
+        [false, true, false, true],
+      ],
+      [
+        { browserDetect: Firefox, platformOs: 'android' },
+        [false, true, true, false],
+      ],
+    ])('%p: %p', (cache, expected) => {
       expect(
-        isFirefoxAndroid({
-          browserDetect: browserName.Unknown,
-          platformOs: 'linux',
-        }),
-      ).toBe(false);
-    });
-    it('should return true if platformOs is android', () => {
-      expect(
-        isFirefoxAndroid({
-          browserDetect: browserName.Firefox,
-          platformOs: 'android',
-        }),
-      ).toBe(true);
-    });
-  });
-
-  describe('isFirefoxNotAndroid()', () => {
-    it('should return false if platformOs is undefined', () => {
-      expect(isFirefoxNotAndroid({ browserDetect: browserName.Unknown })).toBe(
-        false,
-      );
-    });
-    it('should return true if platformOs is not android', () => {
-      expect(
-        isFirefoxNotAndroid({
-          browserDetect: browserName.Firefox,
-          platformOs: 'linux',
-        }),
-      ).toBe(true);
-    });
-    it('should return false if platformOs is android', () => {
-      expect(
-        isFirefoxNotAndroid({
-          browserDetect: browserName.Firefox,
-          platformOs: 'android',
-        }),
-      ).toBe(false);
+        [isChrome, isFirefox, isFirefoxAndroid, isFirefoxNotAndroid].map((is) =>
+          is(cache),
+        ),
+      ).toEqual(expected);
     });
   });
 
@@ -1605,161 +1171,77 @@ describe('Library Functions', () => {
   });
 
   describe('prepareCleanupDomains()', () => {
-    it('should return empty array for empty domain', () => {
-      expect(prepareCleanupDomains('', browserName.Firefox)).toEqual([]);
-    });
-
-    it('should return empty array for domains with only whitespaces', () => {
-      expect(prepareCleanupDomains(' ', browserName.Firefox)).toEqual([]);
-    });
-
-    it('should return cleanup domains from www.example.com', () => {
-      expect(
-        prepareCleanupDomains('www.example.com', browserName.Firefox),
-      ).toEqual(['www.example.com', '.www.example.com']);
-    });
-
-    it('should return cleanup domains from .example.com', () => {
-      expect(
-        prepareCleanupDomains('.example.com', browserName.Firefox),
-      ).toEqual([
-        'example.com',
-        '.example.com',
-        'www.example.com',
-        '.www.example.com',
-      ]);
-    });
-
-    it('should return cleanup domains from example.com', () => {
-      expect(prepareCleanupDomains('example.com', browserName.Firefox)).toEqual(
-        ['example.com', '.example.com', 'www.example.com', '.www.example.com'],
-      );
-    });
-
-    it.each(['[::1]', '::1'])(
-      'should only return origins that exist for IPv6 address %p',
-      (domain) => {
-        expect(prepareCleanupDomains(domain, browserName.Chrome)).toEqual([
-          'http://[::1]',
-          'https://[::1]',
-        ]);
-        expect(prepareCleanupDomains(domain, browserName.Firefox)).toEqual([
-          '[::1]',
-        ]);
-      },
-    );
-
-    it('should return cleanup domains from example.com for Chrome without leading-dot origins', () => {
-      expect(prepareCleanupDomains('example.com', browserName.Chrome)).toEqual([
-        'http://example.com',
-        'https://example.com',
-        'http://www.example.com',
-        'https://www.example.com',
-      ]);
-    });
-
-    it('should return proper IPv4 address', () => {
-      expect(prepareCleanupDomains('127.0.0.1', browserName.Firefox)).toEqual([
-        '127.0.0.1',
-      ]);
-    });
-
-    it('should return proper IPv4 address for Chrome', () => {
-      expect(prepareCleanupDomains('127.0.0.1', browserName.Chrome)).toEqual([
-        'http://127.0.0.1',
-        'https://127.0.0.1',
-      ]);
-    });
-    it('should return proper IPv6 address', () => {
-      expect(prepareCleanupDomains('::1', browserName.Firefox)).toEqual([
-        '[::1]',
-      ]);
-    });
-    it('should return cleanup domains from www.example.com for Chrome', () => {
-      expect(
-        prepareCleanupDomains('www.example.com', browserName.Chrome),
-      ).toEqual(['http://www.example.com', 'https://www.example.com']);
-    });
-
-    it('should treat digit-prefixed hostnames as domains rather than IPs', () => {
-      expect(
-        prepareCleanupDomains('123.example.com', browserName.Firefox),
-      ).toEqual([
+    const { Chrome, Firefox } = browserName;
+    const withWww = [
+      'example.com',
+      '.example.com',
+      'www.example.com',
+      '.www.example.com',
+    ];
+    it.each([
+      ['', Firefox, []],
+      [' ', Firefox, []],
+      ['www.example.com', Firefox, ['www.example.com', '.www.example.com']],
+      ['.example.com', Firefox, withWww],
+      ['example.com', Firefox, withWww],
+      [
         '123.example.com',
-        '.123.example.com',
-        'www.123.example.com',
-        '.www.123.example.com',
-      ]);
-    });
-
-    it('should return proper IPv6 address for Chrome', () => {
-      expect(prepareCleanupDomains('::1', browserName.Chrome)).toEqual([
-        'http://[::1]',
-        'https://[::1]',
-      ]);
+        Firefox,
+        [
+          '123.example.com',
+          '.123.example.com',
+          'www.123.example.com',
+          '.www.123.example.com',
+        ],
+      ],
+      ['127.0.0.1', Firefox, ['127.0.0.1']],
+      ['::1', Firefox, ['[::1]']],
+      ['[::1]', Firefox, ['[::1]']],
+      // Chrome has no origins with a leading dot.
+      [
+        'example.com',
+        Chrome,
+        [
+          'http://example.com',
+          'https://example.com',
+          'http://www.example.com',
+          'https://www.example.com',
+        ],
+      ],
+      [
+        'www.example.com',
+        Chrome,
+        ['http://www.example.com', 'https://www.example.com'],
+      ],
+      ['127.0.0.1', Chrome, ['http://127.0.0.1', 'https://127.0.0.1']],
+      ['::1', Chrome, ['http://[::1]', 'https://[::1]']],
+      ['[::1]', Chrome, ['http://[::1]', 'https://[::1]']],
+    ])('%p in %s: %p', (domain, bName, expected) => {
+      expect(prepareCleanupDomains(domain, bName)).toEqual(expected);
     });
   });
 
   describe('prepareCookieDomain()', () => {
-    it('should return https://google.com', () => {
-      expect(
-        prepareCookieDomain({
-          ...mockCookie,
-          domain: 'google.com',
-          path: '/',
-          secure: true,
-        }),
-      ).toEqual('https://google.com/');
-    });
-
-    it('should return an IPv4 Address if domain was an IPv4 address', () => {
-      expect(
-        prepareCookieDomain({
-          ...mockCookie,
-          domain: '127.0.0.1',
-          path: '/',
-          secure: true,
-        }),
-      ).toEqual('https://127.0.0.1/');
-    });
-
-    it('should return a wrapped ivp6 ip cookie domain in brackets', () => {
-      expect(
-        prepareCookieDomain({
-          ...mockCookie,
-          domain: '2001:0db8:85a3:0000:0000:8a2e:0370:7334',
-          path: '/',
-          secure: true,
-        }),
-      ).toEqual('https://[2001:0db8:85a3:0000:0000:8a2e:0370:7334]/');
-    });
-
-    it('should return http://google.com with a removed leading .', () => {
-      expect(
-        prepareCookieDomain({
-          ...mockCookie,
-          domain: '.google.com',
-          path: '/test',
-          secure: false,
-        }),
-      ).toEqual('http://google.com/test');
-    });
-
-    it('should return local file path for cookie from local file', () => {
-      expect(
-        prepareCookieDomain({ ...mockCookie, domain: '', path: '/home/user' }),
-      ).toEqual('file:///home/user');
-    });
-
-    it('should return domain ending with a dot if supplied', () => {
-      expect(
-        prepareCookieDomain({
-          ...mockCookie,
-          domain: 'example.com.',
-          secure: true,
-        }),
-      ).toEqual('https://example.com./');
-    });
+    it.each([
+      ['google.com', '/', true, 'https://google.com/'],
+      ['.google.com', '/test', false, 'http://google.com/test'],
+      ['example.com.', '/', true, 'https://example.com./'],
+      ['127.0.0.1', '/', true, 'https://127.0.0.1/'],
+      [
+        '2001:0db8:85a3:0000:0000:8a2e:0370:7334',
+        '/',
+        true,
+        'https://[2001:0db8:85a3:0000:0000:8a2e:0370:7334]/',
+      ],
+      ['', '/home/user', true, 'file:///home/user'],
+    ])(
+      'domain %p, path %p, secure %p: %p',
+      (domain, path, secure, expected) => {
+        expect(
+          prepareCookieDomain({ ...mockCookie, domain, path, secure }),
+        ).toEqual(expected);
+      },
+    );
   });
 
   describe('returnMatchedExpressionObject()', () => {
@@ -2065,6 +1547,7 @@ describe('Library Functions', () => {
 
   describe('showNotification()', () => {
     beforeAll(() => {
+      jest.useFakeTimers();
       when(global.browser.notifications.create)
         .calledWith(expect.any(String), expect.any(Object))
         .mockResolvedValue('testID' as never);
@@ -2082,10 +1565,10 @@ describe('Library Functions', () => {
         .mockReturnValue('');
     });
     afterAll(() => {
+      jest.useRealTimers();
       global.browser.i18n.getMessage.mockClear();
       global.browser.runtime.getManifest.mockClear();
       global.browser.runtime.getURL.mockClear();
-      jest.clearAllTimers();
     });
 
     it('should expect one call to browser.notifications.create with default title', async () => {
@@ -2137,51 +1620,6 @@ describe('Library Functions', () => {
     });
   });
 
-  describe('sleep()', () => {
-    jest.useFakeTimers();
-    const spySetTimeout = jest.spyOn(global, 'setTimeout');
-    afterEach(() => {
-      spySetTimeout.mockClear();
-      jest.clearAllTimers();
-    });
-
-    it('setTimeout in Promise should be set to 250ms if input was 100', () => {
-      expect.assertions(3);
-      const result = sleep(100).then((r) => {
-        expect(r).toEqual(undefined);
-        expect(spySetTimeout).toHaveBeenCalledTimes(1);
-        expect(spySetTimeout).toHaveBeenCalledWith(expect.any(Function), 250);
-      });
-      jest.runAllTimers();
-      return result;
-    });
-
-    it('setTimeout in Promise should be set to 1500ms if input was 1500', () => {
-      expect.assertions(3);
-      const result = sleep(1500).then((r) => {
-        expect(r).toEqual(undefined);
-        expect(spySetTimeout).toHaveBeenCalledTimes(1);
-        expect(spySetTimeout).toHaveBeenCalledWith(expect.any(Function), 1500);
-      });
-      jest.runAllTimers();
-      return result;
-    });
-
-    it('setTimeout in Promise should be set to 2147483500ms if input was greater than 2147483500', () => {
-      expect.assertions(3);
-      const result = sleep(2345678901).then((r) => {
-        expect(r).toEqual(undefined);
-        expect(spySetTimeout).toHaveBeenCalledTimes(1);
-        expect(spySetTimeout).toHaveBeenCalledWith(
-          expect.any(Function),
-          2147483500,
-        );
-      });
-      jest.runAllTimers();
-      return result;
-    });
-  });
-
   describe('trimDot()', () => {
     it('should return example.com with no leading dots', () => {
       const results = trimDot('.example.com');
@@ -2195,6 +1633,7 @@ describe('Library Functions', () => {
 
   describe('throwErrorNotification()', () => {
     beforeAll(() => {
+      jest.useFakeTimers();
       when(global.browser.notifications.create)
         .calledWith(expect.any(String), expect.any(Object))
         .mockResolvedValue('testID' as never);
@@ -2218,6 +1657,7 @@ describe('Library Functions', () => {
       jest.clearAllTimers();
     });
     afterAll(() => {
+      jest.useRealTimers();
       global.browser.i18n.getMessage.mockClear();
       global.browser.runtime.getManifest.mockClear();
       global.browser.runtime.getURL.mockClear();
@@ -2251,54 +1691,32 @@ describe('Library Functions', () => {
   });
 
   describe('validateExpressionDomain()', () => {
-    when(global.browser.i18n.getMessage)
-      .calledWith(expect.any(String))
-      .mockReturnValue('message');
-    when(global.browser.i18n.getMessage)
-      .calledWith(expect.any(String), expect.any(Array))
-      .mockReturnValue(`message with substitution array`);
-    it('should return invalid message on "" input', () => {
-      validateExpressionDomain('');
-      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
-        'inputErrorEmpty',
-      );
-    });
-    it('should return invalid message on invalid RegExp', () => {
-      validateExpressionDomain('/abc(def]/');
-      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
-        'inputErrorRegExp',
-        [expect.any(String)],
-      );
-    });
-    it('should return invalid message on start slash missing end slash', () => {
-      validateExpressionDomain('/abc');
-      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
-        'inputErrorSlashStartMissingEnd',
+    beforeEach(() => {
+      global.browser.i18n.getMessage.mockImplementation(
+        (key: string, args?: string[]) =>
+          args ? 'message with substitution array' : 'message',
       );
     });
     it.each([
+      ['', 'inputErrorEmpty'],
+      ['/abc', 'inputErrorSlashStartMissingEnd'],
+      ['abc/', 'inputErrorSlashEndMissingStart'],
+      ['a,b', 'inputErrorComma'],
+      ['test expression', 'inputErrorSpace'],
+      // These would match every site.
       ['/', 'inputErrorSlashStartMissingEnd'],
       ['//', 'inputErrorEmpty'],
-    ])('should reject %p, which would match every site', (input, message) => {
-      validateExpressionDomain(input);
-      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(message);
+    ])('should reject %p with %s', (input, message) => {
+      expect(validateExpressionDomain(input)).toBe('message');
+      expect(global.browser.i18n.getMessage.mock.calls).toEqual([[message]]);
     });
-    it('should return invalid message on end slash missing start slash', () => {
-      validateExpressionDomain('abc/');
-      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
-        'inputErrorSlashEndMissingStart',
+    it('should reject an invalid RegExp and say why', () => {
+      expect(validateExpressionDomain('/abc(def]/')).toBe(
+        'message with substitution array',
       );
-    });
-    it('should return invalid message on comma usage outside of RegExp', () => {
-      validateExpressionDomain('a,b');
       expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
-        'inputErrorComma',
-      );
-    });
-    it('should return invalid message on spaces between words.', () => {
-      validateExpressionDomain('test expression');
-      expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
-        'inputErrorSpace',
+        'inputErrorRegExp',
+        [expect.any(String)],
       );
     });
     it('should return empty string if valid domain expression', () => {

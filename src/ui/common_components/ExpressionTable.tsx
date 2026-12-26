@@ -258,7 +258,7 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
 
   public commitEdit() {
     if (!this.validateEdit()) return;
-    const original = (this.props.expressions || []).find(
+    const original = this.props.expressions.find(
       (expression) => expression.id === this.state.id,
     );
     if (original) {
@@ -337,10 +337,8 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
   };
 
   public render() {
-    const { expressionColumnTitle, emptyElement } = this.props;
+    const { emptyElement, expressionColumnTitle, expressions } = this.props;
     const { editMode, id, expressionInput, invalid } = this.state;
-    const expressions =
-      this.props.expressions === undefined ? [] : this.props.expressions;
 
     if (expressions.length === 0) {
       return emptyElement;

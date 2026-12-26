@@ -10,7 +10,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { ListType, SettingID, browserName } from '../../../typings/Enums';
+import { ListType, SettingID } from '../../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
@@ -23,7 +23,6 @@ import {
 import { sanitizeExpression } from '../../../redux/Migrate';
 import {
   cadLog,
-  detectBrowser,
   getMatchedExpressions,
   getSetting,
   validateExpressionDomain,
@@ -32,6 +31,7 @@ import { ReduxAction } from '../../../typings/ReduxConstants';
 import ExpressionTable from '../../common_components/ExpressionTable';
 import IconButton from '../../common_components/IconButton';
 import { downloadObjectAsJSON, isJsonFile } from '../../UILibs';
+import ResultBanner from './ResultBanner';
 import SettingsTooltip from './SettingsTooltip';
 const styles = {
   buttonStyle: {
@@ -45,24 +45,19 @@ const styles = {
   },
 };
 
-interface OwnProps {
-  style?: React.CSSProperties;
-}
-
 interface StateProps {
-  bName: browserName;
   contextualIdentities: boolean;
   debug: boolean;
   lists: StoreIdToExpressionList;
 }
 
 interface DispatchProps {
-  onClearExpressions: (lists: StoreIdToExpressionList) => void;
+  onClearExpressions: () => void;
   onNewExpressions: (expressions: Expression[]) => void;
   onRemoveList: (list: keyof StoreIdToExpressionList) => void;
 }
 
-type ExpressionProps = OwnProps & StateProps & DispatchProps;
+type ExpressionProps = StateProps & DispatchProps;
 
 class InitialState {
   public contextualIdentitiesObjects: browser.contextualIdentities.ContextualIdentity[] =
@@ -136,19 +131,11 @@ class Expressions extends React.Component<ExpressionProps> {
       return;
     }
     const reader = new FileReader();
-    reader.onload = (file) => {
+    reader.onload = () => {
       const validExps: Expression[] = [];
       try {
-        if (!file.target) {
-          this.setError(
-            new Error(
-              browser.i18n.getMessage('importFileNotFound', [importFile.name]),
-            ),
-          );
-          return;
-        }
         // FileReader.result is always string as we used readAsText()
-        const result = file.target.result as string;
+        const result = reader.result as string;
         const newExpressions: StoreIdToExpressionList = JSON.parse(result);
         const storeIds = Object.keys(newExpressions);
         const errExps: string[] = [];
@@ -315,7 +302,7 @@ class Expressions extends React.Component<ExpressionProps> {
         debug,
       );
       if (r !== null && r === expCount.toString()) {
-        onClearExpressions({});
+        onClearExpressions();
         this.setState({
           success: browser.i18n.getMessage('removeAllExpressions'),
         });
@@ -357,25 +344,12 @@ class Expressions extends React.Component<ExpressionProps> {
   }
 
   public createDefaultOptions() {
-    const { bName, contextualIdentities, lists, onNewExpressions } = this.props;
+    const { contextualIdentities, lists, onNewExpressions } = this.props;
     const { contextualIdentitiesObjects } = this.state;
-    const containers = new Set<string>(Object.keys(lists));
+    const containers = new Set<string>(['default', ...Object.keys(lists)]);
     if (contextualIdentities) {
       contextualIdentitiesObjects.forEach((c) =>
         containers.add(c.cookieStoreId),
-      );
-    }
-    if (!containers.has('default')) {
-      containers.add(
-        ((browser) => {
-          switch (browser) {
-            case browserName.Chrome:
-              return '0';
-            case browserName.Firefox:
-            default:
-              return 'firefox-default';
-          }
-        })(bName),
       );
     }
     onNewExpressions(
@@ -407,7 +381,7 @@ class Expressions extends React.Component<ExpressionProps> {
   }
 
   public render() {
-    const { style, lists, contextualIdentities } = this.props;
+    const { lists, contextualIdentities } = this.props;
     const { error, contextualIdentitiesObjects, storeId, success } = this.state;
     const mapIDtoName: { [k: string]: string | undefined } = {};
     if (contextualIdentities) {
@@ -426,7 +400,7 @@ class Expressions extends React.Component<ExpressionProps> {
     }
 
     return (
-      <div className="col" style={style}>
+      <div className="col">
         <h1>{browser.i18n.getMessage('expressionListText')}</h1>
 
         <div className="row">
@@ -609,26 +583,16 @@ class Expressions extends React.Component<ExpressionProps> {
           </div>
         </div>
 
-        {error !== '' ? (
-          <div
-            onClick={() => this.setState({ error: '' })}
-            className="row alert alert-danger alertPreWrap"
-          >
-            {error}
-          </div>
-        ) : (
-          ''
-        )}
-        {success !== '' ? (
-          <div
-            onClick={() => this.setState({ success: '' })}
-            className="row alert alert-success alertPreWrap"
-          >
-            {success}
-          </div>
-        ) : (
-          ''
-        )}
+        <ResultBanner
+          kind="danger"
+          onDismiss={() => this.setState({ error: '' })}
+          text={error}
+        />
+        <ResultBanner
+          kind="success"
+          onDismiss={() => this.setState({ success: '' })}
+          text={success}
+        />
         {contextualIdentities && (
           <h5>
             {browser.i18n.getMessage('currentContainerInfo', [
@@ -713,21 +677,19 @@ class Expressions extends React.Component<ExpressionProps> {
 }
 
 const mapStateToProps = (state: State) => {
-  const { cache, lists } = state;
   return {
-    bName: cache.browserDetect || detectBrowser(),
     contextualIdentities: getSetting(
       state,
       SettingID.CONTEXTUAL_IDENTITIES,
     ) as boolean,
     debug: getSetting(state, SettingID.DEBUG_MODE) as boolean,
-    lists,
+    lists: state.lists,
   };
 };
 
 const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({
-  onClearExpressions(payload: StoreIdToExpressionList) {
-    dispatch(clearExpressionsUI(payload));
+  onClearExpressions() {
+    dispatch(clearExpressionsUI());
   },
   onNewExpressions(payload: Expression[]) {
     dispatch(addExpressionsUI(payload));

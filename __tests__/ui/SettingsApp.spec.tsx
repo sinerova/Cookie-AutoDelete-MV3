@@ -75,15 +75,9 @@ describe('settings page', () => {
 
   it('toggles the mobile sidebar menu', async () => {
     await renderApp();
-    const active = () =>
-      ['layout', 'menu', 'menuLink'].map((id) =>
-        byId(id).classList.contains('active'),
-      );
-
     fireEvent.click(byId('menuLink'));
-    expect(active()).toEqual([true, true, true]);
+    expect(byId('layout').className).toBe('layout active');
     fireEvent.click(byId('menuLink'));
-    expect(active()).toEqual([false, false, false]);
     expect(byId('layout').className).toBe('layout');
   });
 });

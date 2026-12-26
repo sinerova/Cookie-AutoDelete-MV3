@@ -89,9 +89,10 @@ describe('StoreBridge', () => {
   });
 
   describe('createBridgeServer', () => {
-    it('should ignore ports that are not for the store', () => {
+    it('should ignore ports that are not for the store', async () => {
       const { background } = createPortPair('popupCAD_x');
       createBridgeServer(Promise.resolve(store), actions)(background as never);
+      await flush();
       expect(background.postMessage).not.toHaveBeenCalled();
     });
 

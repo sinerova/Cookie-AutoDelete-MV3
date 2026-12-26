@@ -59,10 +59,7 @@ export const addExpressionsUI = (
   type: ReduxConstants.ADD_EXPRESSIONS,
 });
 
-export const clearExpressionsUI = (
-  payload: StoreIdToExpressionList,
-): CLEAR_EXPRESSIONS => ({
-  payload,
+export const clearExpressionsUI = (): CLEAR_EXPRESSIONS => ({
   type: ReduxConstants.CLEAR_EXPRESSIONS,
 });
 
@@ -193,10 +190,9 @@ export const addExpressions =
   };
 
 export const clearExpressions =
-  (payload: StoreIdToExpressionList) =>
+  () =>
   (dispatch: Dispatch<ReduxAction>, getState: GetState): void => {
     dispatch({
-      payload,
       type: ReduxConstants.CLEAR_EXPRESSIONS,
     });
     checkIfProtected(getState());
@@ -391,72 +387,55 @@ export const cookieCleanupUI = (
 // Cookie Cleanup operation that is to be called from the React UI
 export const cookieCleanup: ActionCreator<
   ThunkAction<Promise<void>, State, null, ReduxAction>
-> =
-  (
-    options: CleanupProperties = { greyCleanup: false, ignoreOpenTabs: false },
-  ) =>
-  async (dispatch, getState) => {
-    const cleanupDoneObject = await cleanCookiesOperation(getState(), options);
-    if (!cleanupDoneObject) return;
-    const { setOfDeletedDomainCookies, cachedResults } = cleanupDoneObject;
-    const { browsingDataCleanup, recentlyCleaned, siteDataCleaned } =
-      cachedResults as ActivityLog;
+> = (options: CleanupProperties) => async (dispatch, getState) => {
+  const { cachedResults, setOfDeletedDomainCookies } =
+    await cleanCookiesOperation(getState(), options);
+  const { browsingDataCleanup, recentlyCleaned, siteDataCleaned, storeIds } =
+    cachedResults;
 
-    // Increment the count
-    if (
-      recentlyCleaned !== 0 &&
-      getSetting(getState(), SettingID.STAT_LOGGING)
-    ) {
+  if (getSetting(getState(), SettingID.STAT_LOGGING)) {
+    if (recentlyCleaned !== 0) {
       dispatch(incrementCookieDeletedCounter(recentlyCleaned));
     }
-
-    if (
-      (recentlyCleaned !== 0 || siteDataCleaned) &&
-      getSetting(getState(), SettingID.STAT_LOGGING)
-    ) {
+    if (recentlyCleaned !== 0 || siteDataCleaned) {
       dispatch(addActivity(cachedResults));
     }
+  }
 
-    // Show notifications after cleanup
-    if (getSetting(getState(), SettingID.NOTIFY_AUTO)) {
-      const domainsAll = new Set<string>();
-      Object.values((cachedResults as ActivityLog).storeIds).forEach((v) => {
-        v.forEach((d) => domainsAll.add(d.cookie.hostname));
+  // Show notifications after cleanup
+  if (getSetting(getState(), SettingID.NOTIFY_AUTO)) {
+    const siteDataDomains = Object.values(browsingDataCleanup).flat();
+    const domainsAll = new Set([
+      ...Object.values(storeIds)
+        .flat()
+        .map(({ cookie }) => cookie.hostname),
+      ...siteDataDomains,
+    ]);
+
+    if (setOfDeletedDomainCookies.length > 0) {
+      // Cookie Notification
+      const notifyMessage = browser.i18n.getMessage('notificationContent', [
+        recentlyCleaned.toString(),
+        domainsAll.size.toString(),
+        setOfDeletedDomainCookies.slice(0, 5).join(', '),
+      ]);
+      showNotification({
+        duration: getSetting(getState(), SettingID.NOTIFY_DURATION) as number,
+        msg: `${notifyMessage} ...`,
+        title: browser.i18n.getMessage('notificationTitle'),
       });
-      const bDomains = new Set<string>();
-      // Count for Summary Notification
-      if (browsingDataCleanup) {
-        for (const domains of Object.values(browsingDataCleanup)) {
-          if (!domains || domains.length === 0) continue;
-          domains.forEach((d) => bDomains.add(d));
-        }
-        bDomains.forEach((d) => domainsAll.add(d));
-      }
-
-      if (setOfDeletedDomainCookies.length > 0) {
-        // Cookie Notification
-        const notifyMessage = browser.i18n.getMessage('notificationContent', [
-          recentlyCleaned.toString(),
-          domainsAll.size.toString(),
-          (setOfDeletedDomainCookies as string[]).slice(0, 5).join(', '),
-        ]);
-        showNotification({
-          duration: getSetting(getState(), SettingID.NOTIFY_DURATION) as number,
-          msg: `${notifyMessage} ...`,
-          title: browser.i18n.getMessage('notificationTitle'),
-        });
-        await sleep(750);
-      }
-      // Here we just show a generic 'Site Data' cleaned instead of the specifics, with all domains.
-      if (siteDataCleaned && browsingDataCleanup && bDomains.size > 0) {
-        await showNotification({
-          duration: getSetting(getState(), SettingID.NOTIFY_DURATION) as number,
-          msg: browser.i18n.getMessage('activityLogSiteDataDomainsText', [
-            browser.i18n.getMessage('siteDataText'),
-            Array.from(bDomains).join(', '),
-          ]),
-          title: browser.i18n.getMessage('notificationTitleSiteData'),
-        });
-      }
+      await sleep(750);
     }
-  };
+    // Here we just show a generic 'Site Data' cleaned instead of the specifics, with all domains.
+    if (siteDataCleaned) {
+      showNotification({
+        duration: getSetting(getState(), SettingID.NOTIFY_DURATION) as number,
+        msg: browser.i18n.getMessage('activityLogSiteDataDomainsText', [
+          browser.i18n.getMessage('siteDataText'),
+          [...new Set(siteDataDomains)].join(', '),
+        ]),
+        title: browser.i18n.getMessage('notificationTitleSiteData'),
+      });
+    }
+  }
+};
