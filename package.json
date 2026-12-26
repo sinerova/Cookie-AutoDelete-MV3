@@ -53,6 +53,7 @@
     "build": "npm run typecheck && node tools/build.mjs --zip",
     "compile": "node tools/build.mjs",
     "zip": "node tools/build.mjs --zip",
+    "zip:lint": "node tools/build.mjs --zip && web-ext lint --source-dir dist/firefox",
     "dev": "node tools/build.mjs --watch",
     "analyze": "node tools/build.mjs --analyze",
     "typecheck": "node tools/run-parallel.mjs typecheck:src typecheck:tests",
