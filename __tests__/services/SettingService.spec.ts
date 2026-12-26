@@ -31,7 +31,7 @@ const importSettings = (settings: Setting[]) =>
   store.dispatch(updateSettings(settings));
 
 describe('SettingService', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     when(global.browser.runtime.getManifest)
       .calledWith()
       .mockReturnValue({ version: '0.12.34' });
@@ -47,79 +47,64 @@ describe('SettingService', () => {
     when(global.browser.contextMenus.update)
       .calledWith(expect.anything(), expect.anything())
       .mockResolvedValue(null as never);
-  });
-
-  afterEach(() => {
-    resetSettings();
-  });
-
-  describe('onSettingsChange()', () => {
     when(global.browser.tabs.query)
       .calledWith({ active: true, windowType: 'normal' })
       .mockResolvedValue([
         defaultTab,
         { ...defaultTab, url: 'https://example.com' },
       ] as never);
+    // Every test starts with the default settings, already applied.
+    resetSettings();
+    await SettingService.onSettingsChange();
+    jest.clearAllMocks();
+  });
+  const apply = (name: SettingID, value: Setting['value']) => {
+    changeSetting(name, value);
+    return SettingService.onSettingsChange();
+  };
+
+  describe('onSettingsChange()', () => {
     it('should do nothing if the settings did not change', async () => {
-      await SettingService.onSettingsChange();
-      global.browser.action.setIcon.mockClear();
-      spyBrowserActions.checkIfProtected.mockClear();
       await SettingService.onSettingsChange();
       expect(spyBrowserActions.checkIfProtected).not.toHaveBeenCalled();
     });
     it('should still refresh the icon when only the lists changed', async () => {
-      await SettingService.onSettingsChange();
-      spyBrowserActions.checkIfProtected.mockClear();
       store.dispatch(clearExpressionsUI());
       await SettingService.onSettingsChange();
       expect(spyBrowserActions.checkIfProtected).toHaveBeenCalledTimes(1);
     });
     it('should initialize ContextualIdentities if recently enabled', async () => {
       const spy = jest.spyOn(ContextualIdentitiesEvents, 'init');
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
-      await SettingService.onSettingsChange();
+      await apply(SettingID.CONTEXTUAL_IDENTITIES, true);
       expect(spy).toHaveBeenCalledTimes(1);
     });
     it('should de-init ContextualIdentities if recently disabled', async () => {
       const spy = jest.spyOn(ContextualIdentitiesEvents, 'deInit');
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, false);
-      await SettingService.onSettingsChange();
+      await apply(SettingID.CONTEXTUAL_IDENTITIES, true);
+      await apply(SettingID.CONTEXTUAL_IDENTITIES, false);
       expect(spy).toHaveBeenCalledTimes(1);
-    });
-    it('should clean that site data if it was recently enabled', async () => {
-      changeSetting(SettingID.CLEANUP_CACHE, true);
-      await SettingService.onSettingsChange();
-      expect(global.browser.browsingData.remove).toHaveBeenCalledTimes(1);
     });
     it('should remember the pages that are open when a cleanup of site data is enabled', async () => {
       const spy = jest.spyOn(VisitedSites, 'rememberOpenTabs');
-      changeSetting(SettingID.CLEANUP_CACHE, true);
-      await SettingService.onSettingsChange();
+      await apply(SettingID.CLEANUP_CACHE, true);
       const [state] = spy.mock.calls.at(-1) as [State];
       expect(state.settings[SettingID.CLEANUP_CACHE].value).toBe(true);
     });
-    it('should also empty the Cache API in Chrome when cache cleanup is enabled', async () => {
-      await SettingService.onSettingsChange();
+    it('should empty only the cache, with the Cache API in Chrome, when its cleanup is enabled', async () => {
       global.browser.runtime.getURL.mockReturnValueOnce(
         'chrome-extension://id/',
       );
-      changeSetting(SettingID.CLEANUP_CACHE, true);
-      await SettingService.onSettingsChange();
-      expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
-        { since: 0 },
-        { cache: true, cacheStorage: true },
-      );
+      await apply(SettingID.CLEANUP_CACHE, true);
+      expect(global.browser.browsingData.remove.mock.calls).toEqual([
+        [{ since: 0 }, { cache: true, cacheStorage: true }],
+      ]);
     });
     it('should NOT clean that site data if it was recently enabled and clean site data on enable is false', async () => {
-      changeSetting(SettingID.SITEDATA_EMPTY_ON_ENABLE, false);
-      await SettingService.onSettingsChange();
-      changeSetting(SettingID.CLEANUP_CACHE, true);
-      await SettingService.onSettingsChange();
+      await apply(SettingID.SITEDATA_EMPTY_ON_ENABLE, false);
+      await apply(SettingID.CLEANUP_CACHE, true);
       expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
     });
     it('should keep existing site data when an import enables its cleanup but not cleaning on enable', async () => {
-      await SettingService.onSettingsChange();
-      global.browser.browsingData.remove.mockClear();
       importSettings([
         { name: SettingID.CLEANUP_LOCALSTORAGE, value: true },
         { name: SettingID.SITEDATA_EMPTY_ON_ENABLE, value: false },
@@ -131,7 +116,6 @@ describe('SettingService', () => {
       const notify = jest
         .spyOn(Libs, 'throwErrorNotification')
         .mockImplementation(() => undefined);
-      await SettingService.onSettingsChange();
       global.browser.browsingData.remove.mockRejectedValueOnce(
         new Error('test'),
       );
@@ -145,25 +129,23 @@ describe('SettingService', () => {
       notify.mockRestore();
     });
     it('should remove the cookie counts from the icons when they are turned off', async () => {
-      await SettingService.onSettingsChange();
       when(global.browser.tabs.query)
         .calledWith({})
         .mockResolvedValue([defaultTab, { ...defaultTab, id: 2 }] as never);
-      changeSetting(SettingID.NUM_COOKIES_ICON, false);
-      await SettingService.onSettingsChange();
+      await apply(SettingID.NUM_COOKIES_ICON, false);
       expect(global.browser.action.setBadgeText.mock.calls).toEqual([
         [{ tabId: 1, text: '' }],
         [{ tabId: 2, text: '' }],
       ]);
     });
     it('should enable global icon if active mode was recently enabled', async () => {
-      changeSetting(SettingID.ACTIVE_MODE, true);
-      await SettingService.onSettingsChange();
+      await apply(SettingID.ACTIVE_MODE, true);
       expect(spyBrowserActions.setGlobalIcon).toHaveBeenCalledWith(true);
     });
     it('should make global icon greyscale and cancel the pending cleanup if active mode was recently disabled', async () => {
-      changeSetting(SettingID.ACTIVE_MODE, false);
-      await SettingService.onSettingsChange();
+      await apply(SettingID.ACTIVE_MODE, true);
+      expect(global.browser.alarms.clear).not.toHaveBeenCalled();
+      await apply(SettingID.ACTIVE_MODE, false);
       expect(global.browser.alarms.clear).toHaveBeenCalledTimes(1);
       expect(global.browser.storage.session.remove).toHaveBeenCalledWith(
         'pendingCleanupAt',
@@ -173,28 +155,20 @@ describe('SettingService', () => {
     it('should finish applying changes on Firefox Android, which has no context menus', async () => {
       const { contextMenus } = global.browser;
       global.browser.contextMenus = undefined;
-      spyBrowserActions.checkIfProtected.mockClear();
       changeSetting(SettingID.ACTIVE_MODE, true);
-      changeSetting(SettingID.CONTEXT_MENUS, false);
-      await SettingService.onSettingsChange();
+      await apply(SettingID.CONTEXT_MENUS, false);
       global.browser.contextMenus = contextMenus;
       expect(global.console.error).not.toHaveBeenCalled();
       expect(spyBrowserActions.checkIfProtected).toHaveBeenCalledTimes(1);
-      resetSettings();
-      await SettingService.onSettingsChange();
-      global.browser.contextMenus.removeAll.mockClear();
     });
-    it('should clear contextMenus if recently disabled', async () => {
-      changeSetting(SettingID.CONTEXT_MENUS, false);
-      await SettingService.onSettingsChange();
-      expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
-      expect(global.browser.contextMenus.create).not.toHaveBeenCalled();
-    });
-    it('should init contextMenu items if recently enabled', async () => {
-      changeSetting(SettingID.CONTEXT_MENUS, true);
-      await SettingService.onSettingsChange();
-      expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
-      expect(global.browser.contextMenus.create).toHaveBeenCalled();
+    it('should remove the context menus when they are turned off, and create them again', async () => {
+      const { create, removeAll } = global.browser.contextMenus;
+      await apply(SettingID.CONTEXT_MENUS, false);
+      expect(removeAll).toHaveBeenCalledTimes(1);
+      expect(create).not.toHaveBeenCalled();
+      await apply(SettingID.CONTEXT_MENUS, true);
+      expect(removeAll).toHaveBeenCalledTimes(2);
+      expect(create).toHaveBeenCalled();
     });
   });
 });

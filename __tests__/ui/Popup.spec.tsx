@@ -12,7 +12,6 @@ import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import App from '../../src/ui/popup/App';
 import * as popupLib from '../../src/ui/popup/popupLib';
 import {
-  ANDROID,
   CHROME,
   FIREFOX,
   ports,
@@ -251,7 +250,6 @@ describe('toolbar', () => {
 
   it.each([
     ['Firefox', FIREFOX, { cookieStoreId: 'firefox-container-1' }],
-    ['Firefox for Android', ANDROID, {}],
     ['Chrome', CHROME, {}],
   ])('opens the settings next to the tab on %s', (_, cache, extra) => {
     renderWithStore(

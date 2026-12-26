@@ -30,8 +30,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --no-fund
+          package-manager-cache: false
+      # Restoring the installed packages is faster than `npm ci`, even with a warm npm cache.
+      # A change to the Node version, package.json or the lockfile installs them anew,
+      # so `npm ci` still notices when the last two do not match.
+      - uses: actions/cache@v6
+        id: modules
+        with:
+          path: |
+            node_modules/*
+            !node_modules/.cache
+          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.nvmrc', 'package.json', 'package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --no-fund
       # Caches of tsc, ESLint, Prettier and Jest. Restored after `npm ci`, which deletes node_modules.
       - uses: actions/cache@v6
         with:
@@ -39,11 +50,9 @@ jobs:
           key: tools-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: tools-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - name: Typecheck, Format, Lint, Test, Build
-        run: node tools/run-parallel.mjs typecheck:src typecheck:tests format:check lint test zip
+        run: node tools/run-parallel.mjs typecheck:src typecheck:tests format:check lint test zip:lint
         env:
           GITSHA: ${{ github.sha }}
-      - name: Lint the Firefox build
-        run: npx --no-install web-ext lint --source-dir dist/firefox
       - name: Read the line coverage
         id: coverage
         run: echo "lines=$(jq '.total.lines.pct' coverage/coverage-summary.json)" >> "$GITHUB_OUTPUT"

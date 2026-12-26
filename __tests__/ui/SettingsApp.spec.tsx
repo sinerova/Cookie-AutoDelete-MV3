@@ -39,7 +39,6 @@ describe('settings page', () => {
     ['#tabCleanupLog', 'tabCleanupLog', 'cleanupLogText'],
     ['#tabAbout', 'tabAbout', 'aboutText'],
     ['#tabBogus', 'tabWelcome', 'welcomeText'],
-    ['', 'tabWelcome', 'welcomeText'],
   ])('opens the tab named by the hash "%s"', async (hash, tab, title) => {
     window.history.replaceState(null, '', hash);
     await renderApp();

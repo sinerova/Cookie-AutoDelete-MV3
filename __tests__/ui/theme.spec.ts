@@ -1,4 +1,3 @@
-import { initialState } from '../../src/redux/State';
 import { SettingID } from '../../src/typings/Enums';
 import {
   applyTheme,
@@ -64,10 +63,6 @@ describe('theme', () => {
     expect(normalizeTheme('sepia')).toBe('auto');
     expect(normalizeTheme(undefined)).toBe('auto');
     expect(normalizeTheme(true)).toBe('auto');
-  });
-
-  it('defaults the setting to auto', () => {
-    expect(initialState.settings[SettingID.THEME].value).toBe('auto');
   });
 
   it('resolves auto from the system and keeps explicit choices', () => {

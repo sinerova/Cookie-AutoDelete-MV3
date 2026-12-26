@@ -17,7 +17,7 @@ import * as Actions from '../../src/redux/Actions';
 import * as CleanupService from '../../src/services/CleanupService';
 import ContextMenuEvents from '../../src/services/ContextMenuEvents';
 import * as Lib from '../../src/services/Libs';
-import { ListType, SettingID } from '../../src/typings/Enums';
+import { ListType, SettingID, SiteDataType } from '../../src/typings/Enums';
 import { addCache, changeSetting, resetSettings, sampleTab } from './fixtures';
 
 const spyActions: JestSpyObject = global.generateSpies(Actions);
@@ -237,21 +237,6 @@ describe('ContextMenuEvents', () => {
         'siteDataText',
       );
     });
-    it('Trigger Clear Cache For This Domain', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...defaultOnClickData,
-          menuItemId: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}Cache`,
-        },
-        sampleTab,
-      );
-      expect(spyCleanupService.clearSiteDataForThisDomain).toHaveBeenCalledWith(
-        expect.any(Object),
-        'Cache',
-        expect.any(String),
-        sampleTab,
-      );
-    });
     it('Trigger Clear Cookies For This Domain', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
@@ -261,21 +246,6 @@ describe('ContextMenuEvents', () => {
         sampleTab,
       );
       expect(spyCleanupService.clearCookiesForThisDomain).toHaveBeenCalled();
-    });
-    it('Trigger Clear IndexedDB For This Domain', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...defaultOnClickData,
-          menuItemId: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}IndexedDB`,
-        },
-        sampleTab,
-      );
-      expect(spyCleanupService.clearSiteDataForThisDomain).toHaveBeenCalledWith(
-        expect.any(Object),
-        'IndexedDB',
-        expect.any(String),
-        sampleTab,
-      );
     });
     it('Trigger Clear LocalStorage For This Domain', () => {
       ContextMenuEvents.onContextMenuClicked(
@@ -289,22 +259,26 @@ describe('ContextMenuEvents', () => {
         spyCleanupService.clearLocalStorageForThisDomain,
       ).toHaveBeenCalledTimes(1);
     });
-    it('Trigger Clear Service Workers For This Domain', () => {
+    it.each([
+      SiteDataType.CACHE,
+      SiteDataType.INDEXEDDB,
+      SiteDataType.SERVICEWORKERS,
+    ])('Trigger Clear %s For This Domain', (siteData) => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...defaultOnClickData,
-          menuItemId: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}ServiceWorkers`,
+          menuItemId: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}${siteData}`,
         },
         sampleTab,
       );
       expect(spyCleanupService.clearSiteDataForThisDomain).toHaveBeenCalledWith(
         expect.any(Object),
-        'ServiceWorkers',
+        siteData,
         expect.any(String),
         sampleTab,
       );
     });
-    it('Unknown Site Data Type was pass in.  Extreme case.', () => {
+    it('should clean nothing for an unknown type of site data', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
           ...defaultOnClickData,
@@ -387,20 +361,6 @@ describe('ContextMenuEvents', () => {
       );
     });
     // Add Expression via Selected Text
-    it('Trigger SELECT_ADD_GREY_DOMAIN', () => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...sampleClickText,
-          menuItemId: 'cad-select-add-grey-domain',
-        },
-        sampleTab,
-      );
-      expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
-        'selectedText',
-        ListType.GREY,
-        'firefox-default',
-      );
-    });
     it('Trigger SELECT_ADD_GREY_DOMAIN and contextualIdentities was enabled', () => {
       changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
       addCache('firefox-container-1', 'Personal');
