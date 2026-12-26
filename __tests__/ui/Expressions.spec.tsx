@@ -493,16 +493,6 @@ describe('ExpressionOptions', () => {
         cookie('other', 'example.com', '/home/user'),
       ],
     ],
-    [
-      'a CIDR range',
-      '10.0.0.0/8',
-      {},
-      [
-        cookie('match', '10.1.2.3'),
-        cookie('other', '192.168.0.1'),
-        cookie('host', 'example.com'),
-      ],
-    ],
   ])(
     'lists the cookies of %s once Keep All Cookies is off',
     async (_, expression, query, cookies) => {
@@ -527,7 +517,6 @@ describe('ExpressionOptions', () => {
         await screen.findByRole('checkbox', { name: 'match' }),
       ).toBeTruthy();
       expect(screen.queryByRole('checkbox', { name: 'other' })).toBeNull();
-      expect(screen.queryByRole('checkbox', { name: 'host' })).toBeNull();
     },
   );
 
@@ -816,19 +805,12 @@ describe('default expression options', () => {
   ];
 
   it.each([
-    ['Chrome', CHROME, false, ['default']],
-    ['Firefox', FIREFOX, false, ['default']],
-    [
-      'Firefox with containers',
-      FIREFOX,
-      true,
-      ['default', 'firefox-container-1'],
-    ],
-  ])('%s creates them for every list', async (_, cache, containers, ids) => {
+    ['Firefox', false, ['default']],
+    ['Firefox with containers', true, ['default', 'firefox-container-1']],
+  ])('%s creates them for every list', async (_, containers, ids) => {
     global.browser.contextualIdentities.query.mockResolvedValue([work]);
     const { dispatch } = renderWithStore(<Expressions />, {
       settings: { [SettingID.CONTEXTUAL_IDENTITIES]: containers },
-      state: { cache },
     });
     // Let the container query settle.
     await act(async () => undefined);

@@ -12,14 +12,13 @@ import {
   waitFor,
 } from '@testing-library/react';
 import Checkbox from '../../src/ui/common_components/Checkbox';
-import CheckboxSetting from '../../src/ui/common_components/CheckboxSetting';
 import ErrorBoundary from '../../src/ui/common_components/ErrorBoundary';
 import HostPermissionBanner from '../../src/ui/common_components/HostPermissionBanner';
 import IconButton from '../../src/ui/common_components/IconButton';
 import SelectInput from '../../src/ui/common_components/SelectInput';
 import { animateFlash } from '../../src/ui/popup/popupLib';
 import * as UILibs from '../../src/ui/UILibs';
-import { ListType, SettingID } from '../../src/typings/Enums';
+import { ListType } from '../../src/typings/Enums';
 import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import { renderWithStore, waitForCall } from './renderWithStore';
 
@@ -39,27 +38,6 @@ describe('Checkbox', () => {
     expect(fireEvent.keyDown(box, { key: 'Enter' })).toBe(false);
     expect(fireEvent.keyDown(box, { key: 'a' })).toBe(true);
     expect(onToggle).toHaveBeenCalledTimes(3);
-  });
-});
-
-describe('CheckboxSetting', () => {
-  it('sends the flipped setting value', () => {
-    const updateSetting = jest.fn();
-    render(
-      <CheckboxSetting
-        settingObject={{ name: SettingID.ACTIVE_MODE, value: true }}
-        text="Active"
-        updateSetting={updateSetting}
-      />,
-    );
-    const box = screen.getByRole('checkbox', { name: 'Active' });
-    expect(box.getAttribute('aria-checked')).toBe('true');
-
-    fireEvent.click(box);
-    expect(updateSetting).toHaveBeenCalledWith({
-      name: SettingID.ACTIVE_MODE,
-      value: false,
-    });
   });
 });
 

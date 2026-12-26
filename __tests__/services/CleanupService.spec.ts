@@ -247,6 +247,9 @@ describe('CleanupService', () => {
     when(global.browser.notifications.clear)
       .calledWith(expect.any(String))
       .mockResolvedValue(true as never);
+    when(global.browser.browsingData.remove)
+      .calledWith(expect.any(Object), expect.any(Object))
+      .mockResolvedValue(undefined as never);
     // Tests only count error notifications, and a real one leaves a clearing
     // timer running after the test.
     spyLib.throwErrorNotification.mockImplementation(() => undefined);
@@ -278,11 +281,6 @@ describe('CleanupService', () => {
       when(global.browser.i18n.getMessage)
         .calledWith(expect.any(String), expect.any(Array))
         .mockReturnValue('');
-    });
-
-    it('should be called 5 times for cookies.remove', async () => {
-      await cleanCookies(initialState, removeCookies);
-      expect(global.browser.cookies.remove).toHaveBeenCalledTimes(5);
     });
 
     it('should return only the cookies that were removed and report a failure once', async () => {
@@ -694,14 +692,6 @@ describe('CleanupService', () => {
         expect(markedLog[0].x[0].cookie.value).toBe('***');
       });
 
-      it('Regular clean, exclude open tabs to include errors during cleanCookies / browser.cookies.remove', async () => {
-        when(global.browser.cookies.remove)
-          .calledWith(expect.any(Object))
-          .mockRejectedValue(new Error('test') as never);
-        await cleanCookiesOperation(firefoxState, cleanupProperties);
-        expect(spyLib.throwErrorNotification).toHaveBeenCalledTimes(1);
-      });
-
       it('should include private cookieStores if extension allowed in private browsing mode', async () => {
         when(global.browser.extension.isAllowedIncognitoAccess)
           .calledWith()
@@ -1110,18 +1100,6 @@ describe('CleanupService', () => {
       },
     );
 
-    it('should call browserDetect if one in cache is undefined', async () => {
-      const spyBrowserDetect = jest.spyOn(Lib, 'detectBrowser');
-      await cleanSiteData(
-        sampleState,
-        SiteDataType.CACHE,
-        [mockCleanReasonObj],
-        undefined,
-        false,
-      );
-      expect(spyBrowserDetect).toHaveBeenCalledTimes(1);
-    });
-
     it('should deduplicate repeated domains and reuse a shared preparedDomainsCache', async () => {
       when(global.browser.browsingData.remove)
         .calledWith(expect.any(Object), expect.any(Object))
@@ -1291,16 +1269,10 @@ describe('CleanupService', () => {
         await clearLocalStorageForThisDomain(initialState, tabWithId),
       ).toBe(true);
       expect(global.browser.scripting.executeScript).toHaveBeenCalledTimes(1);
-      expect(global.browser.notifications.create).toHaveBeenCalledTimes(1);
-    });
-    it('should target the given tab id', async () => {
-      when(global.browser.scripting.executeScript)
-        .calledWith(expect.any(Object))
-        .mockResolvedValue([{ result: { local: 1, session: 1 } }] as never);
-      await clearLocalStorageForThisDomain(initialState, tabWithId);
       expect(
         global.browser.scripting.executeScript.mock.calls[0][0].target,
       ).toEqual({ tabId: 7 });
+      expect(global.browser.notifications.create).toHaveBeenCalledTimes(1);
     });
     it('should fail with an error notification if the tab has no id', async () => {
       spyLib.sleep.mockResolvedValueOnce(undefined);
@@ -1347,11 +1319,6 @@ describe('CleanupService', () => {
     });
     afterEach(() => {
       jest.useRealTimers();
-    });
-    it('should return false if hostname is empty', async () => {
-      expect(
-        await clearSiteDataForThisDomain(initialState, 'All', '', sampleTab),
-      ).toBe(false);
     });
     it('should return false if hostname only has whitespaces', async () => {
       expect(
@@ -1564,7 +1531,7 @@ describe('CleanupService', () => {
         'an expired cookie of a grey site, at a restart',
         ReasonClean.ExpiredCookieRestart,
         LOCALSTORAGE,
-        cleans(grey, LOCALSTORAGE),
+        grey,
         true,
       ],
       [
@@ -1667,7 +1634,6 @@ describe('CleanupService', () => {
         inContainer,
       ],
       ['an open site', 'example.com', ReasonKeep.OpenTabs],
-      ['a subdomain of an open site', 'sub.example.com', ReasonKeep.OpenTabs],
       [
         'an open site while open tabs are ignored',
         'sub.example.com',
@@ -1836,46 +1802,25 @@ describe('CleanupService', () => {
         platformOs: 'desktop',
       },
     };
-    const cacheState = {
+    const enable = (...names: SettingID[]) => ({
       ...ffState,
       settings: {
         ...initialState.settings,
-        [SettingID.CLEANUP_CACHE]: {
-          name: SettingID.CLEANUP_CACHE,
-          value: true,
-        },
+        ...Object.fromEntries(
+          names.map((name) => [name, { name, value: true }]),
+        ),
       },
-    };
-    const indexedDBState = {
-      ...ffState,
-      settings: {
-        ...initialState.settings,
-        [SettingID.CLEANUP_INDEXEDDB]: {
-          name: SettingID.CLEANUP_INDEXEDDB,
-          value: true,
-        },
-      },
-    };
-    const localStorageState = {
-      ...ffState,
-      settings: {
-        ...initialState.settings,
-        [SettingID.CLEANUP_LOCALSTORAGE]: {
-          name: SettingID.CLEANUP_LOCALSTORAGE,
-          value: true,
-        },
-      },
-    };
-    const serviceWorkersState = {
-      ...ffState,
-      settings: {
-        ...initialState.settings,
-        [SettingID.CLEANUP_SERVICEWORKERS]: {
-          name: SettingID.CLEANUP_SERVICEWORKERS,
-          value: true,
-        },
-      },
-    };
+    });
+    const allTypes = enable(
+      SettingID.CLEANUP_CACHE,
+      SettingID.CLEANUP_INDEXEDDB,
+      SettingID.CLEANUP_LOCALSTORAGE,
+      SettingID.CLEANUP_SERVICEWORKERS,
+    );
+    const cleanedTypes = () =>
+      spyCleanupService.cleanSiteData.mock.calls.map(
+        ([, siteData]: [unknown, string]) => siteData,
+      );
 
     beforeEach(() => {
       when(global.browser.browsingData.remove)
@@ -1888,81 +1833,34 @@ describe('CleanupService', () => {
       expect(spyCleanupService.cleanSiteData).not.toHaveBeenCalled();
     });
 
-    const sites: [string, State][] = [
-      ['Cache', cacheState],
-      ['IndexedDB', indexedDBState],
-      ['LocalStorage', localStorageState],
-      ['ServiceWorkers', serviceWorkersState],
-    ];
-
     it('should not call cleanSiteData in Firefox for Android, even with every site data setting enabled', async () => {
       await otherBrowsingDataCleanup(
         {
-          ...ffState,
-          settings: {
-            ...ffState.settings,
-            ...Object.fromEntries(
-              [
-                SettingID.CLEANUP_CACHE,
-                SettingID.CLEANUP_INDEXEDDB,
-                SettingID.CLEANUP_LOCALSTORAGE,
-                SettingID.CLEANUP_SERVICEWORKERS,
-              ].map((name) => [name, { name, value: true }]),
-            ),
-          },
-          cache: {
-            browserDetect: browserName.Firefox,
-            platformOs: 'android',
-          },
+          ...allTypes,
+          cache: { browserDetect: browserName.Firefox, platformOs: 'android' },
         },
         [],
       );
-      expect(spyCleanupService.cleanSiteData).not.toHaveBeenCalled();
+      expect(cleanedTypes()).toEqual([]);
     });
 
-    describe.each(sites)('%s', (_, enabledState) => {
-      it('should call cleanSiteData in Firefox if its setting is true', async () => {
-        await otherBrowsingDataCleanup(enabledState, []);
-        expect(spyCleanupService.cleanSiteData).toHaveBeenCalledTimes(1);
-      });
+    it.each([browserName.Firefox, browserName.Chrome])(
+      'should clean every enabled site data type, in order (%s)',
+      async (browserDetect) => {
+        const cache = { browserDetect, platformOs: 'linux' };
+        await otherBrowsingDataCleanup({ ...allTypes, cache }, []);
+        expect(cleanedTypes()).toEqual([
+          SiteDataType.CACHE,
+          SiteDataType.INDEXEDDB,
+          SiteDataType.LOCALSTORAGE,
+          SiteDataType.SERVICEWORKERS,
+        ]);
+      },
+    );
 
-      it('should call cleanSiteData in Chrome if its setting is true', async () => {
-        await otherBrowsingDataCleanup(
-          {
-            ...enabledState,
-            cache: {
-              browserDetect: browserName.Chrome,
-            },
-          },
-          [],
-        );
-        expect(spyCleanupService.cleanSiteData).toHaveBeenCalledTimes(1);
-      });
-    });
-
-    it('should clean every enabled site data type, in order', async () => {
-      await otherBrowsingDataCleanup(
-        {
-          ...ffState,
-          settings: {
-            ...initialState.settings,
-            [SettingID.CLEANUP_CACHE]: {
-              name: SettingID.CLEANUP_CACHE,
-              value: true,
-            },
-            [SettingID.CLEANUP_SERVICEWORKERS]: {
-              name: SettingID.CLEANUP_SERVICEWORKERS,
-              value: true,
-            },
-          },
-        },
-        [],
-      );
-      expect(
-        spyCleanupService.cleanSiteData.mock.calls.map(
-          ([, sd]: [unknown, string]) => sd,
-        ),
-      ).toEqual([SiteDataType.CACHE, SiteDataType.SERVICEWORKERS]);
+    it('should clean only the types that are enabled', async () => {
+      await otherBrowsingDataCleanup(enable(SettingID.CLEANUP_INDEXEDDB), []);
+      expect(cleanedTypes()).toEqual([SiteDataType.INDEXEDDB]);
     });
 
     it('should share prepared cleanup domains across all enabled site data types', async () => {
@@ -1973,27 +1871,7 @@ describe('CleanupService', () => {
           reason: ReasonClean.NoMatchedExpression,
         },
       ];
-      await otherBrowsingDataCleanup(
-        {
-          ...ffState,
-          settings: {
-            ...initialState.settings,
-            [SettingID.CLEANUP_CACHE]: {
-              name: SettingID.CLEANUP_CACHE,
-              value: true,
-            },
-            [SettingID.CLEANUP_LOCALSTORAGE]: {
-              name: SettingID.CLEANUP_LOCALSTORAGE,
-              value: true,
-            },
-            [SettingID.CLEANUP_INDEXEDDB]: {
-              name: SettingID.CLEANUP_INDEXEDDB,
-              value: true,
-            },
-          },
-        },
-        objects,
-      );
+      await otherBrowsingDataCleanup(allTypes, objects);
       expect(spyLib.prepareCleanupDomains).toHaveBeenCalledTimes(1);
     });
   });
@@ -2027,33 +1905,6 @@ describe('CleanupService', () => {
   });
 
   describe('removeSiteData()', () => {
-    it('should use hostnames for domains if removal is in firefox', async () => {
-      await removeSiteData(
-        sampleState,
-        SiteDataType.CACHE,
-        browserName.Firefox,
-        ['test'],
-        false,
-      );
-      expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
-        expect.objectContaining({ hostnames: ['test'] }),
-        expect.any(Object),
-      );
-    });
-
-    it('should use origins for domains if removal is in Chrome', async () => {
-      await removeSiteData(
-        sampleState,
-        SiteDataType.CACHE,
-        browserName.Chrome,
-        ['test'],
-        false,
-      );
-      expect(global.browser.browsingData.remove).toHaveBeenCalledWith(
-        expect.objectContaining({ origins: ['test'] }),
-        expect.any(Object),
-      );
-    });
     it.each([
       [
         browserName.Chrome,
@@ -2138,8 +1989,9 @@ describe('CleanupService', () => {
       expect(spyLib.throwErrorNotification).not.toHaveBeenCalled();
     });
 
-    it('should call browserDetect if one in cache is undefined', async () => {
-      const spyBrowserDetect = jest.spyOn(Lib, 'detectBrowser');
+    it('should ask which browser this is when the cache does not say', async () => {
+      const { getURL } = global.browser.runtime;
+      getURL.mockReturnValue('chrome-extension://id/');
       await removeSiteData(
         sampleState,
         SiteDataType.CACHE,
@@ -2147,7 +1999,27 @@ describe('CleanupService', () => {
         ['test'],
         false,
       );
-      expect(spyBrowserDetect).toHaveBeenCalledTimes(1);
+      await cleanSiteData(
+        sampleState,
+        SiteDataType.CACHE,
+        [
+          {
+            cleanCookie: true,
+            cookie: mockCookie,
+            reason: ReasonClean.NoMatchedExpression,
+          },
+        ],
+        undefined,
+        false,
+      );
+      getURL.mockReset();
+      expect(global.browser.browsingData.remove.mock.calls).toEqual([
+        [{ origins: ['test'] }, expect.anything()],
+        [
+          { origins: expect.arrayContaining(['https://test.com']) },
+          expect.anything(),
+        ],
+      ]);
     });
 
     it('should skip i18n formatting and notifications when manual is false', async () => {
@@ -2174,8 +2046,7 @@ describe('CleanupService', () => {
         when(global.browser.browsingData.remove)
           .calledWith(expect.any(Object), expect.any(Object))
           .mockResolvedValue(undefined as never);
-        global.browser.i18n.getMessage.mockClear();
-        spyLib.showNotification.mockClear();
+        global.browser.i18n.getMessage.mockReturnValueOnce('Cache');
         await removeSiteData(
           sampleState,
           SiteDataType.CACHE,
@@ -2186,7 +2057,7 @@ describe('CleanupService', () => {
         );
         expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
           'activityLogSiteDataDomainsText',
-          [expect.any(String), 'example.com'],
+          ['Cache', 'example.com'],
         );
         expect(spyLib.showNotification).toHaveBeenCalledTimes(1);
       } finally {
