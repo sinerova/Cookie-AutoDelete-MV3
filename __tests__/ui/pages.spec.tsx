@@ -206,8 +206,8 @@ it('downloads a dated JSON file, and frees its memory', () => {
 });
 
 describe('the theme', () => {
-  const setUp = (cached: string, isDark: boolean) => {
-    window.localStorage.setItem('cadTheme', cached);
+  const setUp = (cached: string | undefined, isDark: boolean) => {
+    if (cached) window.localStorage.setItem('cadTheme', cached);
     const system = { addEventListener: jest.fn(), matches: isDark };
     Object.assign(window, { matchMedia: () => system });
     let theme!: typeof import('../../src/ui/theme');
@@ -245,5 +245,21 @@ describe('the theme', () => {
     store.dispatch({ settings: { theme: 'light' }, type: 'updateSettings' });
     expect(shown()).toBe('light');
     expect(window.localStorage.getItem('cadTheme')).toBe('light');
+  });
+
+  it('works when it cannot remember them', () => {
+    const fail = () => {
+      throw new Error('The operation is insecure.');
+    };
+    const mocks = [
+      jest.spyOn(Storage.prototype, 'getItem').mockImplementation(fail),
+      jest.spyOn(Storage.prototype, 'setItem').mockImplementation(fail),
+    ];
+    const { followTheme } = setUp(undefined, false);
+    expect(shown()).toBe('light');
+    const store = createStore(stateWith({ theme: 'dark' }));
+    followTheme({ ...store, send: () => undefined });
+    expect(shown()).toBe('dark');
+    for (const mock of mocks) mock.mockRestore();
   });
 });

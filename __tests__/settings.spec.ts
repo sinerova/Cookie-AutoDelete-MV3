@@ -41,6 +41,17 @@ it.each([
 });
 
 it.each([
+  [0, 10],
+  [12, 12],
+  [99, 24],
+])('keeps a page of size %p readable, at %p', (size, expected) => {
+  const sizes = { sizePopup: size, sizeSetting: size };
+  const settings = normalizeSettings(sizes, 'linux');
+  expect(settings.sizePopup).toBe(expected);
+  expect(settings.sizeSetting).toBe(expected);
+});
+
+it.each([
   ['Firefox', false, 'linux', []],
   ['Chrome', true, 'linux', ['contextualIdentities']],
   [

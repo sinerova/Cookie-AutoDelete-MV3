@@ -13,7 +13,7 @@ import type {
 const MAX_LOG_ENTRIES = 10;
 
 /** A list in the order that decides which expression wins. */
-const sortList = (list: readonly Expression[]): readonly Expression[] =>
+export const sortList = (list: readonly Expression[]): readonly Expression[] =>
   list.toSorted((a, b) =>
     a.listType === b.listType
       ? a.expression.localeCompare(b.expression)

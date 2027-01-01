@@ -90,7 +90,8 @@ const runPending = async (): Promise<void> => {
 
 const arm = (delay: number): void => {
   disarm();
-  timer = setTimeout(() => void runPending(), delay);
+  // A longer one, such as after the clock was set back, would fire at once.
+  timer = setTimeout(() => void runPending(), Math.min(delay, 2 ** 31 - 1));
 };
 
 /** Drops a pending cleanup, e.g. when automatic cleaning is turned off. */

@@ -76,6 +76,9 @@ const NOT_ON_FIREFOX_ANDROID = {
   showNumOfCookiesInIcon: false,
 } satisfies Partial<Settings>;
 
+const clamp = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), max);
+
 /**
  * Settings that are complete, valid, and off where they cannot work. The state only
  * ever holds such settings, so nothing acts on another value.
@@ -99,10 +102,13 @@ export const normalizeSettings = (
   return {
     ...settings,
     // From one second to the largest signed 32-bit number of milliseconds.
-    delayBeforeClean: Math.min(Math.max(settings.delayBeforeClean, 1), 2147483),
+    delayBeforeClean: clamp(settings.delayBeforeClean, 1, 2147483),
     // Without the cookie count, the color of the icon has to show the list.
     keepDefaultIcon:
       settings.keepDefaultIcon && settings.showNumOfCookiesInIcon,
+    // What the settings page offers. Nobody can read a page of size 0.
+    sizePopup: clamp(settings.sizePopup, 10, 24),
+    sizeSetting: clamp(settings.sizeSetting, 10, 24),
   };
 };
 

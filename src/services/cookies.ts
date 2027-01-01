@@ -161,3 +161,14 @@ export const restoreCookie = async (cookie: PreparedCookie): Promise<void> => {
     }),
   );
 };
+
+/**
+ * Removes just this cookie. removeCookie() can also, or only, take one of the same
+ * name from a parent domain, as the URL of a subdomain has both.
+ */
+export const expireCookie = async (
+  cookie: PreparedCookie,
+): Promise<boolean> => {
+  await restoreCookie({ ...cookie, expirationDate: 1, value: '' });
+  return true;
+};

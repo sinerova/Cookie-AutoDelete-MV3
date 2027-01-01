@@ -24,8 +24,13 @@ export const importExpressions = async (
         continue;
       }
       const { invalid, valid } = parseExpressions(draft.expression);
+      // An exported rule has an id, and says everything: the defaults are for new ones.
+      const isExported = isRecord(saved) && typeof saved.id === 'string';
+      const options = isExported
+        ? { cleanAllCookies: true, cleanSiteData: [] }
+        : {};
       expressions.push(
-        ...valid.map((expression) => ({ ...draft, expression })),
+        ...valid.map((expression) => ({ ...options, ...draft, expression })),
       );
       errors.push(
         ...invalid.map((i) => `- ${i.text} (${storeId}) -> ${i.reason}`),

@@ -206,6 +206,21 @@ describe('open tabs', () => {
     expect(names()).toEqual(['a']);
   });
 
+  // Firefox with first-party isolation, in both of its forms.
+  it.each(['shop.com', '(https,shop.com)', '(http,shop.com,8080)'])(
+    'keep the cookies of sites that are embedded in them, isolated as %s',
+    async (firstPartyDomain) => {
+      world.isChrome = false;
+      world.cookies = [cookie('a', 'pay.com', { firstPartyDomain })];
+      world.tabs = [tab('https://www.shop.com')];
+      await clean();
+      expect(names()).toEqual(['a']);
+      world.tabs = [];
+      await clean();
+      expect(names()).toEqual([]);
+    },
+  );
+
   it.each([
     ['cleaned', {}, []],
     [
@@ -224,6 +239,28 @@ describe('open tabs', () => {
     },
   );
 });
+
+it.each([
+  ['Chrome', true],
+  ['Firefox', false],
+])(
+  'cleans the cookie of a subdomain without the one of its kept domain in %s',
+  async (_, isChrome) => {
+    world.isChrome = isChrome;
+    const { storeId } = cookie('', '');
+    world.cookies = [
+      cookie('sid', '.a.com'),
+      cookie('sid', 'sub.a.com', { hostOnly: true }),
+      cookie('sid', 'b.com', { hostOnly: true }),
+    ];
+    const { log } = await clean(NORMAL, {}, { default: [rule('a.com')] });
+    expect(world.cookies.map(({ domain }) => domain)).toEqual(['.a.com']);
+    expect(log.storeIds[storeId]?.map((c) => c.cookie.domain)).toEqual([
+      'sub.a.com',
+      'b.com',
+    ]);
+  },
+);
 
 describe('cookie stores', () => {
   const work = { cookieStoreId: 'firefox-container-1', name: 'Work' };

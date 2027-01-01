@@ -304,6 +304,17 @@ describe('importing expressions', () => {
     ]);
   });
 
+  it('does not apply the defaults for new rules to exported ones', async () => {
+    const { sent } = await open();
+    // Version 4.2.2 does not save that a rule keeps all cookies.
+    const exported = { ...rule('bank.com'), cleanSiteData: undefined };
+    await chooseFile('importURLSText', JSON.stringify({ default: [exported] }));
+    const expected = { cleanAllCookies: true, cleanSiteData: [] };
+    expect(sent()).toEqual([
+      added({ ...draft('bank.com'), ...expected, cookieNames: [] }),
+    ]);
+  });
+
   it('adds nothing when it cannot be read', async () => {
     const { sent } = await open();
     await chooseFile('importURLSText', '{');

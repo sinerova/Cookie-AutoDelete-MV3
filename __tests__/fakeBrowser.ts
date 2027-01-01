@@ -123,21 +123,34 @@ const createCookies = (world: World) => ({
       url: string;
     }) => {
       checkDetails(world, details);
-      const found = world.cookies.find(
+      const host = toHost(new URL(details.url).hostname);
+      const found = world.cookies.filter(
         (c) =>
           c.name === details.name &&
           c.storeId === details.storeId &&
           c.partitionKey?.topLevelSite === details.partitionKey?.topLevelSite &&
           (c.domain === '' ||
-            toHost(c.domain) === toHost(new URL(details.url).hostname)),
+            toHost(c.domain) === host ||
+            (c.domain.startsWith('.') && host.endsWith(c.domain))),
       );
-      if (!found) return null;
-      world.cookies = world.cookies.filter((c) => c !== found);
+      if (found.length === 0) return null;
+      // Chrome removes them all, and Firefox the oldest.
+      const gone = world.isChrome ? found : found.slice(0, 1);
+      world.cookies = world.cookies.filter((c) => !gone.includes(c));
       return details;
     },
   ),
-  set: jest.fn(async (cookie: object) => {
+  set: jest.fn(async (cookie: Partial<Cookie> & { url: string }) => {
     checkDetails(world, cookie);
+    const domain = cookie.domain ?? new URL(cookie.url).hostname;
+    const isExpired = (cookie.expirationDate ?? Infinity) < Date.now() / 1000;
+    if (isExpired)
+      world.cookies = world.cookies.filter(
+        (c) =>
+          c.name !== cookie.name ||
+          c.domain !== domain ||
+          c.storeId !== cookie.storeId,
+      );
     return cookie;
   }),
 });

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
+import { toOwnListId } from './services/lists';
 import { SITE_DATA_TYPES } from './services/siteData';
 import { normalizeSettings, toStoredSettings } from './settings';
+import { sortList } from './state';
 import type {
   ActivityLog,
   Expression,
@@ -51,6 +53,17 @@ const readList = (storeId: string, raw: unknown): Expression[] =>
     return [{ ...draft, id: id || crypto.randomUUID() }];
   });
 
+const readLists = (raw: Record<string, unknown>): Lists => {
+  const lists: Record<string, readonly Expression[]> = {};
+  for (const [storeId, saved] of Object.entries(raw)) {
+    const list = readList(storeId, saved);
+    if (list.length === 0) continue;
+    const id = toOwnListId(storeId);
+    lists[id] = lists[id] ? sortList([...lists[id], ...list]) : list;
+  }
+  return lists;
+};
+
 const isLogEntry = (entry: unknown): entry is ActivityLog =>
   isRecord(entry) && isRecord(entry.storeIds);
 
@@ -69,7 +82,6 @@ export const readState = (json: unknown, savedLog: unknown): State => {
   const cache = isRecord(raw.cache) ? raw.cache : {};
   const os =
     typeof cache.platformOs === 'string' ? cache.platformOs : undefined;
-  const lists = isRecord(raw.lists) ? raw.lists : {};
   const settings = isRecord(raw.settings) ? raw.settings : {};
   // Up to version 4.2.0 the log was saved inside the state.
   const log = savedLog ?? raw.activityLog;
@@ -83,11 +95,7 @@ export const readState = (json: unknown, savedLog: unknown): State => {
     ),
     cookieDeletedCounterSession: readCount(raw.cookieDeletedCounterSession),
     cookieDeletedCounterTotal: readCount(raw.cookieDeletedCounterTotal),
-    lists: Object.fromEntries(
-      Object.entries(lists)
-        .map(([id, list]) => [id, readList(id, list)] as const)
-        .filter(([, list]) => list.length > 0),
-    ) satisfies Lists,
+    lists: readLists(isRecord(raw.lists) ? raw.lists : {}),
     os,
     settings: normalizeSettings(
       Object.fromEntries(

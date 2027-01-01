@@ -3,6 +3,12 @@ import type { Expression, State } from '../types';
 import { isChrome } from './browser';
 import { firstMatch } from './matcher';
 
+/** The id of the list for private windows. An imported file can have that of another browser. */
+export const toOwnListId = (id: string): string => {
+  if (!['1', 'firefox-private', 'private'].includes(id)) return id;
+  return isChrome() ? 'private' : 'firefox-private';
+};
+
 /**
  * The id of the expression list for a cookie store. Private windows have a list of
  * their own. Containers share the default list unless support for them is on.
@@ -11,8 +17,8 @@ export const getListId = (
   { settings }: Pick<State, 'settings'>,
   storeId: string,
 ): string => {
-  if (storeId === '1') return 'private';
-  if (storeId === 'firefox-private') return storeId;
+  const id = toOwnListId(storeId);
+  if (id.endsWith('private')) return id;
   const isShared = !isChrome() && !settings.contextualIdentities;
   return isShared || ['', '0', 'firefox-default'].includes(storeId)
     ? 'default'

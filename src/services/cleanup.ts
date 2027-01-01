@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { isChrome } from './browser';
 import {
+  expireCookie,
   getCookies,
   getTabStoreId,
   MARKER_COOKIE,
@@ -108,6 +109,10 @@ const getSiteOfUse = ({ mainDomain, partitionKey }: PreparedCookie): string =>
     ? extractMainDomain(getHostname(partitionKey.topLevelSite))
     : mainDomain;
 
+/** The same with first-party isolation: "shop.com", "(https,shop.com)" or with a port. */
+const getFirstParty = ({ firstPartyDomain = '' }: PreparedCookie): string =>
+  extractMainDomain(firstPartyDomain.replace(/^\(\w+,|(,\d+)?\)$/g, ''));
+
 /** Why to clean a cookie of a site that is not open, if at all. */
 const getReason = (
   { settings }: State,
@@ -133,7 +138,11 @@ const decide = (
 ): Decision => {
   const { hostname, storeId } = cookie;
   const expression = matchExpression(state, storeId, hostname);
-  if (open.get(storeId)?.has(getSiteOfUse(cookie)))
+  const openSites = open.get(storeId);
+  if (
+    openSites?.has(getSiteOfUse(cookie)) ||
+    openSites?.has(getFirstParty(cookie))
+  )
     return { clean: false, expression, reason: 'reasonKeepOpenTab' };
   const reason = getReason(state, cookie, expression, greyCleanup);
   return reason
@@ -153,13 +162,23 @@ const siteDataToClean = (
     ? SITE_DATA_TYPES
     : (expression.cleanSiteData ?? []);
 
+/** What cookies have in common that a browser may mix up when it removes one. */
+const getNameOnSite = ({ mainDomain, name }: PreparedCookie): string =>
+  `${mainDomain} ${name}`;
+
 /** Removes the cookies. Returns those that were removed, and reports a failure. */
 const removeCookies = async (
   state: State,
   cookies: CleanedCookie[],
+  kept: PreparedCookie[],
 ): Promise<CleanedCookie[]> => {
+  const keptNames = new Set(kept.map(getNameOnSite));
   const results = await Promise.allSettled(
-    cookies.map(({ cookie }) => removeCookie(cookie)),
+    cookies.map(({ cookie }) =>
+      keptNames.has(getNameOnSite(cookie))
+        ? expireCookie(cookie)
+        : removeCookie(cookie),
+    ),
   );
   const errors = results.flatMap((r) =>
     r.status === 'rejected' ? [r.reason as unknown] : [],
@@ -201,6 +220,7 @@ const cleanStore = async (
     decisions.flatMap(({ clean, cookie, expression, reason }) =>
       clean ? [{ cookie, expression, reason }] : [],
     ),
+    decisions.flatMap(({ clean, cookie }) => (clean ? [] : [cookie])),
   );
   const targets = decisions
     // A cookie of a local file has no domain. A site can be open while a cookie it

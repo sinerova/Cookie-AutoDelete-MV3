@@ -105,3 +105,26 @@ it('loses only what is damaged', () => {
   ]);
   expect(state.settings.debugMode).toBe(true);
 });
+
+it.each([
+  ['Chrome', true, 'private', 'firefox-private'],
+  ['Firefox', false, 'firefox-private', 'private'],
+])(
+  'puts a list for private windows of another browser in the one of %s',
+  (_, isChrome, own, other) => {
+    world.isChrome = isChrome;
+    const { lists } = read({
+      lists: {
+        [other]: [rule('a.com'), rule('b.com', 'GREY', { storeId: other })],
+        [own]: [rule('c.com', 'GREY', { storeId: own }), rule('a.com')],
+      },
+    });
+    expect(Object.keys(lists)).toEqual([own]);
+    expect(lists[own]?.map((r) => `${r.expression} ${r.listType}`)).toEqual([
+      'a.com WHITE',
+      'a.com WHITE',
+      'b.com GREY',
+      'c.com GREY',
+    ]);
+  },
+);

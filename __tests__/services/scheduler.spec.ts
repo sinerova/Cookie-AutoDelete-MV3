@@ -62,6 +62,14 @@ describe('the delayed cleanup', () => {
     expect(cleanups()).toBe(1);
   });
 
+  it('does not run at once when the clock was set back', async () => {
+    // More than a timer can wait, and then it would not wait at all.
+    session().pendingCleanupAt = Date.now() + 2 ** 31;
+    await resumeCleanup();
+    await pass(1000);
+    expect(cleanups()).toBe(0);
+  });
+
   it('does not run while automatic cleaning is off', async () => {
     await scheduleCleanup();
     store.dispatch({ settings: { activeMode: false }, type: 'updateSettings' });
