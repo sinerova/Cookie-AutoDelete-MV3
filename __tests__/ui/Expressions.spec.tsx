@@ -388,7 +388,9 @@ describe('more than one list', () => {
   it('shows the list of private windows in Chrome too', async () => {
     world.isChrome = true;
     const list = [inList('secret.com', 'private')];
-    await renderPage(<Expressions />, {}, { lists: { private: list } });
+    // Another browser's list does nothing here.
+    const lists = { 'firefox-private': [rule('a.com')], private: list };
+    await renderPage(<Expressions />, {}, { lists });
     await click(screen.getByText('privateListText'));
     expect(shown()).toEqual(['secret.com']);
   });

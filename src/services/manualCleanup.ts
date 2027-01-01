@@ -2,7 +2,13 @@
 import { t } from '../i18n';
 import type { SiteDataType, State } from '../types';
 import { isChrome } from './browser';
-import { getCookiesOfTab, prepareCookie, removeCookie } from './cookies';
+import {
+  getCookies,
+  getCookiesOfTab,
+  getTabStoreId,
+  prepareCookie,
+  removeCookies,
+} from './cookies';
 import { cleanupDomains, getHostname } from './domains';
 import { notify, notifyError } from './notifications';
 import { removeDataOfSites, SITE_DATA_TYPES, siteDataText } from './siteData';
@@ -33,8 +39,9 @@ const cleanCookies = async (state: Settings, tab: Tab): Promise<boolean> => {
     report(state, t('manualCleanNothing', ...names));
     return false;
   }
-  const results = await Promise.allSettled(
-    cookies.map((cookie) => removeCookie(prepareCookie(cookie))),
+  const results = await removeCookies(
+    cookies.map(prepareCookie),
+    await getCookies(getTabStoreId(tab)),
   );
   const removed = results.filter((r) => r.status === 'fulfilled' && r.value);
   const counts = [String(removed.length), String(cookies.length)];

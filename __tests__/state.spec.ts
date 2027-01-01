@@ -149,6 +149,16 @@ describe('changing expressions', () => {
     expect(apply(state, change)).toBe(state);
   });
 
+  it('can still change a rule that has a duplicate from an old version', () => {
+    const twins = [rule('a.com'), rule('a.com', 'WHITE', { id: '2' })];
+    const old = stateWith({}, { lists: { default: twins } });
+    const change = update({ listType: 'GREY' });
+    expect(apply(old, change).lists.default?.map((r) => r.listType)).toEqual([
+      'WHITE',
+      'GREY',
+    ]);
+  });
+
   it('removes expressions and lists, and never leaves an empty one', () => {
     const remove = (id: string): Change => ({
       id,

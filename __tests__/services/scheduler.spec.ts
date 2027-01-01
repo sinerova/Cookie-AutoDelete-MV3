@@ -56,6 +56,8 @@ describe('the delayed cleanup', () => {
     await scheduleCleanup();
     await onAlarm({ name: 'other', scheduledTime: 0 });
     expect(cleanups()).toBe(0);
+    // The timer has not run yet.
+    jest.setSystemTime(1_015_000);
     await onAlarm({ name: CLEANUP_ALARM, scheduledTime: 1_015_000 });
     expect(cleanups()).toBe(1);
     await pass(20_000);
@@ -66,8 +68,20 @@ describe('the delayed cleanup', () => {
     // More than a timer can wait, and then it would not wait at all.
     session().pendingCleanupAt = Date.now() + 2 ** 31;
     await resumeCleanup();
-    await pass(1000);
+    await pass(14_999);
     expect(cleanups()).toBe(0);
+    await pass(1);
+    expect(cleanups()).toBe(1);
+  });
+
+  it('is not run early by the alarm of the one before', async () => {
+    await scheduleCleanup();
+    await pass(15_000);
+    await scheduleCleanup();
+    await onAlarm({ name: CLEANUP_ALARM, scheduledTime: 1_015_000 });
+    expect(cleanups()).toBe(1);
+    await pass(15_000);
+    expect(cleanups()).toBe(2);
   });
 
   it('does not run while automatic cleaning is off', async () => {

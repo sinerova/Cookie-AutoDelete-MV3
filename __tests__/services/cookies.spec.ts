@@ -4,7 +4,7 @@ import {
   getTabStoreId,
   MARKER_COOKIE,
   prepareCookie,
-  removeCookie,
+  removeCookies,
   restoreCookie,
 } from '../../src/services/cookies';
 import { cookie, fake, tab } from '../helpers';
@@ -115,11 +115,12 @@ describe('getCookiesOfTab', () => {
   });
 });
 
-it('removeCookie says whether the cookie was there', async () => {
+it('removeCookies says whether a cookie was there', async () => {
   const partitionKey = { topLevelSite: 'https://shop.com' };
   const a = cookie('a', '.example.com', { partitionKey });
   world.cookies = [a];
-  expect(await removeCookie(prepareCookie(a))).toBe(true);
+  const remove = () => removeCookies([prepareCookie(a)], [a]);
+  expect(await remove()).toEqual([{ status: 'fulfilled', value: true }]);
   expect(fake().cookies.remove).toHaveBeenCalledWith({
     firstPartyDomain: undefined,
     name: 'a',
@@ -127,7 +128,7 @@ it('removeCookie says whether the cookie was there', async () => {
     storeId: 'firefox-default',
     url: 'https://example.com/',
   });
-  expect(await removeCookie(prepareCookie(a))).toBe(false);
+  expect(await remove()).toEqual([{ status: 'fulfilled', value: false }]);
 });
 
 it('restoreCookie names no domain for cookies of just one host', async () => {

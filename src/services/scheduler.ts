@@ -90,8 +90,7 @@ const runPending = async (): Promise<void> => {
 
 const arm = (delay: number): void => {
   disarm();
-  // A longer one, such as after the clock was set back, would fire at once.
-  timer = setTimeout(() => void runPending(), Math.min(delay, 2 ** 31 - 1));
+  timer = setTimeout(() => void runPending(), delay);
 };
 
 /** Drops a pending cleanup, e.g. when automatic cleaning is turned off. */
@@ -122,17 +121,20 @@ export const scheduleCleanup = async (): Promise<void> => {
   }
 };
 
-/** After a wake-up: runs an overdue cleanup, or waits for the rest of the delay. */
+/** After a wake-up or an alarm: runs an overdue cleanup, or waits for the rest of the delay. */
 export const resumeCleanup = async (): Promise<void> => {
   const when = await getSession('pendingCleanupAt');
   if (when === undefined) return;
   const remaining = when - Date.now();
   if (remaining <= 0) await runPending();
-  else arm(remaining);
+  // The clock may have been set back.
+  else
+    arm(Math.min(remaining, store.getState().settings.delayBeforeClean * 1000));
 };
 
 export const onAlarm = async ({
   name,
 }: browser.alarms.Alarm): Promise<void> => {
-  if (name === CLEANUP_ALARM) await runPending();
+  // It may be a late one, and another cleanup scheduled since.
+  if (name === CLEANUP_ALARM) await resumeCleanup();
 };

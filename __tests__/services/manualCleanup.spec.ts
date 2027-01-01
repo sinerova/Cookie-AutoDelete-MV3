@@ -34,6 +34,22 @@ describe('cookies', () => {
     ]);
   });
 
+  it.each([true, false])(
+    'leaves one of the same name on a parent domain (Chrome: %p)',
+    async (isChrome) => {
+      world.isChrome = isChrome;
+      world.cookies = [
+        cookie('sid', '.example.com'),
+        cookie('sid', 'app.example.com', { hostOnly: true }),
+      ];
+      const page = tab('https://app.example.com');
+      expect(await cleanSiteOfTab(stateWith(), 'Cookies', page)).toBe(true);
+      expect(world.cookies.map(({ domain }) => domain)).toEqual([
+        '.example.com',
+      ]);
+    },
+  );
+
   it('says so when there are none, or none can be removed', async () => {
     const clean = () => cleanSiteOfTab(stateWith(), 'Cookies', tab(site));
     expect(await clean()).toBe(false);

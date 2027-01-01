@@ -77,9 +77,7 @@ export const prepareCookie = (
 };
 
 /** Returns whether the cookie was there to remove. */
-export const removeCookie = async (
-  cookie: PreparedCookie,
-): Promise<boolean> => {
+const removeCookie = async (cookie: PreparedCookie): Promise<boolean> => {
   const { firstPartyDomain, name, partitionKey, storeId } = cookie;
   const removed = await browser.cookies.remove(
     cookieDetails({
@@ -163,12 +161,30 @@ export const restoreCookie = async (cookie: PreparedCookie): Promise<void> => {
 };
 
 /**
- * Removes just this cookie. removeCookie() can also, or only, take one of the same
- * name from a parent domain, as the URL of a subdomain has both.
+ * Removes just this cookie, by letting it expire. removeCookie() can also, or only,
+ * take one of the same name from a parent domain, as a page of the subdomain has both.
  */
-export const expireCookie = async (
-  cookie: PreparedCookie,
-): Promise<boolean> => {
+const expireCookie = async (cookie: PreparedCookie): Promise<boolean> => {
   await restoreCookie({ ...cookie, expirationDate: 1, value: '' });
   return true;
+};
+
+/** Removes some of the cookies of a store. Says for each whether it was there. */
+export const removeCookies = (
+  cookies: readonly PreparedCookie[],
+  all: readonly Pick<browser.cookies.Cookie, 'domain' | 'name'>[],
+): Promise<PromiseSettledResult<boolean>[]> => {
+  const withSubdomains = Map.groupBy(
+    all.filter(({ domain }) => domain.startsWith('.')),
+    ({ name }) => name,
+  );
+  return Promise.allSettled(
+    cookies.map((cookie) => {
+      const host = cookie.domain.replace(/^\.?/, '.');
+      const hasNamesake = withSubdomains
+        .get(cookie.name)
+        ?.some(({ domain }) => host !== domain && host.endsWith(domain));
+      return hasNamesake ? expireCookie(cookie) : removeCookie(cookie);
+    }),
+  );
 };

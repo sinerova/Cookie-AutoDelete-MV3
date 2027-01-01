@@ -252,12 +252,20 @@ it.each([
       cookie('sid', '.a.com'),
       cookie('sid', 'sub.a.com', { hostOnly: true }),
       cookie('sid', 'b.com', { hostOnly: true }),
+      // A domain that looks like a public suffix, and is none.
+      cookie('sid', '.school.de'),
+      cookie('sid', 'app.school.de', { hostOnly: true }),
     ];
-    const { log } = await clean(NORMAL, {}, { default: [rule('a.com')] });
-    expect(world.cookies.map(({ domain }) => domain)).toEqual(['.a.com']);
+    const lists = { default: [rule('a.com'), rule('school.de')] };
+    const { log } = await clean(NORMAL, {}, lists);
+    expect(world.cookies.map(({ domain }) => domain)).toEqual([
+      '.a.com',
+      '.school.de',
+    ]);
     expect(log.storeIds[storeId]?.map((c) => c.cookie.domain)).toEqual([
       'sub.a.com',
       'b.com',
+      'app.school.de',
     ]);
   },
 );

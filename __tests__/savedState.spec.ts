@@ -106,25 +106,28 @@ it('loses only what is damaged', () => {
   expect(state.settings.debugMode).toBe(true);
 });
 
-it.each([
+describe.each([
   ['Chrome', true, 'private', 'firefox-private'],
   ['Firefox', false, 'firefox-private', 'private'],
-])(
-  'puts a list for private windows of another browser in the one of %s',
-  (_, isChrome, own, other) => {
+])('a list for private windows that %s imported', (_, isChrome, own, other) => {
+  const foreign = [rule('a.com', 'WHITE', { storeId: other })];
+  beforeEach(() => {
     world.isChrome = isChrome;
-    const { lists } = read({
-      lists: {
-        [other]: [rule('a.com'), rule('b.com', 'GREY', { storeId: other })],
-        [own]: [rule('c.com', 'GREY', { storeId: own }), rule('a.com')],
-      },
+  });
+
+  it('becomes the one of this browser', () => {
+    const { lists } = read({ lists: { [other]: foreign } });
+    // The options of a rule look up the cookies of its store.
+    expect(lists).toEqual({
+      [own]: [rule('a.com', 'WHITE', { storeId: own })],
     });
-    expect(Object.keys(lists)).toEqual([own]);
-    expect(lists[own]?.map((r) => `${r.expression} ${r.listType}`)).toEqual([
-      'a.com WHITE',
-      'a.com WHITE',
-      'b.com GREY',
-      'c.com GREY',
-    ]);
-  },
-);
+  });
+
+  it('never decides over the rules that there are', () => {
+    const lists = {
+      [other]: foreign,
+      [own]: [rule('*.com', 'GREY', { storeId: own })],
+    };
+    expect(read({ lists }).lists).toEqual(lists);
+  });
+});

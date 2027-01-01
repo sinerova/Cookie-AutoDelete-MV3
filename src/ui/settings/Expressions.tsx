@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { useDeferredValue, useMemo, useState } from 'react';
 import { t } from '../../i18n';
+import { toOwnListId } from '../../services/lists';
 import { searchExpressions } from '../../services/matcher';
 import type { ExpressionDraft, ListType, State } from '../../types';
 import { FileButton, IconButton, LARGE } from '../components/Buttons';
@@ -19,7 +20,8 @@ const LIST_WORDS = {
 
 /**
  * Every list there is, and one for each container. While support for containers is
- * off, they use the default list, and lists of their own are out of use.
+ * off, they use the default list, and lists of their own are out of use. So is a
+ * list for the private windows of another browser.
  */
 const getListIds = ({
   containerNames,
@@ -29,7 +31,9 @@ const getListIds = ({
   const isContainer = (id: string) => id.startsWith('firefox-container');
   const containers = Object.keys(containerNames).filter(isContainer);
   const used = Object.keys(lists).filter(
-    (id) => settings.contextualIdentities || !isContainer(id),
+    (id) =>
+      toOwnListId(id) === id &&
+      (settings.contextualIdentities || !isContainer(id)),
   );
   return [...new Set(['default', ...containers, ...used])];
 };

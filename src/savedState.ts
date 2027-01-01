@@ -2,7 +2,6 @@
 import { toOwnListId } from './services/lists';
 import { SITE_DATA_TYPES } from './services/siteData';
 import { normalizeSettings, toStoredSettings } from './settings';
-import { sortList } from './state';
 import type {
   ActivityLog,
   Expression,
@@ -50,19 +49,23 @@ const readList = (storeId: string, raw: unknown): Expression[] =>
     const draft = readExpression(saved, storeId);
     if (!draft) return [];
     const id = isRecord(saved) && typeof saved.id === 'string' ? saved.id : '';
-    return [{ ...draft, id: id || crypto.randomUUID() }];
+    return [{ ...draft, id: id || crypto.randomUUID(), storeId }];
   });
 
-const readLists = (raw: Record<string, unknown>): Lists => {
-  const lists: Record<string, readonly Expression[]> = {};
-  for (const [storeId, saved] of Object.entries(raw)) {
-    const list = readList(storeId, saved);
-    if (list.length === 0) continue;
-    const id = toOwnListId(storeId);
-    lists[id] = lists[id] ? sortList([...lists[id], ...list]) : list;
-  }
-  return lists;
-};
+/**
+ * A list for the private windows of another browser was imported, and becomes the one
+ * of this browser. If there is one already, it decides, and the other stays unused.
+ */
+const readLists = (raw: Record<string, unknown>): Lists =>
+  Object.fromEntries(
+    Object.entries(raw)
+      .map(([savedId, list]) => {
+        const ownId = toOwnListId(savedId);
+        const id = ownId in raw ? savedId : ownId;
+        return [id, readList(id, list)] as const;
+      })
+      .filter(([, list]) => list.length > 0),
+  );
 
 const isLogEntry = (entry: unknown): entry is ActivityLog =>
   isRecord(entry) && isRecord(entry.storeIds);

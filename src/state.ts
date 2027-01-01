@@ -13,7 +13,7 @@ import type {
 const MAX_LOG_ENTRIES = 10;
 
 /** A list in the order that decides which expression wins. */
-export const sortList = (list: readonly Expression[]): readonly Expression[] =>
+const sortList = (list: readonly Expression[]): readonly Expression[] =>
   list.toSorted((a, b) =>
     a.listType === b.listType
       ? a.expression.localeCompare(b.expression)
@@ -83,11 +83,13 @@ const updateExpression = (state: State, edited: Expression): State => {
   const storeId = getListId(state, edited.storeId);
   const rule = { ...edited, expression: edited.expression.trim(), storeId };
   const list = state.lists[storeId] ?? [];
-  const isDuplicate = list.some(
-    ({ expression, id }) => id !== rule.id && expression === rule.expression,
-  );
-  if (isDuplicate || !list.some(({ id }) => id === rule.id)) return state;
-  const changed = list.map((old) => (old.id === rule.id ? rule : old));
+  const old = list.find(({ id }) => id === rule.id);
+  if (!old) return state;
+  const isDuplicate =
+    rule.expression !== old.expression &&
+    list.some(({ expression }) => expression === rule.expression);
+  if (isDuplicate) return state;
+  const changed = list.map((other) => (other === old ? rule : other));
   return withLists(state, { [storeId]: sortList(changed) });
 };
 

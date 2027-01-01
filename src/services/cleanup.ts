@@ -12,12 +12,11 @@ import type {
 } from '../types';
 import { isChrome } from './browser';
 import {
-  expireCookie,
   getCookies,
   getTabStoreId,
   MARKER_COOKIE,
   prepareCookie,
-  removeCookie,
+  removeCookies,
 } from './cookies';
 import {
   cleanupDomains,
@@ -162,23 +161,15 @@ const siteDataToClean = (
     ? SITE_DATA_TYPES
     : (expression.cleanSiteData ?? []);
 
-/** What cookies have in common that a browser may mix up when it removes one. */
-const getNameOnSite = ({ mainDomain, name }: PreparedCookie): string =>
-  `${mainDomain} ${name}`;
-
 /** Removes the cookies. Returns those that were removed, and reports a failure. */
-const removeCookies = async (
+const cleanCookies = async (
   state: State,
   cookies: CleanedCookie[],
-  kept: PreparedCookie[],
+  all: readonly PreparedCookie[],
 ): Promise<CleanedCookie[]> => {
-  const keptNames = new Set(kept.map(getNameOnSite));
-  const results = await Promise.allSettled(
-    cookies.map(({ cookie }) =>
-      keptNames.has(getNameOnSite(cookie))
-        ? expireCookie(cookie)
-        : removeCookie(cookie),
-    ),
+  const results = await removeCookies(
+    cookies.map(({ cookie }) => cookie),
+    all,
   );
   const errors = results.flatMap((r) =>
     r.status === 'rejected' ? [r.reason as unknown] : [],
@@ -215,12 +206,12 @@ const cleanStore = async (
       ...decide(state, cookie, greyCleanup, open),
     }));
   debugLog(state, `Cleanup of the cookies in ${storeId}`, () => decisions);
-  const removed = await removeCookies(
+  const removed = await cleanCookies(
     state,
     decisions.flatMap(({ clean, cookie, expression, reason }) =>
       clean ? [{ cookie, expression, reason }] : [],
     ),
-    decisions.flatMap(({ clean, cookie }) => (clean ? [] : [cookie])),
+    decisions.map(({ cookie }) => cookie),
   );
   const targets = decisions
     // A cookie of a local file has no domain. A site can be open while a cookie it
