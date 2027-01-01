@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "4.3.0",
+      "notes": [
+        "Fixed:  Cleaning a cookie of a subdomain no longer removes one of the same name that you keep on its parent domain.",
+        "Fixed:  Site data of a site that is open in a tab always stays, and with first-party isolation in Firefox so do the cookies of sites embedded in an open page.",
+        "Fixed:  Importing expressions that you exported keeps their options, and a list for private windows also works after importing it into another browser.",
+        "Fixed:  A damaged settings file is refused instead of switching on cleanups by mistake, and an expression edited with spaces around it protects its site again.",
+        "Fixed:  A cleanup that is requested while another one runs waits for its full delay, also after the clock was changed.",
+        "Fixed:  Expression options list the cookies of regular expressions, wildcards and IPv6 addresses too, and only those that the expression decides about.",
+        "Fixed:  Only site data that was really cleaned is reported, and cookie counts leave the icons as soon as you turn them off.",
+        "Changed:  The code was rewritten and is about half as long. Every feature, your settings and your lists stay. If you imported a list for the private windows of another browser next to one of your own, which had no effect, it is now removed."
+      ]
+    },
+    {
       "version": "4.2.2",
       "notes": [
         "Fixed:  In Firefox, cleaning a site in one container no longer removes its localStorage and IndexedDB in other containers, and \"Clean IndexedDB\" in a private window leaves regular windows alone.",
