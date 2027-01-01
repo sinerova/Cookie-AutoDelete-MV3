@@ -51,6 +51,9 @@ const readList = (storeId: string, raw: unknown): Expression[] =>
     return [{ ...draft, id: id || crypto.randomUUID() }];
   });
 
+const isLogEntry = (entry: unknown): entry is ActivityLog =>
+  isRecord(entry) && isRecord(entry.storeIds);
+
 const readCount = (value: unknown): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0;
 
@@ -71,7 +74,7 @@ export const readState = (json: unknown, savedLog: unknown): State => {
   // Up to version 4.2.0 the log was saved inside the state.
   const log = savedLog ?? raw.activityLog;
   return {
-    activityLog: Array.isArray(log) ? (log as ActivityLog[]) : [],
+    activityLog: (Array.isArray(log) ? log : []).filter(isLogEntry),
     containerNames: Object.fromEntries(
       Object.entries(cache).filter(
         (entry): entry is [string, string] =>
@@ -81,7 +84,9 @@ export const readState = (json: unknown, savedLog: unknown): State => {
     cookieDeletedCounterSession: readCount(raw.cookieDeletedCounterSession),
     cookieDeletedCounterTotal: readCount(raw.cookieDeletedCounterTotal),
     lists: Object.fromEntries(
-      Object.entries(lists).map(([id, list]) => [id, readList(id, list)]),
+      Object.entries(lists)
+        .map(([id, list]) => [id, readList(id, list)] as const)
+        .filter(([, list]) => list.length > 0),
     ) satisfies Lists,
     os,
     settings: normalizeSettings(

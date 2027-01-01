@@ -112,6 +112,17 @@ describe('the cookie count', () => {
     expect(fake().cookies.getAll).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['http://[::1]/', '[::1]'],
+    ['file:///home/a.html', ''],
+  ])('follows the cookies of %s', async (url, domain) => {
+    await show(url);
+    fake().cookies.getAll.mockClear();
+    await change(domain);
+    await update();
+    expect(fake().cookies.getAll).toHaveBeenCalled();
+  });
+
   it('counts once more at most for a burst of changes', async () => {
     const answers: (() => void)[] = [];
     fake().cookies.getAll.mockImplementation(async ({ domain }) => {

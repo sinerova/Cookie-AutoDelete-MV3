@@ -82,6 +82,14 @@ describe('adding expressions', () => {
   });
 });
 
+it('adds nothing of a regular expression that is not finished', async () => {
+  const { sent } = await open();
+  await type('/foo,bar.com');
+  await click('toWhiteListText');
+  expect(sent()).toEqual([]);
+  expect(field().value).toBe('/foo,bar.com');
+});
+
 it('filters the list by what is typed', async () => {
   const { unmount } = await open();
   expect(screen.getByText('noExpressionsText')).toBeTruthy();

@@ -21,9 +21,12 @@ export const validateExpression = (text: string): string => {
   return text.includes(',') ? t('inputErrorComma') : space;
 };
 
-/** Splits a text at its commas, except those inside a /regular expression/. */
+/**
+ * Splits a text at its commas, except those inside a /regular expression/. Nothing
+ * after the start of an unfinished one is taken for another expression.
+ */
 const splitExpressions = (text: string): string[] =>
-  (text.match(/\s*\/.*?\/\s*(?=,|$)|[^,]+/g) ?? [])
+  (text.match(/\s*\/.*?(?:\/\s*(?=,|$)|$)|[^,]+/g) ?? [])
     .map((part) => part.trim().replaceAll(/\s*,\s*/g, ','))
     .filter((part) => part !== '');
 

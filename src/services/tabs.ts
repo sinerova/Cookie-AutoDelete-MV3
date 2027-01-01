@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { store } from '../store';
-import { getCookiesOfTab } from './cookies';
+import { getCookiesOfTab, prepareCookie } from './cookies';
 import { extractMainDomain, getHostname } from './domains';
 import { showCookieCount, updateIcon } from './icon';
 import { debugLog, logFailure } from './log';
@@ -130,7 +130,7 @@ export const onCookieChanged = ({
 }: {
   cookie: browser.cookies.Cookie;
 }): void => {
-  changedDomains.add(extractMainDomain(cookie.domain));
+  changedDomains.add(prepareCookie(cookie).mainDomain);
   cookieTimer ??= setTimeout(
     () =>
       refreshChangedTabs().catch((e: unknown) =>

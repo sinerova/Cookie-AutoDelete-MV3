@@ -14,7 +14,8 @@ export const createEvent = () => {
     }),
     emit: (...args: unknown[]) => listeners.forEach((l) => l(...args)),
     removeListener: jest.fn((listener: Listener) => {
-      listeners.splice(listeners.indexOf(listener), 1);
+      const index = listeners.indexOf(listener);
+      if (index >= 0) listeners.splice(index, 1);
     }),
   };
 };
@@ -50,22 +51,64 @@ export const createWorld = () => ({
 });
 export type World = ReturnType<typeof createWorld>;
 
-const withoutDot = (domain: string) => domain.replace(/^\./, '');
+/** A cookie domain without its dot, and without the brackets of Chrome around IPv6. */
+const toHost = (domain: string) => domain.replace(/^\.|^\[|\]$/g, '');
 
 /** Like a browser, which finds the cookies of a domain and its subdomains. */
 const isOfDomain = (cookie: Cookie, domain: string) =>
-  withoutDot(cookie.domain) === domain ||
-  withoutDot(cookie.domain).endsWith(`.${domain}`);
+  toHost(cookie.domain) === domain ||
+  toHost(cookie.domain).endsWith(`.${domain}`);
+
+/** Rejects what the real cookies APIs reject. */
+const checkDetails = (world: World, details: object) => {
+  if (world.isChrome && 'firstPartyDomain' in details)
+    throw new Error("Unexpected property: 'firstPartyDomain'.");
+  if ('partitionKey' in details && details.partitionKey === undefined)
+    throw new Error('Invalid partitionKey.');
+};
+
+interface CookieQuery {
+  domain?: string;
+  partitionKey?: browser.cookies.PartitionKey;
+  storeId?: string;
+}
+
+interface RemovalOptions {
+  cookieStoreId?: string;
+  hostnames?: string[];
+  origins?: string[];
+  since?: number;
+}
+
+/** Rejects what the real browsingData APIs reject. */
+const checkRemoval = (
+  { isChrome }: World,
+  { cookieStoreId, hostnames, origins, since }: RemovalOptions,
+  types: object,
+) => {
+  const names = Object.keys(types);
+  const hasAny = (...some: string[]) => names.some((n) => some.includes(n));
+  if (isChrome ? hostnames : origins) throw new Error('Unexpected property');
+  if (!isChrome && hasAny('cacheStorage', 'fileSystems'))
+    throw new Error('Unexpected data type');
+  if (cookieStoreId && (isChrome || hasAny('cache', 'serviceWorkers')))
+    throw new Error('Unexpected cookieStoreId');
+  // That is for the data of every site, which only a new setting may ask for.
+  const sites = hostnames ?? origins;
+  if (sites ? sites.length === 0 : since !== 0) throw new Error('No sites');
+};
 
 const createCookies = (world: World) => ({
-  getAll: jest.fn(
-    async (details: { domain?: string; storeId?: string }): Promise<Cookie[]> =>
-      world.cookies.filter(
-        (c) =>
-          (details.storeId === undefined || c.storeId === details.storeId) &&
-          (details.domain === undefined || isOfDomain(c, details.domain)),
-      ),
-  ),
+  getAll: jest.fn(async (details: CookieQuery): Promise<Cookie[]> => {
+    checkDetails(world, details);
+    return world.cookies.filter(
+      (c) =>
+        // Partitioned ones are only found when asked for.
+        (details.partitionKey !== undefined || c.partitionKey === undefined) &&
+        (details.storeId === undefined || c.storeId === details.storeId) &&
+        (details.domain === undefined || isOfDomain(c, details.domain)),
+    );
+  }),
   getAllCookieStores: jest.fn(async () => {
     const regular = world.isChrome ? '0' : 'firefox-default';
     const ids = world.containers.map((c) => c.cookieStoreId);
@@ -79,21 +122,24 @@ const createCookies = (world: World) => ({
       storeId: string;
       url: string;
     }) => {
+      checkDetails(world, details);
       const found = world.cookies.find(
         (c) =>
           c.name === details.name &&
           c.storeId === details.storeId &&
           c.partitionKey?.topLevelSite === details.partitionKey?.topLevelSite &&
           (c.domain === '' ||
-            withoutDot(c.domain) ===
-              new URL(details.url).hostname.replace(/^\[(.*)\]$/, '$1')),
+            toHost(c.domain) === toHost(new URL(details.url).hostname)),
       );
       if (!found) return null;
       world.cookies = world.cookies.filter((c) => c !== found);
       return details;
     },
   ),
-  set: jest.fn(async (cookie: object) => cookie),
+  set: jest.fn(async (cookie: object) => {
+    checkDetails(world, cookie);
+    return cookie;
+  }),
 });
 
 export const createBrowser = (world: World) => ({
@@ -112,7 +158,11 @@ export const createBrowser = (world: World) => ({
     create: jest.fn(async () => undefined),
     onAlarm: createEvent(),
   },
-  browsingData: { remove: jest.fn(async () => undefined) },
+  browsingData: {
+    remove: jest.fn(async (options: RemovalOptions, types: object) =>
+      checkRemoval(world, options, types),
+    ),
+  },
   contextMenus: {
     create: jest.fn(),
     onClicked: createEvent(),

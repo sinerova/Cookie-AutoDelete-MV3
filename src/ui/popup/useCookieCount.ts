@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from 'react';
-import { getCookiesOfTab } from '../../services/cookies';
+import { getCookiesOfTab, prepareCookie } from '../../services/cookies';
 import { extractMainDomain, getHostname } from '../../services/domains';
 import { logError } from '../../services/log';
 
@@ -28,7 +28,7 @@ export const useCookieCount = (tab: browser.tabs.Tab): number => {
     const onChanged = ({ cookie }: CookieChange) => {
       const isOfSite = site.startsWith('file:')
         ? cookie.domain === ''
-        : extractMainDomain(cookie.domain) === site;
+        : prepareCookie(cookie).mainDomain === site;
       if (isOfSite) refresh();
     };
     refresh();

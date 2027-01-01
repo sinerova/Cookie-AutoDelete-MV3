@@ -134,6 +134,14 @@ describe('the cookie count', () => {
     expect(badges()).toEqual([[1, '2']]);
   });
 
+  it('follows the cookies of an IPv6 address, which Chrome writes in brackets', async () => {
+    world.cookies = [cookie('a', '[::1]')];
+    world.tabs = [tab('http://[::1]/')];
+    onCookieChanged({ cookie: cookie('a', '[::1]') });
+    await jest.advanceTimersByTimeAsync(250);
+    expect(badges()).toEqual([[7, '1']]);
+  });
+
   it('is never shown for all tabs at once, by a tab without an id', async () => {
     world.tabs = [tab('https://a.com', { id: undefined })];
     onCookieChanged({ cookie: cookie('a', 'a.com') });

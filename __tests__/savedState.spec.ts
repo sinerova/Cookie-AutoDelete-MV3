@@ -26,7 +26,7 @@ it('saves settings in the form that every version reads', () => {
 });
 
 it('reads the state of an older version', () => {
-  const log = [{ dateTime: 'x' }];
+  const log = [{ dateTime: 'x', storeIds: {} }];
   const state = read({
     activityLog: log,
     cache: {
@@ -84,12 +84,17 @@ it.each([undefined, '{', '[]', 'null', '7'])(
 );
 
 it('loses only what is damaged', () => {
+  const good = { dateTime: 'x', storeIds: {} };
   const state = read({
+    activityLog: [{ dateTime: 'y' }, null, good],
     cookieDeletedCounterTotal: 'many',
     lists: { a: 'text', default: [{ id: '1' }, null, { expression: 'a.com' }] },
     settings: { activeMode: null, debugMode: { value: true } },
   });
+  expect(state.activityLog).toEqual([good]);
   expect(state.cookieDeletedCounterTotal).toBe(0);
+  // An empty list would show up in the settings.
+  expect(Object.keys(state.lists)).toEqual(['default']);
   expect(state.lists.default).toEqual([
     {
       expression: 'a.com',
