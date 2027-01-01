@@ -40,7 +40,15 @@ export default defineConfig(
     },
     rules: {
       '@eslint-community/eslint-comments/require-description': 'error',
+      '@typescript-eslint/no-confusing-void-expression': [
+        'error',
+        { ignoreArrowShorthand: true },
+      ],
       '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { ignoreRestSiblings: true },
+      ],
       '@typescript-eslint/restrict-template-expressions': [
         'error',
         { allowNumber: true },
@@ -65,13 +73,7 @@ export default defineConfig(
   {
     // The background has no DOM (service worker / event page) and must not
     // pull in the UI. tools/build.mjs also fails the build on UI imports.
-    files: [
-      'src/background.ts',
-      'src/browser-shim.ts',
-      'src/redux/**/*.ts',
-      'src/services/**/*.ts',
-      'src/typings/**/*.ts',
-    ],
+    files: ['src/*.ts', 'src/services/**/*.ts'],
     rules: {
       'no-restricted-globals': [
         'error',
@@ -123,6 +125,7 @@ export default defineConfig(
     },
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
+      'no-console': 'off',
     },
   },
   {

@@ -50,7 +50,7 @@ jobs:
           key: tools-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: tools-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - name: Typecheck, Format, Lint, Test, Build
-        run: node tools/run-parallel.mjs typecheck:src typecheck:tests format:check lint test zip:lint
+        run: node tools/run-parallel.mjs typecheck:src typecheck:tests format:check lint deadcode test zip:lint
         env:
           GITSHA: ${{ github.sha }}
       - name: Read the line coverage

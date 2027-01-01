@@ -193,7 +193,7 @@ const uiOptions = {
 
 // The background must stay free of UI code: it is a service worker without a DOM.
 const FORBIDDEN_IN_BACKGROUND =
-  /(^|\/)(node_modules\/(react|react-dom|react-redux|bootstrap)\/|src\/ui\/)/;
+  /(^|\/)(node_modules\/(react|react-dom|bootstrap)\/|src\/ui\/)/;
 const assertBackgroundIsLean = (metafile) => {
   const offenders = Object.keys(metafile.inputs).filter((i) =>
     FORBIDDEN_IN_BACKGROUND.test(i.replaceAll('\\', '/')),

@@ -1,82 +1,32 @@
-/**
- * @jest-environment jsdom
- *
- * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
- * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
- */
-import { fireEvent, screen, waitFor } from '@testing-library/react';
-import * as CleanupService from '../../src/services/CleanupService';
-import { CADCOOKIENAME } from '../../src/services/Libs';
-import App from '../../src/ui/popup/App';
-import * as popupLib from '../../src/ui/popup/popupLib';
-import {
-  CHROME,
-  FIREFOX,
-  ports,
-  renderWithStore,
-  waitForCall,
-} from './renderWithStore';
+/** @jest-environment jsdom */
+import { act, screen } from '@testing-library/react';
+import * as manual from '../../src/services/manualCleanup';
+import { Popup } from '../../src/ui/popup/Popup';
+import { cookie, fake, rule, tab } from '../helpers';
+import { byId, click, renderPage, texts, update } from './renderPage';
 
-const flash = jest
-  .spyOn(popupLib, 'animateFlash')
-  .mockImplementation(() => undefined);
-const clearSiteData = jest
-  .spyOn(CleanupService, 'clearSiteDataForThisDomain')
-  .mockResolvedValue(true);
-const clearCookies = jest
-  .spyOn(CleanupService, 'clearCookiesForThisDomain')
-  .mockResolvedValue(true);
-const clearLocalStorage = jest
-  .spyOn(CleanupService, 'clearLocalStorageForThisDomain')
-  .mockResolvedValue(true);
-const closeWindow = jest
-  .spyOn(window, 'close')
-  .mockImplementation(() => undefined);
-
-const tab = (url: string, extra: Partial<browser.tabs.Tab> = {}) =>
-  ({
-    active: true,
-    cookieStoreId: 'firefox-default',
-    highlighted: true,
-    id: 7,
-    incognito: false,
-    index: 2,
-    pinned: false,
-    url,
-    windowId: 1,
-    ...extra,
-  }) as browser.tabs.Tab;
-
-const renderPopup = (
+const show = (
   url = 'https://example.com/',
-  options?: Parameters<typeof renderWithStore>[1],
-) => renderWithStore(<App initialTab={tab(url)} />, options);
+  settings = {},
+  state = {},
+  more = {},
+) => renderPage(<Popup tab={tab(url, more)} />, settings, state);
+const count = () => byId('CADCookieCount').textContent;
+const flashes = () => byId('cleanButtonContainer').className;
 
-const cleanButtons = () => document.getElementById('cleanButtonContainer');
-
-it('shows Loading until the active tab is known', () => {
-  const { container } = renderWithStore(<App initialTab={undefined} />);
-  expect(container.textContent).toBe('Loading');
-  expect(global.browser.runtime.connect).not.toHaveBeenCalled();
+beforeEach(() => {
+  jest.useFakeTimers();
+  document.documentElement.removeAttribute('style');
+  jest.spyOn(window, 'close').mockImplementation(() => undefined);
 });
 
-describe('site header', () => {
-  it.each([
-    [false, 'example.com'],
-    [true, 'example.com (Work)'],
-  ])('with containers %s reads "%s"', (contextualIdentities, header) => {
-    renderWithStore(
-      <App
-        initialTab={tab('https://www.example.com/', {
-          cookieStoreId: 'firefox-container-1',
-        })}
-      />,
-      {
-        settings: { contextualIdentities: contextualIdentities },
-        state: { cache: { ...FIREFOX, 'firefox-container-1': 'Work' } },
-      },
-    );
-    expect(document.querySelector('.col')?.textContent).toBe(header);
+describe('the site', () => {
+  it('is named, with its container', async () => {
+    const containerNames = { 'firefox-container-1': 'Work' };
+    const settings = { contextualIdentities: true };
+    const more = { cookieStoreId: 'firefox-container-1' };
+    await show('https://www.a.com/', settings, { containerNames }, more);
+    expect(texts('.col')).toEqual(['a.com (Work)']);
   });
 
   it.each([
@@ -88,349 +38,221 @@ describe('site header', () => {
     ['http://192.168.0.1:8080/', ['192.168.0.1']],
     ['http://[2001:db8::1]/', ['2001:db8::1']],
     ['file:///home/user/page.html', ['file:///home/user']],
-  ])('offers to add the hostnames of %s', (url, hostnames) => {
-    renderPopup(url);
+    ['about:newtab', []],
+  ])('can be added to a list: %s', async (url, suggestions) => {
+    await show(url);
     const rows = screen
-      .getAllByTitle('toGreyListText')
-      .map((btn) => btn.closest('.row')?.firstElementChild?.textContent);
-    expect(rows).toEqual(hostnames);
+      .queryAllByTitle('toGreyListText')
+      .map((button) => button.closest('.row')?.firstElementChild?.textContent);
+    expect(rows).toEqual(suggestions);
   });
 
   it.each([
-    [FIREFOX, 'firefox-private', 'firefox-private'],
-    [CHROME, undefined, 'private'],
+    [false, { cookieStoreId: 'firefox-private' }, 'firefox-private'],
+    [true, {}, 'private'],
+    [true, { incognito: false }, 'default'],
   ])(
-    'adds a site from a private window to the private list',
-    (cache, cookieStoreId, storeId) => {
-      const { dispatch } = renderWithStore(
-        <App
-          initialTab={tab('https://example.com/', {
-            cookieStoreId,
-            incognito: true,
-          })}
-        />,
-        { state: { cache } },
+    'goes to the list of its window (Chrome: %p, %p): %s',
+    async (isChrome, more, storeId) => {
+      world.isChrome = isChrome;
+      const { sent } = await show(
+        'file:///my-docs/a.html',
+        {},
+        {},
+        {
+          incognito: true,
+          ...more,
+        },
       );
-      fireEvent.click(screen.getAllByTitle('toWhiteListText')[0]);
-      expect(dispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          payload: expect.objectContaining({ storeId }),
-        }),
+      await click('toWhiteListText');
+      await click('toGreyListText');
+      const expression = 'file:///my\\-docs';
+      expect(sent()).toEqual(
+        ['WHITE', 'GREY'].map((listType) => ({
+          expressions: [{ expression, listType, storeId }],
+          type: 'addExpressions',
+        })),
       );
+      expect(screen.getByDisplayValue(expression)).toBeTruthy();
     },
   );
 
-  it('counts the site cookies the background reports, without its own', async () => {
-    global.browser.cookies.getAll.mockResolvedValue([
-      { name: 'a' },
-      { name: 'b' },
-      { name: CADCOOKIENAME },
-    ]);
-    renderPopup('https://example.com/page');
-    expect(ports.map((p) => p.name)).toEqual(['popupCAD_example.com,default']);
-
-    ports[0].send({ cookieUpdated: true });
-    await waitFor(() =>
-      expect(document.getElementById('CADCookieCount')?.textContent).toBe('2'),
-    );
+  it('shows the expressions that match it', async () => {
+    const lists = { default: [rule('*.example.com'), rule('other.org')] };
+    await show('https://sub.example.com/', {}, { lists });
+    expect(texts('textarea')).toEqual(['*.example.com']);
   });
 
-  it('coalesces concurrent cookieUpdated bursts into one follow-up refresh', async () => {
-    let resolveFirst!: (cookies: Partial<browser.cookies.Cookie>[]) => void;
-    let resolveSecond!: (cookies: Partial<browser.cookies.Cookie>[]) => void;
-
-    global.browser.cookies.getAll
-      .mockReturnValueOnce(
-        new Promise((r) => {
-          resolveFirst = r;
-        }),
-      )
-      .mockReturnValueOnce(
-        new Promise((r) => {
-          resolveSecond = r;
-        }),
-      )
-      .mockResolvedValueOnce([{ name: 'a' }, { name: 'b' }]);
-
-    renderPopup('https://example.com/page', { state: { cache: CHROME } });
-
-    // Five rapid updates while the first fetch is still in flight.
-    for (let i = 0; i < 5; i++) {
-      ports[0].send({ cookieUpdated: true });
-    }
-    await waitForCall(() =>
-      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1),
-    );
-    // Additional bursts while cookies.getAll is awaiting still coalesce.
-    ports[0].send({ cookieUpdated: true });
-    expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
-
-    resolveFirst([{ name: 'a' }, { name: 'b' }, { name: 'c' }]);
-    await waitFor(() =>
-      expect(document.getElementById('CADCookieCount')?.textContent).toBe('3'),
-    );
-    await waitForCall(() =>
-      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2),
-    );
-
-    resolveSecond([{ name: 'a' }]);
-    await waitFor(() =>
-      expect(document.getElementById('CADCookieCount')?.textContent).toBe('1'),
-    );
-    expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(2);
-
-    // Subsequent updates after the burst settles run a fresh fetch normally.
-    ports[0].send({ cookieUpdated: true });
-    await waitFor(() =>
-      expect(document.getElementById('CADCookieCount')?.textContent).toBe('2'),
-    );
-    expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(3);
-  });
-
-  it('does not start a queued follow-up refresh after unmount', async () => {
-    let resolveFirst!: (cookies: Partial<browser.cookies.Cookie>[]) => void;
-    global.browser.cookies.getAll.mockReturnValueOnce(
-      new Promise((r) => {
-        resolveFirst = r;
-      }),
-    );
-
-    const { unmount } = renderPopup('https://example.com/page', {
-      state: { cache: CHROME },
-    });
-
-    ports[0].send({ cookieUpdated: true });
-    await waitForCall(() =>
-      expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1),
-    );
-    ports[0].send({ cookieUpdated: true });
-
-    unmount();
-    resolveFirst([{ name: 'a' }]);
-    // Longer than a follow-up needs to reach the browser.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
+  it('says when no expression matches it', async () => {
+    const lists = { default: [rule('*')] };
+    await show('about:newtab', {}, { lists });
+    expect(screen.getByText('noRulesText')).toBeTruthy();
   });
 });
 
-describe('toolbar', () => {
-  it('toggles active mode and notifications', () => {
-    const { dispatch } = renderPopup();
+describe('the cookie count', () => {
+  const change = (domain: string) =>
+    act(async () =>
+      fake().cookies.onChanged.emit({ cookie: cookie('x', domain) }),
+    );
 
-    fireEvent.click(screen.getByTitle('enableAutoDeleteText'));
-    expect(dispatch).toHaveBeenLastCalledWith({
-      payload: { name: 'activeMode', value: true },
-      type: 'UPDATE_SETTING',
+  it('follows the cookies of the site, and no others', async () => {
+    world.cookies = [cookie('a', 'example.com')];
+    const { unmount } = await show();
+    expect(count()).toBe('1');
+    world.cookies.push(cookie('b', '.sub.example.com'));
+    await change('other.com');
+    expect(count()).toBe('1');
+    await change('.sub.example.com');
+    await update();
+    expect(count()).toBe('2');
+    unmount();
+    fake().cookies.getAll.mockClear();
+    await change('example.com');
+    expect(fake().cookies.getAll).not.toHaveBeenCalled();
+  });
+
+  it('counts once more at most for a burst of changes', async () => {
+    const answers: (() => void)[] = [];
+    fake().cookies.getAll.mockImplementation(async ({ domain }) => {
+      if (domain === 'cad.invalid') return [];
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return answers.map((_, i) => cookie(String(i), 'example.com'));
     });
+    await show();
+    for (let i = 0; i < 5; i++) await change('example.com');
+    expect(answers).toHaveLength(1);
+    answers[0]();
+    await update();
+    expect(count()).toBe('1');
+    expect(answers).toHaveLength(2);
+    answers[1]();
+    await update();
+    expect(count()).toBe('2');
+    expect(answers).toHaveLength(2);
+  });
+
+  it('goes on after a failure', async () => {
+    await show();
+    fake().cookies.getAll.mockRejectedValueOnce(new Error('broken'));
+    fake().cookies.getAll.mockRejectedValueOnce(new Error('broken'));
+    await change('example.com');
+    await update();
+    expect(takeErrors()).toHaveLength(1);
+    world.cookies = [cookie('a', 'example.com')];
+    await change('example.com');
+    await update();
+    expect(count()).toBe('1');
+  });
+});
+
+describe('the toolbar', () => {
+  it('switches automatic cleaning and notifications', async () => {
+    const { sent } = await show();
+    await click('enableAutoDeleteText');
+    await click('toggleNotificationText');
+    expect(sent()).toEqual([
+      { settings: { activeMode: true }, type: 'updateSettings' },
+      {
+        settings: { showNotificationAfterCleanup: false },
+        type: 'updateSettings',
+      },
+    ]);
     expect(screen.getByTitle('disableAutoDeleteText').textContent).toBe(
       'autoDeleteEnabledText',
     );
-
-    fireEvent.click(screen.getByTitle('toggleNotificationText'));
-    expect(dispatch).toHaveBeenLastCalledWith({
-      payload: { name: 'showNotificationAfterCleanup', value: false },
-      type: 'UPDATE_SETTING',
-    });
-    expect(screen.getByTitle('toggleNotificationText').textContent).toBe(
-      'notificationDisabledText',
-    );
+    expect(screen.getByText('notificationDisabledText')).toBeTruthy();
   });
 
-  it('cleans and flashes the clean button', () => {
-    const { dispatch } = renderPopup();
-    fireEvent.click(screen.getByTitle('cookieCleanupText'));
-    expect(dispatch).toHaveBeenCalledWith({
-      payload: { greyCleanup: false, ignoreOpenTabs: false },
-      type: 'COOKIE_CLEANUP',
-    });
-    expect(flash).toHaveBeenCalledWith(cleanButtons(), true);
+  it('cleans, and says so', async () => {
+    const { sent } = await show();
+    await click('cookieCleanupText');
+    const options = { greyCleanup: false, ignoreOpenTabs: false };
+    expect(sent()).toEqual([{ options, type: 'cleanUp' }]);
+    expect(flashes()).toContain('successAnimated');
+    jest.advanceTimersByTime(1500);
+    expect(flashes()).not.toContain('Animated');
   });
 
   it.each([
-    ['Firefox', FIREFOX, { cookieStoreId: 'firefox-container-1' }],
-    ['Chrome', CHROME, {}],
-  ])('opens the settings next to the tab on %s', (_, cache, extra) => {
-    renderWithStore(
-      <App
-        initialTab={tab('https://example.com/', {
-          cookieStoreId: 'firefox-container-1',
-        })}
-      />,
-      { state: { cache } },
-    );
-    fireEvent.click(screen.getByTitle('preferencesText'));
-    expect(global.browser.tabs.create).toHaveBeenCalledWith({
-      ...extra,
-      index: 3,
-      url: '/settings/settings.html#tabSettings',
-    });
-    expect(closeWindow).toHaveBeenCalled();
-  });
-});
-
-describe('cleaning options', () => {
-  it('open from the split toggle and close on any other click', () => {
-    renderPopup();
-    const toggle = screen
-      .getByText('dropdownAdditionalCleaningOptions')
-      .closest('button') as HTMLButtonElement;
-    const options = document.getElementById('cleanCollapse') as HTMLElement;
-    const isOpen = () => {
-      const expanded = toggle.getAttribute('aria-expanded') === 'true';
-      expect(options.classList.contains('show')).toBe(expanded);
-      return expanded;
-    };
-    expect(isOpen()).toBe(false);
-
-    fireEvent.click(toggle);
-    expect(isOpen()).toBe(true);
-    fireEvent.click(screen.getByText('popupCookieCountText'));
-    expect(isOpen()).toBe(false);
-
-    fireEvent.click(toggle);
-    fireEvent.click(toggle);
-    expect(isOpen()).toBe(false);
-  });
-
-  it('clean ignoring open tabs', async () => {
-    const { dispatch } = renderPopup();
-    fireEvent.click(screen.getByText('cleanIgnoringOpenTabsText'));
-    expect(dispatch).toHaveBeenCalledWith({
-      payload: { greyCleanup: false, ignoreOpenTabs: true },
-      type: 'COOKIE_CLEANUP',
-    });
-    await waitForCall(() =>
-      expect(flash).toHaveBeenCalledWith(cleanButtons(), true),
-    );
-  });
-
-  it.each<[string, string[], boolean, boolean]>([
-    ['All', ['All'], true, true],
-    ['Cache', ['Cache'], false, false],
-    ['Cookies', [], true, false],
-    ['IndexedDB', ['IndexedDB'], false, false],
-    ['LocalStorage', [], false, true],
-    ['ServiceWorkers', ['ServiceWorkers'], false, false],
+    [false, { cookieStoreId: 'firefox-container-1' }],
+    [true, {}],
   ])(
-    'clean %s through CleanupService',
-    async (type, siteDataTypes, cookies, localStorage) => {
-      const activeTab = tab('https://example.com/');
-      const { store } = renderWithStore(<App initialTab={activeTab} />);
-      fireEvent.click(screen.getByText(`manualCleanSiteData${type}`));
-      await waitForCall(() =>
-        expect(flash).toHaveBeenCalledWith(cleanButtons(), true),
-      );
-
-      const { cache, settings } = store.getState();
-      const state = { cache, settings };
-      expect(clearSiteData.mock.calls).toEqual(
-        siteDataTypes.map((siteData) => [
-          state,
-          siteData,
-          'example.com',
-          activeTab,
-        ]),
-      );
-      expect(clearCookies.mock.calls).toEqual(
-        cookies ? [[state, activeTab]] : [],
-      );
-      expect(clearLocalStorage.mock.calls).toEqual(
-        localStorage ? [[state, activeTab]] : [],
-      );
+    'opens the settings next to the tab (Chrome: %p)',
+    async (isChrome, more) => {
+      world.isChrome = isChrome;
+      await show('https://a.com/', {}, {}, more);
+      await click('preferencesText');
+      expect(fake().tabs.create).toHaveBeenCalledWith({
+        ...more,
+        index: 3,
+        url: '/settings/settings.html#tabSettings',
+      });
+      expect(window.close).toHaveBeenCalled();
     },
   );
 });
 
-describe('expressions', () => {
-  const lists = {
-    default: [
-      {
-        expression: '*.example.com',
-        id: '1',
-        listType: 'WHITE' as const,
-        storeId: 'default',
-      },
-      {
-        expression: 'other.org',
-        id: '2',
-        listType: 'GREY' as const,
-        storeId: 'default',
-      },
-    ],
-  };
+describe('the other ways to clean', () => {
+  const toggle = () =>
+    screen
+      .getByText('dropdownAdditionalCleaningOptions')
+      .closest('button') as HTMLElement;
+  const isOpen = () => byId('cleanCollapse').classList.contains('show');
 
-  it('lists the rules that match the site', () => {
-    renderPopup('https://sub.example.com/', { state: { lists } });
-    expect(screen.getByDisplayValue('*.example.com')).toBeTruthy();
-    expect(screen.queryByDisplayValue('other.org')).toBeNull();
+  it('open with a button, and close with any click', async () => {
+    await show();
+    for (const [element, open] of [
+      [toggle(), true],
+      [screen.getByText('extensionName'), false],
+      [toggle(), true],
+      [toggle(), false],
+    ] as const) {
+      await click(element);
+      expect(isOpen()).toBe(open);
+      expect(toggle().getAttribute('aria-expanded')).toBe(String(open));
+    }
   });
 
-  it('lists no rules for a page without a hostname', () => {
-    renderPopup('about:newtab', { state: { lists } });
-    expect(screen.getByText('noRulesText')).toBeTruthy();
-    expect(screen.queryByDisplayValue('*.example.com')).toBeNull();
-    expect(ports).toHaveLength(0);
+  it('can ignore open tabs', async () => {
+    const { sent } = await show();
+    await click('cookieCleanupIgnoreOpenTabsText');
+    const options = { greyCleanup: false, ignoreOpenTabs: true };
+    expect(sent()).toEqual([{ options, type: 'cleanUp' }]);
   });
 
-  it.each([
-    ['toGreyListText', 'GREY'],
-    ['toWhiteListText', 'WHITE'],
-  ])('%s adds the hostname of its row', (title, listType) => {
-    const { dispatch } = renderPopup('https://example.com/');
-    // Rows: example.com, *.example.com
-    fireEvent.click(screen.getAllByTitle(title)[1]);
-    expect(dispatch).toHaveBeenCalledWith({
-      payload: { expression: '*.example.com', listType, storeId: 'default' },
-      type: 'ADD_EXPRESSION',
-    });
-    expect(screen.getByDisplayValue('*.example.com')).toBeTruthy();
-  });
-
-  it('adds a local directory as an escaped expression', () => {
-    const { dispatch } = renderPopup('file:///home/user/my-docs/page.html');
-    fireEvent.click(screen.getByTitle('toWhiteListText'));
-    expect(dispatch).toHaveBeenCalledWith({
-      payload: {
-        expression: 'file:///home/user/my\\-docs',
-        listType: 'WHITE' as const,
-        storeId: 'default',
-      },
-      type: 'ADD_EXPRESSION',
-    });
+  it('clean one kind of data of the site, and show whether that worked', async () => {
+    const clean = jest
+      .spyOn(manual, 'cleanSiteOfTab')
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('broken'))
+      .mockResolvedValue(true);
+    await show();
+    const results = [];
+    for (const what of manual.MANUAL_CLEANUPS) {
+      await click(`manualCleanSiteData${what}Domain:example.com`);
+      results.push(/(success|failure)Animated/.exec(flashes())?.[1]);
+      jest.advanceTimersByTime(1500);
+    }
+    expect(clean.mock.calls.map(([, what]) => what)).toEqual([
+      ...manual.MANUAL_CLEANUPS,
+    ]);
+    expect(results.slice(0, 4)).toEqual([
+      'success',
+      'failure',
+      'failure',
+      'success',
+    ]);
+    expect(takeErrors()).toHaveLength(1);
   });
 });
 
-describe('background port', () => {
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  it('reconnects 500 ms after the background went away', () => {
-    renderPopup();
-    ports[0].close();
-    jest.advanceTimersByTime(499);
-    expect(ports).toHaveLength(1);
-    jest.advanceTimersByTime(1);
-    expect(ports.map((p) => p.name)).toEqual([ports[0].name, ports[0].name]);
-  });
-
-  it('disconnects on unmount and does not reconnect', () => {
-    const { unmount } = renderPopup();
-    unmount();
-    expect(ports[0].disconnect).toHaveBeenCalled();
-    ports[0].close();
-    jest.advanceTimersByTime(500);
-    expect(ports).toHaveLength(1);
-  });
-
-  it('cancels a pending reconnect on unmount', () => {
-    const { unmount } = renderPopup();
-    ports[0].close();
-    unmount();
-    jest.advanceTimersByTime(500);
-    expect(ports).toHaveLength(1);
-  });
+it('has the size of the settings, and a width in Chrome', async () => {
+  const { style } = document.documentElement;
+  await show('https://a.com/', { sizePopup: 20 });
+  expect([style.fontSize, style.minWidth]).toEqual(['20px', '']);
+  world.isChrome = true;
+  await show('https://a.com/', { sizePopup: 20 });
+  expect(style.minWidth).toBe('780px');
 });
