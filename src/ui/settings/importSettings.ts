@@ -12,6 +12,11 @@ const OBSOLETE_SETTINGS = [
   'whiteCleanLocalstorage',
 ];
 
+const isNamed = (
+  setting: unknown,
+): setting is { name: string; value: unknown } =>
+  isRecord(setting) && typeof setting.name === 'string';
+
 /** Reads an exported file. Throws if anything in it is wrong, so nothing is changed. */
 export const importSettings = async (
   file: File,
@@ -21,9 +26,13 @@ export const importSettings = async (
     throw new Error(
       `${t('importFileValidationFailed')}. ${t('importMissingKey')} 'settings': ${file.name}`,
     );
+  const damaged = json.settings.filter((s) => !isNamed(s));
+  if (damaged.length > 0) {
+    const entries = damaged.map((s) => JSON.stringify(s)).join(', ');
+    throw new Error(`${t('importFileValidationFailed')}:  ${entries}`);
+  }
   const saved = json.settings
-    .filter(isRecord)
-    .map(({ name, value }) => ({ name: String(name), value }))
+    .filter(isNamed)
     .filter(({ name }) => !OBSOLETE_SETTINGS.includes(name));
   const unknown = saved.filter(({ name }) => !isSettingName(name));
   if (unknown.length > 0) {

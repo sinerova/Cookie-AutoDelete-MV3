@@ -255,6 +255,29 @@ describe('saving', () => {
     expect(local().set).toHaveBeenCalledTimes(1);
   });
 
+  it('ends with the latest state, however slow a write is', async () => {
+    const store = await wake();
+    const real = local().set.getMockImplementation() as jest.Mock;
+    const debug = (debugMode: boolean) =>
+      store.dispatch({ settings: { debugMode }, type: 'updateSettings' });
+    debug(false);
+    await pass(250);
+    let finish!: () => void;
+    local().set.mockImplementationOnce(async (items) => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return real(items);
+    });
+    debug(true);
+    await pass(250);
+    debug(false);
+    await pass(250);
+    finish();
+    await pass(250);
+    expect(saved().settings.debugMode.value).toBe(false);
+  });
+
   it('saves everything else when the log cannot be saved, and tries that again', async () => {
     const store = await wake();
     const real = local().set.getMockImplementation() as jest.Mock;

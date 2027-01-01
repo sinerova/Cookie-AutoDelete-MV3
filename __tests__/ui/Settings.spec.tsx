@@ -166,6 +166,17 @@ describe('importing settings', () => {
       'Error: importCoreSettingsFailed:  bogus',
     ],
     [
+      'has an entry that is no setting',
+      JSON.stringify({
+        settings: [
+          ['siteDataEmptyOnEnable', false],
+          { name: 'localStorageCleanup', value: true },
+        ],
+      }),
+      'file.json',
+      'Error: importFileValidationFailed:  ["siteDataEmptyOnEnable",false]',
+    ],
+    [
       'has a value of the wrong type',
       exported({ name: 'cacheCleanup', value: 'false' }),
       'file.json',

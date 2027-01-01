@@ -361,6 +361,11 @@ describe('more than one list', () => {
     ]);
   });
 
+  it('hides the lists of containers while support for them is off', async () => {
+    await renderPage(<Expressions />, {}, { lists });
+    expect(texts('.nav-link')).toEqual(['defaultText', 'privateListText']);
+  });
+
   it('shows the list of private windows in Chrome too', async () => {
     world.isChrome = true;
     const list = [inList('secret.com', 'private')];

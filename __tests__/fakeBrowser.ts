@@ -73,11 +73,17 @@ const createCookies = (world: World) => ({
   }),
   onChanged: createEvent(),
   remove: jest.fn(
-    async (details: { name: string; storeId: string; url: string }) => {
+    async (details: {
+      name: string;
+      partitionKey?: browser.cookies.PartitionKey;
+      storeId: string;
+      url: string;
+    }) => {
       const found = world.cookies.find(
         (c) =>
           c.name === details.name &&
           c.storeId === details.storeId &&
+          c.partitionKey?.topLevelSite === details.partitionKey?.topLevelSite &&
           (c.domain === '' ||
             withoutDot(c.domain) ===
               new URL(details.url).hostname.replace(/^\[(.*)\]$/, '$1')),

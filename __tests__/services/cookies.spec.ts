@@ -84,6 +84,16 @@ describe('getCookiesOfTab', () => {
     expect(await names('file:///test/file.html')).toEqual(['a']);
   });
 
+  it('takes no directory for another one that contains its name', async () => {
+    world.cookies = ['/tmp/a', '/tmp/a/b', '/tmp/ab', '/var/tmp/a'].map(
+      (path) => cookie(path, '', { path }),
+    );
+    expect(await names('file:///tmp/a/test.html')).toEqual([
+      '/tmp/a',
+      '/tmp/a/b',
+    ]);
+  });
+
   it.each([undefined, 'about:home', 'bad'])('has none for %p', async (url) => {
     world.cookies = [cookie('a', 'example.com')];
     expect(await names(url as string)).toEqual([]);

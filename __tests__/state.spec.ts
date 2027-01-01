@@ -40,6 +40,13 @@ describe('adding expressions', () => {
     expect(apply(before, add('a.com', ' a.com '))).toBe(before);
   });
 
+  it('keeps what is in the list, even a duplicate from an old version', () => {
+    const [white, grey] = [rule('a.com'), rule('a.com', 'GREY', { id: '2' })];
+    const state = stateWith({}, { lists: { default: [white, grey] } });
+    const { lists } = apply(state, add('b.com'));
+    expect(lists.default).toEqual([white, expect.anything(), grey]);
+  });
+
   it.each([
     ['firefox-container-1', false, 'default'],
     ['firefox-container-1', true, 'firefox-container-1'],

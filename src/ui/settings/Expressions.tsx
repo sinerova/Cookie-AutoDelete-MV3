@@ -2,7 +2,7 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { t } from '../../i18n';
 import { searchExpressions } from '../../services/matcher';
-import type { ExpressionDraft, ListType, Lists } from '../../types';
+import type { ExpressionDraft, ListType, State } from '../../types';
 import { FileButton, IconButton, LARGE } from '../components/Buttons';
 import { ExpressionTable } from '../components/ExpressionTable';
 import { parseExpressions } from '../expressionInput';
@@ -17,15 +17,21 @@ const LIST_WORDS = {
   WHITE: 'whiteListWordText',
 } as const;
 
-/** Every list there is, and one for each container. */
-const getListIds = (
-  lists: Lists,
-  containerNames: Readonly<Record<string, string>>,
-): string[] => {
-  const containers = Object.keys(containerNames).filter((id) =>
-    id.startsWith('firefox-container'),
+/**
+ * Every list there is, and one for each container. While support for containers is
+ * off, they use the default list, and lists of their own are out of use.
+ */
+const getListIds = ({
+  containerNames,
+  lists,
+  settings,
+}: Pick<State, 'containerNames' | 'lists' | 'settings'>): string[] => {
+  const isContainer = (id: string) => id.startsWith('firefox-container');
+  const containers = Object.keys(containerNames).filter(isContainer);
+  const used = Object.keys(lists).filter(
+    (id) => settings.contextualIdentities || !isContainer(id),
   );
-  return [...new Set(['default', ...containers, ...Object.keys(lists)])];
+  return [...new Set(['default', ...containers, ...used])];
 };
 
 const ListTabs = ({
@@ -79,12 +85,13 @@ const ListTabs = ({
 export const Expressions = () => {
   const lists = useAppState((state) => state.lists);
   const containerNames = useAppState((state) => state.containerNames);
+  const settings = useAppState((state) => state.settings);
   const send = useSend();
   const [input, setInput] = useState('');
   const [chosenList, setChosenList] = useState('default');
   const [banners, setResult] = useResult();
 
-  const listIds = getListIds(lists, containerNames);
+  const listIds = getListIds({ containerNames, lists, settings });
   const storeId = listIds.includes(chosenList) ? chosenList : 'default';
   const list = lists[storeId];
   // Typing stays fast in a list with thousands of expressions.

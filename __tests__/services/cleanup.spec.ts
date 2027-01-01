@@ -433,6 +433,12 @@ describe('visited sites, which may have no cookies', () => {
     expect((await clean(RESTART, settings, lists)).requests).toHaveLength(2);
   });
 
+  it('of a private window are never cleaned, whatever was saved', async () => {
+    world.hasIncognitoAccess = true;
+    await visit({ 'https://a.com': [] }, '1');
+    expect((await clean(NORMAL, settings)).requests).toEqual([]);
+  });
+
   it('are forgotten when their container is gone', async () => {
     world.isChrome = false;
     await visit({ 'https://a.com': [] }, 'firefox-container-9');

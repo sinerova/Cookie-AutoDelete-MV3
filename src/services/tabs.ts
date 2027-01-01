@@ -115,9 +115,10 @@ const refreshChangedTabs = async (): Promise<void> => {
   await Promise.all(
     tabs
       // A tab that is still loading is refreshed once it is complete.
-      .filter(({ status, url }) => {
+      // One without an id, such as a developer tools window, would change all tabs.
+      .filter(({ id, status, url }) => {
         const domain = extractMainDomain(getHostname(url));
-        return status === 'complete' && domains.has(domain);
+        return id !== undefined && status === 'complete' && domains.has(domain);
       })
       .map(refreshTab),
   );

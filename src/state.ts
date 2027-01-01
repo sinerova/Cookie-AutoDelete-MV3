@@ -30,18 +30,6 @@ const withLists = (state: State, changed: Lists): State => ({
   ),
 });
 
-/** Looks up the expressions of each list by their text, those just added included. */
-const createIndex = (lists: Lists) => {
-  const index = new Map<string, Map<string, Expression>>();
-  return (storeId: string): Map<string, Expression> => {
-    const rules =
-      index.get(storeId) ??
-      new Map(lists[storeId]?.map((rule) => [rule.expression, rule]));
-    index.set(storeId, rules);
-    return rules;
-  };
-};
-
 /**
  * Adds the expressions that are not in their list yet. What one does not say comes
  * from the "_Default:<list type>" expression of its list, or of the default list.
@@ -51,20 +39,26 @@ const addExpressions = (
   state: State,
   drafts: readonly ExpressionDraft[],
 ): State => {
-  const getRules = createIndex(state.lists);
-  const changed = new Set<string>();
+  /** List id and expression => rule, those just added included. */
+  const known = new Map<string, Expression>(
+    Object.entries(state.lists).flatMap(([id, list]) =>
+      list.map((rule) => [`${id} ${rule.expression}`, rule] as const),
+    ),
+  );
+  const added: Record<string, Expression[]> = {};
   for (const draft of drafts) {
     const storeId = getListId(state, draft.storeId);
     const expression = draft.expression.trim();
-    if (getRules(storeId).has(expression)) continue;
+    const key = `${storeId} ${expression}`;
+    if (known.has(key)) continue;
     const defaultsFrom = state.settings.contextualIdentities
       ? [storeId, 'default']
       : [storeId];
     const defaults = defaultsFrom
-      .map((id) => getRules(id).get(`_Default:${draft.listType}`))
+      .map((id) => known.get(`${id} _Default:${draft.listType}`))
       .find((rule) => rule?.listType === draft.listType);
     const { cleanAllCookies, cleanSiteData = [] } = { ...defaults, ...draft };
-    getRules(storeId).set(expression, {
+    const rule: Expression = {
       cookieNames: [],
       ...draft,
       cleanAllCookies,
@@ -72,14 +66,16 @@ const addExpressions = (
       expression,
       id: crypto.randomUUID(),
       storeId,
-    });
-    changed.add(storeId);
+    };
+    known.set(key, rule);
+    (added[storeId] ??= []).push(rule);
   }
-  if (changed.size === 0) return state;
-  const lists = [...changed].map(
-    (id) => [id, sortList([...getRules(id).values()])] as const,
-  );
-  return withLists(state, Object.fromEntries(lists));
+  if (Object.keys(added).length === 0) return state;
+  const lists = Object.entries(added).map(([id, rules]) => [
+    id,
+    sortList([...(state.lists[id] ?? []), ...rules]),
+  ]);
+  return withLists(state, Object.fromEntries(lists) as Lists);
 };
 
 /** Ignores an edit that would duplicate another expression of the list. */

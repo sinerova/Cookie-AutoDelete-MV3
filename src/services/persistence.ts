@@ -11,6 +11,7 @@ const SAVE_DELAY_MS = 250;
 const MAX_LOG_SIZE = 5 * 1024 * 1024;
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+let saving = Promise.resolve(true);
 let savedState: string | undefined;
 let savedLog: State['activityLog'] | undefined;
 
@@ -34,12 +35,9 @@ const save = async (items: Record<string, unknown>): Promise<boolean> => {
   }
 };
 
-/** Returns whether everything but the log is saved. */
-export const saveNow = async (): Promise<boolean> => {
-  clearTimeout(timer);
-  timer = undefined;
-  const { activityLog, ...rest } = store.getState();
-  const state = toSavedState({ ...rest, activityLog });
+const saveAll = async (): Promise<boolean> => {
+  const { activityLog } = store.getState();
+  const state = toSavedState(store.getState());
   if (state !== savedState) {
     if (!(await save({ state }))) return false;
     savedState = state;
@@ -51,6 +49,17 @@ export const saveNow = async (): Promise<boolean> => {
   )
     savedLog = activityLog;
   return true;
+};
+
+/**
+ * Returns whether everything but the log is saved. One save waits for another, so a
+ * slow write never puts an older state over a newer one.
+ */
+export const saveNow = (): Promise<boolean> => {
+  clearTimeout(timer);
+  timer = undefined;
+  saving = saving.then(saveAll);
+  return saving;
 };
 
 export const saveSoon = (): void => {

@@ -82,7 +82,8 @@ const runPending = async (): Promise<void> => {
     isRunning = false;
     if (isMissed) {
       isMissed = false;
-      await runPending();
+      // Not at once: a cleanup that was requested meanwhile has its own delay.
+      await resumeCleanup();
     }
   }
 };

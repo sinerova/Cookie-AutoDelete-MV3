@@ -120,7 +120,7 @@ export const getCookiesOfTab = async (
       const directory = domain.slice('file://'.length);
       const cookies = await getCookies(storeId);
       return cookies.filter(
-        (c) => c.domain === '' && c.path.includes(directory),
+        (c) => c.domain === '' && `${c.path}/`.startsWith(`${directory}/`),
       );
     }
     if (!(await isFirstPartyIsolated())) return getCookies(storeId, { domain });

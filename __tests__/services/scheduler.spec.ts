@@ -89,6 +89,24 @@ describe('the delayed cleanup', () => {
     expect(cleanups()).toBe(2);
   });
 
+  it('keeps its delay when a late alarm comes during another one', async () => {
+    let finish!: () => void;
+    fake().cookies.getAllCookieStores.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve([]);
+      }),
+    );
+    await scheduleCleanup();
+    await pass(15_000);
+    await onAlarm({ name: CLEANUP_ALARM, scheduledTime: 0 });
+    await scheduleCleanup();
+    finish();
+    await pass(14_999);
+    expect(cleanups()).toBe(1);
+    await pass(1);
+    expect(cleanups()).toBe(2);
+  });
+
   it('can be cancelled, even while it is being scheduled', async () => {
     await scheduleCleanup();
     await cancelCleanup();

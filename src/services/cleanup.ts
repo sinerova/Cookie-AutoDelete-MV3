@@ -232,7 +232,8 @@ const visitedSiteTargets = (
   sites.flatMap<Target>((site) => {
     const { cleanedTypes, origin, storeId } = site;
     const hostname = getHostname(origin);
-    if (open.get(storeId)?.has(extractMainDomain(hostname))) return [];
+    const isOpen = open.get(storeId)?.has(extractMainDomain(hostname));
+    if (isOpen || PRIVATE_STORES.includes(storeId)) return [];
     const expression = matchExpression(state, storeId, hostname);
     // Nothing new of the other types since the last cleanup.
     const types = siteDataToClean(expression, greyCleanup).filter(

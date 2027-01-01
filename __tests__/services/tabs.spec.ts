@@ -134,6 +134,13 @@ describe('the cookie count', () => {
     expect(badges()).toEqual([[1, '2']]);
   });
 
+  it('is never shown for all tabs at once, by a tab without an id', async () => {
+    world.tabs = [tab('https://a.com', { id: undefined })];
+    onCookieChanged({ cookie: cookie('a', 'a.com') });
+    await jest.advanceTimersByTimeAsync(250);
+    expect(fake().action.setTitle).not.toHaveBeenCalled();
+  });
+
   it('is not on the icon when that is off, but still in the title', async () => {
     startStore(
       { showNumOfCookiesInIcon: false },
