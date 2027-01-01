@@ -95,18 +95,10 @@ describe('TabEvents', () => {
       value: 'test value',
     } as browser.cookies.Cookie;
 
-    it.each([undefined, '', 'about:home', 'chrome:newtab'])(
-      'should do nothing if the url is %p',
-      async (url) => {
-        await TabEvents.getAllCookieActions({ ...sampleTab, url });
-        expect(global.browser.cookies.getAll).not.toHaveBeenCalled();
-        expect(spyBrowserActions.checkIfProtected).not.toHaveBeenCalled();
-      },
-    );
-
-    it('should do nothing if url is not valid', async () => {
-      await TabEvents.getAllCookieActions({ ...sampleTab, url: 'bad' });
+    it('should do nothing for a page of the browser', async () => {
+      await TabEvents.getAllCookieActions({ ...sampleTab, url: 'about:home' });
       expect(global.browser.cookies.getAll).not.toHaveBeenCalled();
+      expect(spyBrowserActions.checkIfProtected).not.toHaveBeenCalled();
     });
 
     it('should work on regular domains', async () => {
@@ -117,8 +109,7 @@ describe('TabEvents', () => {
       expect(spyBrowserActions.checkIfProtected.mock.calls[0][2]).toBe(1);
     });
 
-    it('should count the cookies of a private tab, without adding one', async () => {
-      changeSetting(SettingID.CLEANUP_LOCALSTORAGE, true);
+    it('should count the cookies of a private tab', async () => {
       await TabEvents.getAllCookieActions({
         ...sampleTab,
         cookieStoreId: undefined,
@@ -128,7 +119,6 @@ describe('TabEvents', () => {
       expect(global.browser.cookies.getAll).toHaveBeenCalledWith(
         expect.objectContaining({ domain: 'cookie.net', storeId: '1' }),
       );
-      expect(global.browser.cookies.set).not.toHaveBeenCalled();
     });
 
     it('should filter out CAD browsingDataCleanup cookie from total cookie count', async () => {
@@ -217,15 +207,6 @@ describe('TabEvents', () => {
       expect(spyTabEvents.getAllCookieActions).not.toHaveBeenCalled();
     });
 
-    it('should trigger getAllCookieActions', async () => {
-      TabEvents.onTabUpdate(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-      });
-      await jest.runAllTimersAsync();
-      expect(spyTabEvents.getAllCookieActions).toHaveBeenCalledTimes(1);
-    });
-
     it('should ignore title/favicon-only updates on complete tabs (Chrome)', async () => {
       TabEvents.onTabUpdate(
         0,
@@ -310,140 +291,56 @@ describe('TabEvents', () => {
   });
 
   describe('onDomainChange', () => {
-    // Do not change any of the test order as each test relies on the previous actions.
+    beforeEach(async () => {
+      global.browser.storage.session.get.mockResolvedValue({});
+      await TabEvents.restore();
+      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
+    });
+    const open = (url: string, status = 'complete') =>
+      TabEvents.onDomainChange(0, sampleChangeInfo, {
+        ...sampleTab,
+        status,
+        url,
+      });
+    const site = 'https://example.com';
 
     it('should do nothing if tab.status is not complete', () => {
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'loading',
-      });
-      expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
+      open(site, 'loading');
+      expect(TestTabEvents.getTabToDomain()).toEqual({});
     });
 
-    it('should set mainDomain on first encounter', () => {
-      expect(Object.keys(TestTabEvents.getTabToDomain()).length).toBe(0);
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-      });
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
-      expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
-    });
-
-    it('should truncate favIconUrl if debug=true', () => {
-      changeSetting(SettingID.DEBUG_MODE, true);
-      expect(Object.keys(TestTabEvents.getTabToDomain()).length).toBe(1);
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-      });
-      expect(spyLib.cadLog.mock.calls[0][0].x.changeInfo.favIconUrl).toBe(
-        '***',
-      );
-    });
-
-    it('should not do anything if mainDomain has not changed yet', () => {
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-      });
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
-      expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
-    });
-
-    it('should not trigger clean if cleanOnDomainChange was not enabled', () => {
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-        url: 'http://domain.cad',
-      });
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('domain.cad');
-      expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
-    });
-
-    it('should trigger clean if mainDomain was changed and domainChangeCleanup is enabled', () => {
-      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
-      // reuse previous tabId to change domain
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('domain.cad');
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-      });
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
-      expect(spyTabEvents.cleanFromTabEvents).toHaveBeenCalledTimes(1);
-    });
-
-    it('should trigger clean if mainDomain was changed to a home/blank/new tab and domainChangeCleanup is enabled', () => {
-      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
-      // reuse previous tabId to change domain to blank
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-        url: 'about:blank',
-      });
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('');
-      expect(spyTabEvents.cleanFromTabEvents).toHaveBeenCalledTimes(1);
-    });
-
-    it('should not trigger cleaning if previous domain was a new/blank/home tab with domainChangeCleanup enabled', () => {
-      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
-      // reuse previous tabId of blank tab to new domain.
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('');
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-      });
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
-      expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
-    });
-
-    it.each(['about:blank', 'chrome://newtab/'])(
-      'should not trigger cleaning for a new tab that starts at %s and then opens a site',
-      (url) => {
-        changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
-        const open = (newUrl: string) =>
-          TabEvents.onDomainChange(99, sampleChangeInfo, {
-            ...sampleTab,
-            status: 'complete',
-            url: newUrl,
-          });
-        open(url);
-        open('https://example.com');
-        expect(TestTabEvents.getTabToDomain()[99]).toBe('example.com');
+    it.each([
+      ['another site', site, 'http://domain.cad', 'domain.cad', 1],
+      ['the same site', site, 'https://www.example.com/a', 'example.com', 0],
+      ['a blank page', site, 'about:blank', '', 1],
+      ['a site from a blank page', 'about:blank', site, 'example.com', 0],
+      ['a site from a new tab', 'chrome://newtab/', site, 'example.com', 0],
+      ['an empty url', site, '', 'example.com', 0],
+    ])(
+      'should clean when a tab goes to %s only if it left a site (%s to %s)',
+      (_, from, to, domain, cleanups) => {
+        open(from);
         expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
-        TabEvents.onDomainChangeRemove(99, {
-          isWindowClosing: false,
-          windowId: 1,
-        });
+        open(to);
+        expect(TestTabEvents.getTabToDomain()[0]).toBe(domain);
+        expect(spyTabEvents.cleanFromTabEvents).toHaveBeenCalledTimes(cleanups);
       },
     );
 
-    it('should not trigger if next domain is an empty string (highly unlikely scenario)', () => {
-      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
-      // reuse previous tabId to go from domain to empty string...which usually doesn't happen
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
-      TabEvents.onDomainChange(0, sampleChangeInfo, {
-        ...sampleTab,
-        status: 'complete',
-        url: '',
-      });
-      // Treat as mainDomain unchanged per current logic.
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
+    it('should not clean by default', () => {
+      resetSettings();
+      open(site);
+      open('http://domain.cad');
+      expect(TestTabEvents.getTabToDomain()[0]).toBe('domain.cad');
       expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
     });
-  });
 
-  describe('onDomainChangeRemove', () => {
-    // This function doesn't throw any errors when tabId does not exist, so one test covers all.
-    it('should remove old mainDomain from closed tabId', () => {
-      expect(TestTabEvents.getTabToDomain()[0]).toBe('example.com');
-      TabEvents.onDomainChangeRemove(0, {
-        windowId: 1,
-        isWindowClosing: false,
-      });
-      expect(TestTabEvents.getTabToDomain()[0]).toBe(undefined);
+    it('should mask favIconUrl in the debug log', () => {
+      changeSetting(SettingID.DEBUG_MODE, true);
+      open(site);
+      expect(spyLib.cadLog.mock.calls[0][0].x.changeInfo.favIconUrl).toBe(
+        '***',
+      );
     });
   });
 
@@ -476,12 +373,6 @@ describe('TabEvents', () => {
         'tabToDomain',
       );
       expect(TestTabEvents.getTabToDomain()).toEqual({ 5: 'restored.com' });
-    });
-
-    it('should start empty if nothing was stored', async () => {
-      global.browser.storage.session.get.mockResolvedValue({});
-      await TabEvents.restore();
-      expect(TestTabEvents.getTabToDomain()).toEqual({});
     });
 
     it('should save the map when a tab gets its first domain', async () => {

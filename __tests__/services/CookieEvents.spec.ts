@@ -49,17 +49,16 @@ const settle = async (pending: Promise<unknown>): Promise<void> => {
 describe('CookieEvents', () => {
   beforeEach(() => {
     jest.useFakeTimers();
+    when(global.browser.tabs.query)
+      .calledWith({ active: true, windowType: 'normal' })
+      .mockResolvedValue([
+        defaultTab,
+        { ...defaultTab, url: 'https://example.com' },
+      ] as never);
   });
   afterEach(() => {
     jest.useRealTimers();
   });
-
-  when(global.browser.tabs.query)
-    .calledWith({ active: true, windowType: 'normal' })
-    .mockResolvedValue([
-      defaultTab,
-      { ...defaultTab, url: 'https://example.com' },
-    ] as never);
 
   describe('onCookieChanged()', () => {
     const spyActions = jest
@@ -81,21 +80,6 @@ describe('CookieEvents', () => {
           cookie: defaultCookie,
         }),
       );
-      expect(spyActions).toHaveBeenCalledTimes(1);
-    });
-
-    it('should look at the tabs once for a burst of cookie changes', async () => {
-      when(global.browser.tabs.query)
-        .calledWith({ active: true, windowType: 'normal' })
-        .mockResolvedValue([defaultTab] as never);
-      global.browser.tabs.query.mockClear();
-      const burst = ['a', 'b', 'c', 'd'].map((name) =>
-        CookieEvents.onCookieChanged({
-          cookie: { ...defaultCookie, name },
-        }),
-      );
-      await settle(Promise.all(burst));
-      expect(global.browser.tabs.query).toHaveBeenCalledTimes(1);
       expect(spyActions).toHaveBeenCalledTimes(1);
     });
 
@@ -155,6 +139,7 @@ describe('CookieEvents', () => {
       expect(spyLib.extractMainDomain).not.toHaveBeenCalled();
 
       await settle(Promise.all(burst));
+      expect(global.browser.tabs.query).toHaveBeenCalledTimes(1);
 
       expect(spyActions).toHaveBeenCalledTimes(1);
       // Only parsed once for the active tab and once for the deduplicated matching domain

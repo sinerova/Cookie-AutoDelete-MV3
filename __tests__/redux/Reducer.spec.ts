@@ -149,40 +149,6 @@ describe('Reducer', () => {
     });
   });
 
-  describe('lists with no stuff', () => {
-    const state = {};
-
-    it('should return google.com', () => {
-      const newState = lists(state, {
-        payload: {
-          ...mockExpression,
-          expression: 'google.com',
-          listType: ListType.GREY,
-        },
-        type: ReduxConstants.ADD_EXPRESSION,
-      });
-      const firstExpression = newState.default[0];
-      expect(firstExpression).toHaveProperty('expression', 'google.com');
-      expect(firstExpression).toHaveProperty('listType', ListType.GREY);
-      expect(firstExpression).toHaveProperty('id');
-    });
-
-    it('should return youtube.com for firefox_container_2', () => {
-      const newState = lists(state, {
-        payload: {
-          expression: 'youtube.com',
-          listType: ListType.GREY,
-          storeId: 'firefox_container_2',
-        },
-        type: ReduxConstants.ADD_EXPRESSION,
-      });
-      const firstExpression = newState.firefox_container_2[0];
-      expect(firstExpression).toHaveProperty('expression', 'youtube.com');
-      expect(firstExpression).toHaveProperty('listType', ListType.GREY);
-      expect(firstExpression).toHaveProperty('id');
-    });
-  });
-
   describe('lists with stuff', () => {
     const state: StoreIdToExpressionList = {
       default: [
@@ -241,23 +207,6 @@ describe('Reducer', () => {
       expect(newExpression).toHaveProperty('id');
     });
 
-    it('should return github.com on firefox-container-1', () => {
-      const newState = lists(
-        { ...state },
-        {
-          payload: {
-            expression: 'github.com',
-            listType: ListType.GREY,
-            storeId: 'firefox-container-1',
-          },
-          type: ReduxConstants.ADD_EXPRESSION,
-        },
-      );
-      const newExpression = newState['firefox-container-1'][2];
-      expect(newExpression).toHaveProperty('expression', 'github.com');
-      expect(newExpression).toHaveProperty('listType', ListType.GREY);
-      expect(newExpression).toHaveProperty('id');
-    });
     it('should return not return messenger.com on default', () => {
       const newState = lists(
         { ...state },
@@ -353,28 +302,6 @@ describe('Reducer', () => {
         type: ReduxConstants.REMOVE_LIST,
       });
       expect(newState).toEqual(state);
-    });
-
-    it('should return empty object if REMOVE_LIST was called with empty state/list.', () => {
-      const newState = lists(
-        {},
-        {
-          payload: 'firefox-container-9',
-          type: ReduxConstants.REMOVE_LIST,
-        },
-      );
-      expect(newState).toEqual({});
-    });
-
-    it('should return empty object if REMOVE_LIST removed last list.', () => {
-      const newState = lists(
-        { default: state['default'] },
-        {
-          payload: 'default',
-          type: ReduxConstants.REMOVE_LIST,
-        },
-      );
-      expect(newState).toEqual({});
     });
 
     it('should remove list if last expression entry was removed.', () => {

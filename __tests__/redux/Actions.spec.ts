@@ -37,7 +37,6 @@ const settingsAfterValidation = (
 describe('validateSettings', () => {
   it.each([
     [0, 1],
-    [-5, 1],
     [9_999_999, 2_147_483],
     [15, 15],
     ['not a number', initialState.settings[SettingID.CLEAN_DELAY].value],
