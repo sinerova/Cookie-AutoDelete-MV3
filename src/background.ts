@@ -83,15 +83,18 @@ const save = async (items: { [key: string]: unknown }): Promise<boolean> => {
   }
 };
 
-const persistStateNow = async (store: AppStore = appStore): Promise<void> => {
+/** Returns whether the state is saved. The log does not count. */
+const persistStateNow = async (
+  store: AppStore = appStore,
+): Promise<boolean> => {
   if (saveTimer !== undefined) {
     clearTimeout(saveTimer);
     saveTimer = undefined;
   }
   const state = store.getState();
-  if (state === lastSavedState) return;
+  if (state === lastSavedState) return true;
   const { activityLog, ...rest } = state;
-  if (!(await save({ state: JSON.stringify(rest) }))) return;
+  if (!(await save({ state: JSON.stringify(rest) }))) return false;
   lastSavedState = state;
   // On its own, so a log that cannot be saved never costs settings or expressions.
   if (
@@ -100,6 +103,7 @@ const persistStateNow = async (store: AppStore = appStore): Promise<void> => {
   ) {
     lastSavedLog = activityLog;
   }
+  return true;
 };
 const saveToStorage = () => {
   if (saveTimer !== undefined || appStore.getState() === lastSavedState) return;
@@ -198,8 +202,10 @@ const initialize = async (): Promise<AppStore> => {
     await startSessionUI(store);
     // Persist the start-up state (ON_STARTUP counter reset + cache) before marking
     // the session started, so a wake-up after suspension never reloads empty/stale state.
-    await persistStateNow(store);
-    await setSession({ cadSessionStarted: true });
+    // If it cannot be saved, the next wake-up does the start-up work again.
+    if (await persistStateNow(store)) {
+      await setSession({ cadSessionStarted: true });
+    }
     // Pages that were open before, such as during an update.
     void rememberOpenTabs(store.getState());
   }

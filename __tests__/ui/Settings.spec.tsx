@@ -285,6 +285,16 @@ describe('importing settings', () => {
       'Error: importCoreSettingsFailed:  bogus',
     ],
     [
+      'has a value of the wrong type',
+      exported(
+        { name: SettingID.CLEANUP_CACHE, value: 'false' },
+        { name: SettingID.ACTIVE_MODE, value: true },
+      ),
+      'settings.json',
+      'application/json',
+      'Error: importFileValidationFailed:  cacheCleanup ("false")',
+    ],
+    [
       'has no settings list',
       '{}',
       'settings.json',

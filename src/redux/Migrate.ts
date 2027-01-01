@@ -2,6 +2,7 @@
  * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
+import { initialState } from './State';
 
 /**
  * Settings that were removed. The first three only existed to carry the "clean
@@ -18,13 +19,39 @@ export const OBSOLETE_SETTINGS: readonly string[] = [
 export const isObsoleteSetting = (name: string): boolean =>
   OBSOLETE_SETTINGS.includes(name);
 
-/** Drops the `cleanLocalStorage` flag and the plugin data type of older versions. */
-export const sanitizeExpression = (expression: Expression): Expression => {
-  const siteData: string[] | undefined = expression.cleanSiteData;
+/**
+ * A stored or imported value, in the type of its setting. Old versions saved some
+ * numbers as text. Undefined if it is no value for the setting: the text "false",
+ * for example, would count as true.
+ */
+export const readSettingValue = (
+  name: string,
+  value: unknown,
+): Setting['value'] | undefined => {
+  const type = typeof initialState.settings[name]?.value;
+  if (typeof value === type) return value as Setting['value'];
+  if (type !== 'number' || typeof value !== 'string' || value.trim() === '')
+    return undefined;
+  return Number.isFinite(Number(value)) ? Number(value) : undefined;
+};
+
+/**
+ * Drops the `cleanLocalStorage` flag and the plugin data type of older versions,
+ * and the spaces around an expression, which they kept after an edit. An IP range
+ * with a space before it matches nothing.
+ */
+export const sanitizeExpression = (stored: Expression): Expression => {
+  const siteData: string[] | undefined = stored.cleanSiteData;
   const cleansPluginData = siteData?.includes('PluginData');
-  if (!('cleanLocalStorage' in expression) && !cleansPluginData)
-    return expression;
-  const copy: { [key: string]: unknown } = { ...expression };
+  // Missing in a damaged state, which must not cost the rest of it.
+  const expression = (stored.expression as string | undefined)?.trim();
+  if (
+    !('cleanLocalStorage' in stored) &&
+    !cleansPluginData &&
+    expression === stored.expression
+  )
+    return stored;
+  const copy: { [key: string]: unknown } = { ...stored, expression };
   delete copy.cleanLocalStorage;
   if (cleansPluginData)
     copy.cleanSiteData = siteData?.filter((sd) => sd !== 'PluginData');

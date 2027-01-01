@@ -264,7 +264,7 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
     if (original) {
       this.props.onUpdateExpression({
         ...original,
-        expression: this.state.expressionInput,
+        expression: this.state.expressionInput.trim(),
         storeId: this.props.storeId,
       });
     }

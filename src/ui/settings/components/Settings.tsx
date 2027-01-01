@@ -20,7 +20,7 @@ import {
   updateSetting,
   updateSettings,
 } from '../../../redux/Actions';
-import { isObsoleteSetting } from '../../../redux/Migrate';
+import { isObsoleteSetting, readSettingValue } from '../../../redux/Migrate';
 import { initialState } from '../../../redux/State';
 import {
   cadLog,
@@ -154,6 +154,23 @@ class Settings extends React.Component<SettingProps> {
               `${browser.i18n.getMessage(
                 'importCoreSettingsFailed',
               )}:  ${unknownKeys.join(', ')}`,
+            ),
+          );
+          return;
+        }
+        const invalid = settingKeys.filter(
+          (key) => readSettingValue(key, newSettings[key].value) === undefined,
+        );
+        if (invalid.length > 0) {
+          this.setError(
+            new Error(
+              `${browser.i18n.getMessage(
+                'importFileValidationFailed',
+              )}:  ${invalid
+                .map(
+                  (key) => `${key} (${JSON.stringify(newSettings[key].value)})`,
+                )
+                .join(', ')}`,
             ),
           );
           return;

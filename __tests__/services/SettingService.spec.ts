@@ -19,7 +19,13 @@ import SettingService from '../../src/services/SettingService';
 import * as VisitedSites from '../../src/services/VisitedSites';
 import { clearExpressionsUI, updateSettings } from '../../src/redux/Actions';
 import { SettingID } from '../../src/typings/Enums';
-import { changeSetting, resetSettings, sampleTab, store } from './fixtures';
+import {
+  addCache,
+  changeSetting,
+  resetSettings,
+  sampleTab,
+  store,
+} from './fixtures';
 
 const spyBrowserActions: JestSpyObject =
   global.generateSpies(BrowserActionService);
@@ -127,6 +133,27 @@ describe('SettingService', () => {
       await SettingService.onSettingsChange();
       expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
     });
+    it.each([
+      ['a wrong value', {}, 'false'],
+      [
+        'a value that cannot work on Firefox for Android',
+        { browserDetect: 'Firefox', platformOs: 'android' },
+        true,
+      ],
+    ])(
+      'should not clear existing site data for %s',
+      async (_, cache, value) => {
+        await SettingService.onSettingsChange();
+        Object.entries(cache).forEach(([key, entry]) => addCache(key, entry));
+        importSettings([{ name: SettingID.CLEANUP_CACHE, value }]);
+        await SettingService.onSettingsChange();
+        expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
+        expect(store.getState().settings[SettingID.CLEANUP_CACHE].value).toBe(
+          false,
+        );
+        Object.keys(cache).forEach((key) => addCache(key, undefined));
+      },
+    );
     it('should apply the other changes when existing site data cannot be cleared', async () => {
       const notify = jest
         .spyOn(Libs, 'throwErrorNotification')

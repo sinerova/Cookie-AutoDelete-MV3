@@ -255,6 +255,18 @@ describe('ExpressionTable', () => {
     expect(editInput()).toBeNull();
   });
 
+  it('saves an edit without the spaces around it', () => {
+    const { dispatch } = renderTable();
+    const input = startEditing();
+    // jsdom trims what is typed in a url input, Chrome and Firefox do not.
+    input.type = 'text';
+    fireEvent.input(input, { target: { value: ' 10.0.0.0/8 ' } });
+    fireEvent.keyUp(input, { key: 'Enter' });
+    expect(dispatch).toHaveBeenCalledWith(
+      updated({ ...white, expression: '10.0.0.0/8' }),
+    );
+  });
+
   it('cancels an edit on Escape', () => {
     const { dispatch } = renderTable();
     const input = startEditing();

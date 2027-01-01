@@ -300,6 +300,14 @@ describe('CleanupService', () => {
         expect.stringMatching(/2 of 5 cookies[^]*Error: test/),
       );
     });
+    it('should not count a cookie that was already gone', async () => {
+      when(global.browser.cookies.remove)
+        .calledWith(expect.any(Object))
+        .mockResolvedValueOnce(null as never);
+      const removed = await cleanCookies(initialState, removeCookies);
+      expect(removed).toEqual(removeCookies.slice(1));
+      expect(spyLib.throwErrorNotification).not.toHaveBeenCalled();
+    });
     it('should forward partitionKey when removing partitioned cookies', async () => {
       const partitionedCookie: CookiePropertiesCleanup = {
         ...googleCookie,
@@ -832,6 +840,43 @@ describe('CleanupService', () => {
         expect(global.browser.cookies.remove).toHaveBeenCalledWith(
           expect.objectContaining({ partitionKey }),
         );
+        expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
+      });
+
+      it('should keep the site data of an open tab when a rule keeps an embedded cookie of its site', async () => {
+        when(global.browser.cookies.getAll)
+          .calledWith(expect.objectContaining({ storeId: 'firefox-default' }))
+          .mockResolvedValue([
+            {
+              ...mockCookie,
+              domain: 'facebook.com',
+              partitionKey: { topLevelSite: 'https://closed.com' },
+            },
+          ] as never);
+        await cleanCookiesOperation(
+          {
+            ...firefoxState,
+            lists: {
+              default: [
+                {
+                  cleanSiteData: [SiteDataType.CACHE],
+                  expression: 'facebook.com',
+                  listType: ListType.WHITE,
+                  storeId: 'default',
+                },
+              ],
+            },
+            settings: {
+              ...firefoxState.settings,
+              [SettingID.CLEANUP_CACHE]: {
+                name: SettingID.CLEANUP_CACHE,
+                value: true,
+              },
+            },
+          },
+          cleanupProperties,
+        );
+        expect(global.browser.cookies.remove).not.toHaveBeenCalled();
         expect(global.browser.browsingData.remove).not.toHaveBeenCalled();
       });
 
@@ -1415,6 +1460,20 @@ describe('CleanupService', () => {
         remove.mockReset();
       },
     );
+    it('should leave out IndexedDB in a private window of Firefox, which skips it', async () => {
+      await clearSiteDataForThisDomain(
+        { ...initialState, cache: { browserDetect: browserName.Firefox } },
+        'All',
+        'example.com',
+        { ...sampleTab, cookieStoreId: 'firefox-private', incognito: true },
+      );
+      const { calls } = global.browser.browsingData.remove.mock;
+      expect(calls.map(([, types]: [object, object]) => types)).toEqual([
+        { cache: true },
+        { localStorage: true },
+        { serviceWorkers: true },
+      ]);
+    });
     it('should only clean the container of the tab', async () => {
       await clearSiteDataForThisDomain(
         { ...initialState, cache: { browserDetect: browserName.Firefox } },
