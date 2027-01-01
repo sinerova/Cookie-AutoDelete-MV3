@@ -79,6 +79,20 @@ describe('Migrate', () => {
       ]);
     });
 
+    it.each([7, null, {}])(
+      'should not lose the rest over the expression %p',
+      (expression) => {
+        const settings = initialState.settings;
+        const lists = {
+          default: [
+            { expression, id: '1' },
+            { expression: 'a.com', id: '2' },
+          ],
+        } as unknown as State['lists'];
+        expect(sanitizeState({ lists, settings })).toEqual({ lists, settings });
+      },
+    );
+
     it('should keep the other expressions when one is damaged', () => {
       const lists = {
         default: [{ id: '1' }, { expression: 'a.com', id: '2' }],

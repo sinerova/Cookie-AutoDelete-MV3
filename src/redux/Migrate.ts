@@ -43,8 +43,9 @@ export const readSettingValue = (
 export const sanitizeExpression = (stored: Expression): Expression => {
   const siteData: string[] | undefined = stored.cleanSiteData;
   const cleansPluginData = siteData?.includes('PluginData');
-  // Missing in a damaged state, which must not cost the rest of it.
-  const expression = (stored.expression as string | undefined)?.trim();
+  // A damaged expression must not cost the rest of the state.
+  const raw: unknown = stored.expression;
+  const expression = typeof raw === 'string' ? raw.trim() : raw;
   if (
     !('cleanLocalStorage' in stored) &&
     !cleansPluginData &&

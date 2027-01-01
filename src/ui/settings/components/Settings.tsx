@@ -134,12 +134,25 @@ class Settings extends React.Component<SettingProps> {
           );
           return;
         }
+        const damaged = (jsonImport.settings as unknown[]).filter(
+          (s) => typeof (s as Setting | null)?.name !== 'string',
+        );
+        if (damaged.length > 0) {
+          this.setError(
+            new Error(
+              `${browser.i18n.getMessage(
+                'importFileValidationFailed',
+              )}:  ${damaged.map((s) => JSON.stringify(s)).join(', ')}`,
+            ),
+          );
+          return;
+        }
         // from { name, value } to name:{ name, value }
         // Settings removed in 4.0.0 are skipped so older exports still import.
         const newSettings: MapToSettingObject = (
           jsonImport.settings as unknown as Setting[]
         ).reduce((a: { [k: string]: Setting }, c: Setting) => {
-          if (c && typeof c.name === 'string' && !isObsoleteSetting(c.name)) {
+          if (!isObsoleteSetting(c.name)) {
             a[c.name] = c;
           }
           return a;
