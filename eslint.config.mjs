@@ -1,3 +1,4 @@
+import comments from '@eslint-community/eslint-plugin-eslint-comments/configs';
 import eslintReact from '@eslint-react/eslint-plugin';
 import eslintJs from '@eslint/js';
 import prettier from 'eslint-config-prettier';
@@ -25,23 +26,54 @@ export default defineConfig(
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [
+      tseslint.configs.strictTypeChecked,
+      comments.recommended,
       eslintReact.configs['recommended-typescript'],
       reactHooks.configs.flat.recommended,
     ],
     languageOptions: {
       globals: { ...globals.browser, ...globals.webextensions },
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@eslint-community/eslint-comments/require-description': 'error',
+      '@typescript-eslint/no-confusing-void-expression': [
+        'error',
+        { ignoreArrowShorthand: true },
+      ],
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { ignoreRestSiblings: true },
+      ],
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        { allowNumber: true },
+      ],
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      // An exhaustive switch is simple, however many cases it has.
+      complexity: ['error', { max: 10, variant: 'modified' }],
+      'max-depth': ['error', 3],
+      'no-console': 'error',
+    },
+  },
+  {
+    // Not for .tsx: splitting markup into pieces does not make it simpler.
+    files: ['src/**/*.ts'],
+    rules: {
+      'max-lines-per-function': [
+        'error',
+        { max: 60, skipBlankLines: true, skipComments: true },
+      ],
     },
   },
   {
     // The background has no DOM (service worker / event page) and must not
     // pull in the UI. tools/build.mjs also fails the build on UI imports.
-    files: [
-      'src/background.ts',
-      'src/browser-shim.ts',
-      'src/redux/**/*.ts',
-      'src/services/**/*.ts',
-      'src/typings/**/*.ts',
-    ],
+    files: ['src/*.ts', 'src/services/**/*.ts'],
     rules: {
       'no-restricted-globals': [
         'error',
@@ -93,6 +125,7 @@ export default defineConfig(
     },
     rules: {
       '@typescript-eslint/no-require-imports': 'off',
+      'no-console': 'off',
     },
   },
   {

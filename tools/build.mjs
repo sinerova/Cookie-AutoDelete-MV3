@@ -193,7 +193,7 @@ const uiOptions = {
 
 // The background must stay free of UI code: it is a service worker without a DOM.
 const FORBIDDEN_IN_BACKGROUND =
-  /(^|\/)(node_modules\/(react|react-dom|react-redux|bootstrap)\/|src\/ui\/)/;
+  /(^|\/)(node_modules\/(react|react-dom|bootstrap)\/|src\/ui\/)/;
 const assertBackgroundIsLean = (metafile) => {
   const offenders = Object.keys(metafile.inputs).filter((i) =>
     FORBIDDEN_IN_BACKGROUND.test(i.replaceAll('\\', '/')),
@@ -214,19 +214,25 @@ const purgeCss = async () => {
       g.replaceAll('\\', '/'),
     ),
     css: [{ raw: fs.readFileSync(cssFile, 'utf8') }],
+    // theme.ts sets it through `dataset.bsTheme`, which PurgeCSS cannot see.
+    dynamicAttributes: ['data-bs-theme'],
     safelist: { standard: CSS_SAFELIST, variables: [/^--cad-/] },
     variables: true,
   });
   fs.writeFileSync(cssFile, result.css);
-  // Classes built at runtime (btn-${...}, alert-${...}) cannot be seen by PurgeCSS; fail loudly if one is lost.
-  for (const cls of [
+  // PurgeCSS cannot see what is only set at runtime (btn-${...}, alert-${...}, the theme); fail loudly if it is lost.
+  for (const selector of [
     '.btn-success',
     '.btn-danger',
     '.alert-warning',
     '.alert-danger',
+    '[data-bs-theme=light]',
+    '[data-bs-theme=dark]',
   ]) {
-    if (!result.css.includes(cls))
-      fail(`PurgeCSS removed ${cls}; add it to CSS_SAFELIST`);
+    if (!result.css.includes(selector))
+      fail(
+        `PurgeCSS removed ${selector}; add it to CSS_SAFELIST or dynamicAttributes`,
+      );
   }
   log(
     `ui.css purged: ${(before / 1024).toFixed(1)} KiB -> ${(result.css.length / 1024).toFixed(1)} KiB`,

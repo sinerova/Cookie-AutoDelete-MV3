@@ -1,88 +1,53 @@
-/**
- * Light / dark mode for the popup and the settings pages.
- *
- * The preference ('auto' | 'light' | 'dark') is the `theme` setting. Bootstrap 5.3 colors
- * everything from the `data-bs-theme` attribute on <html>, so applying a theme only
- * sets that attribute. 'auto' follows the operating system / browser and flips live.
- * The last preference is cached in localStorage (these are DOM pages) so a page paints in
- * the right colors before the background has sent the state.
- */
-import { SettingID } from '../typings/Enums';
+// SPDX-License-Identifier: MIT
+import type { RemoteStore } from '../bridge';
+import { isTheme, type Theme } from '../settings';
 
-export type ThemePreference = 'auto' | 'light' | 'dark';
+const CACHE_KEY = 'cadTheme';
 
-export const THEME_CACHE_KEY = 'cadTheme';
-const DARK_QUERY = '(prefers-color-scheme: dark)';
+let theme: Theme = 'auto';
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
-/** Any unknown value (an old import, a damaged state) counts as 'auto'. */
-export const normalizeTheme = (value: unknown): ThemePreference =>
-  value === 'light' || value === 'dark' ? value : 'auto';
-
-export const resolveTheme = (
-  preference: ThemePreference,
-  systemPrefersDark: boolean,
-): 'light' | 'dark' =>
-  preference === 'auto' ? (systemPrefersDark ? 'dark' : 'light') : preference;
-
-const systemPrefersDark = (): boolean =>
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia(DARK_QUERY).matches;
-
-const readCachedPreference = (): ThemePreference => {
+// The storage of a damaged profile fails. Then the page starts with the system's theme.
+const readCache = (): string | null => {
   try {
-    return normalizeTheme(window.localStorage.getItem(THEME_CACHE_KEY));
+    return window.localStorage.getItem(CACHE_KEY);
   } catch {
-    return 'auto';
+    return null;
+  }
+};
+const writeCache = (): void => {
+  try {
+    window.localStorage.setItem(CACHE_KEY, theme);
+  } catch {
+    // It is only a cache.
   }
 };
 
-const cachePreference = (preference: ThemePreference): void => {
-  try {
-    window.localStorage.setItem(THEME_CACHE_KEY, preference);
-  } catch {
-    // Storage can be unavailable; the theme then simply starts from 'auto'.
-  }
-};
-
-export const applyTheme = (preference: ThemePreference): void => {
-  document.documentElement.setAttribute(
-    'data-bs-theme',
-    resolveTheme(preference, systemPrefersDark()),
-  );
-};
-
-let current: ThemePreference = 'auto';
-
-const setPreference = (preference: ThemePreference): void => {
-  current = preference;
-  cachePreference(preference);
-  applyTheme(preference);
+const applyTheme = (): void => {
+  const automatic = systemTheme.matches ? 'dark' : 'light';
+  document.documentElement.dataset.bsTheme =
+    theme === 'auto' ? automatic : theme;
 };
 
 /**
- * Applies the cached preference right away and keeps 'auto' in step with the system.
- * Call before the store resolves, then hand the store to `followStoreTheme`.
+ * Applies the theme that was used last, so that the page does not flash while it
+ * waits for the settings, and follows the system.
  */
 export const initTheme = (): void => {
-  current = readCachedPreference();
-  applyTheme(current);
-  if (typeof window.matchMedia === 'function') {
-    window
-      .matchMedia(DARK_QUERY)
-      .addEventListener('change', () => applyTheme(current));
-  }
+  const cached = readCache();
+  if (isTheme(cached)) theme = cached;
+  applyTheme();
+  systemTheme.addEventListener('change', applyTheme);
 };
 
-/** Applies the `theme` setting of the store now and whenever it changes. */
-export const followStoreTheme = (store: {
-  getState: () => State;
-  subscribe: (listener: () => void) => unknown;
-}): void => {
-  const read = () =>
-    normalizeTheme(store.getState().settings[SettingID.THEME]?.value);
-  setPreference(read());
-  store.subscribe(() => {
-    const next = read();
-    if (next !== current) setPreference(next);
-  });
+/** Applies the theme of the settings, now and whenever it changes. */
+export const followTheme = ({ getState, subscribe }: RemoteStore): void => {
+  const update = () => {
+    if (theme === getState().settings.theme) return;
+    theme = getState().settings.theme;
+    writeCache();
+    applyTheme();
+  };
+  update();
+  subscribe(update);
 };
