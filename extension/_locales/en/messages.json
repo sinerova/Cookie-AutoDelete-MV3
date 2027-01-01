@@ -903,6 +903,10 @@
     "message": "Remove expression",
     "description": "Remove expression"
   },
+  "privateListText": {
+    "message": "Private Windows",
+    "description": "Private Windows. The name of the list of expressions for private (incognito) windows, in List of Expressions."
+  },
   "removeListText": {
     "message": "Remove All Expressions from Selected List",
     "description": "Remove All Expressions from Selected List. Shown in List of Expressions, only on Firefox and if containers/contextual identities is enabled."

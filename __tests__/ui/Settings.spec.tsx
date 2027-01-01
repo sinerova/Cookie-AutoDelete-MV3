@@ -1,276 +1,158 @@
-/**
- * @jest-environment jsdom
- *
- * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
- * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
- */
+/** @jest-environment jsdom */
 import { fireEvent, screen } from '@testing-library/react';
-import { OBSOLETE_SETTINGS } from '../../src/redux/Migrate';
-import { initialState } from '../../src/redux/State';
-import { SettingID } from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
-import Settings from '../../src/ui/settings/components/Settings';
-import * as UILibs from '../../src/ui/UILibs';
-import { ANDROID, CHROME, FIREFOX, renderWithStore } from './renderWithStore';
+import { DEFAULT_SETTINGS, toStoredSettings } from '../../src/settings';
+import * as files from '../../src/ui/files';
+import { Settings } from '../../src/ui/settings/Settings';
+import { banner, byId, chooseFile, click, renderPage } from './renderPage';
 
-const download = jest
-  .spyOn(UILibs, 'downloadObjectAsJSON')
-  .mockReturnValue('CAD_CoreSettings.json');
+const updated = (settings: object) => ({ settings, type: 'updateSettings' });
 
-// Checkboxes and selects use the setting name as their id.
-const byId = (id: string) => document.getElementById(id);
-const updated = (name: string, value: Setting['value']) => ({
-  payload: { name, value },
-  type: ReduxConstants.UPDATE_SETTING,
-});
-const banner = (kind: 'danger' | 'success') =>
-  document.querySelector(`.alertPreWrap.alert-${kind}`)?.textContent;
-/** Waits for a banner that appears once FileReader is done. */
-const findBanner = async (kind: 'danger' | 'success') =>
-  (
-    await screen.findByText(
-      (_, el) => el?.matches(`.alertPreWrap.alert-${kind}`) ?? false,
-    )
-  ).textContent;
-
-describe('platform options', () => {
-  beforeAll(() => {
-    global.browser.runtime.id = 'cad@example';
-  });
-
-  afterAll(() => {
-    delete global.browser.runtime.id;
-  });
-
+describe('the options', () => {
   it.each([
-    [
-      'Firefox',
-      FIREFOX,
-      {
-        containers: true,
-        siteData: true,
-        cookieCountIcon: true,
-        keepDefaultIcon: true,
-        contextMenus: true,
-        debugInfo: 'about:devtools-toolbox?type=extension&id=cad%40example',
-        chromeDebugNote: false,
-      },
-    ],
-    [
-      'Chrome',
-      CHROME,
-      {
-        containers: false,
-        siteData: true,
-        cookieCountIcon: true,
-        keepDefaultIcon: true,
-        contextMenus: true,
-        debugInfo: 'chrome://extensions/?id=cad%40example',
-        chromeDebugNote: true,
-      },
-    ],
+    ['Firefox', false, 'linux', [true, true, true, true, true, 1]],
+    ['Chrome', true, 'linux', [false, true, true, true, true, 2]],
     [
       'Firefox for Android',
-      ANDROID,
-      {
-        containers: false,
-        siteData: false,
-        cookieCountIcon: false,
-        keepDefaultIcon: false,
-        contextMenus: false,
-        debugInfo: undefined,
-        chromeDebugNote: false,
-      },
+      false,
+      'android',
+      [false, false, false, false, false, 0],
     ],
-  ])('%s shows only the options it supports', (_, cache, shown) => {
-    renderWithStore(<Settings />, {
-      state: { cache },
-      settings: { [SettingID.DEBUG_MODE]: true },
+  ])('are those that work in %s', async (_, isChrome, os, shown) => {
+    world.isChrome = isChrome;
+    await renderPage(<Settings />, { debugMode: true }, { os });
+    const debugInfo = screen.queryAllByText(
+      /^(chrome:\/\/extensions\/\?id=|about:devtools-toolbox.*id=)cad%40example$|^chromeDebugMode$/,
+    );
+    expect([
+      ...[
+        'contextualIdentities',
+        'cacheCleanup',
+        'showNumOfCookiesInIcon',
+        'keepDefaultIcon',
+        'contextMenus',
+      ].map((id) => Boolean(byId(id))),
+      debugInfo.length,
+    ]).toEqual(shown);
+  });
+
+  it('change with the setting that they depend on', async () => {
+    const { sent } = await renderPage(<Settings />, {
+      showNumOfCookiesInIcon: false,
     });
-    const has = (id: SettingID) => byId(id) !== null;
-    expect({
-      containers: has(SettingID.CONTEXTUAL_IDENTITIES),
-      siteData: has(SettingID.CLEANUP_CACHE),
-      cookieCountIcon: has(SettingID.NUM_COOKIES_ICON),
-      keepDefaultIcon: has(SettingID.KEEP_DEFAULT_ICON),
-      contextMenus: has(SettingID.CONTEXT_MENUS),
-      debugInfo: document.querySelector('pre')?.textContent,
-      chromeDebugNote: screen.queryByText('chromeDebugMode') !== null,
-    }).toEqual(shown);
+    expect(byId('contextualIdentitiesAutoRemove')).toBeNull();
+    expect(byId('keepDefaultIcon')).toBeNull();
+    expect(screen.getByText('browsingDataWarning')).toBeTruthy();
+    await click(byId('contextualIdentities'));
+    await click(byId('showNumOfCookiesInIcon'));
+    await click(byId('siteDataEmptyOnEnable'));
+    expect(sent()).toEqual([
+      updated({ contextualIdentities: true }),
+      updated({ showNumOfCookiesInIcon: true }),
+      updated({ siteDataEmptyOnEnable: false }),
+    ]);
+    expect(byId('contextualIdentitiesAutoRemove')).not.toBeNull();
+    expect(byId('keepDefaultIcon')).not.toBeNull();
+    expect(screen.getByText('browsingDataNoEmptyWarning')).toBeTruthy();
+  });
+
+  it('cover every setting, each with its own control', async () => {
+    const { sent } = await renderPage(<Settings />, {
+      contextualIdentities: true,
+    });
+    // From the bottom: switching off a parent first would hide its children.
+    const boxes = screen.getAllByRole('checkbox').reverse();
+    for (const box of boxes) fireEvent.click(box);
+    for (const select of screen.getAllByRole('combobox'))
+      fireEvent.change(select, { target: { value: '10' } });
+    const names = sent().flatMap((command) =>
+      command.type === 'updateSettings' ? Object.keys(command.settings) : [],
+    );
+    expect(names).toEqual([...new Set(names)]);
+    const others = ['delayBeforeClean', 'theme'];
+    expect([...names, ...others].sort()).toEqual(
+      Object.keys(DEFAULT_SETTINGS).sort(),
+    );
+  });
+
+  it('say in which unit the duration of notifications is', async () => {
+    await renderPage(<Settings />);
+    const label = 'secondsText notifyCookieCleanupDelayText';
+    const select = screen.getByLabelText<HTMLSelectElement>(label);
+    expect(Array.from(select.options, (o) => o.value)).toEqual(
+      Array.from({ length: 10 }, (_, i) => String(i + 1)),
+    );
+    expect(select.value).toBe('3');
+  });
+
+  it('have the themes as radio buttons', async () => {
+    const { getState } = await renderPage(<Settings />);
+    for (const theme of ['light', 'dark', 'auto']) {
+      await click(byId(`theme-${theme}`));
+      expect(getState().settings.theme).toBe(theme);
+      expect((byId(`theme-${theme}`) as HTMLInputElement).checked).toBe(true);
+    }
   });
 });
 
-describe('controls', () => {
-  it('sends checkbox changes and shows the options that depend on them', () => {
-    const { dispatch } = renderWithStore(<Settings />, {
-      settings: { [SettingID.NUM_COOKIES_ICON]: false },
-    });
-    expect(byId(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE)).toBeNull();
-    expect(byId(SettingID.KEEP_DEFAULT_ICON)).toBeNull();
-    expect(screen.getByText('browsingDataWarning').className).toContain(
-      'alert-warning',
+it('sends a valid delay, and keeps another one only while it is typed', async () => {
+  const { sent } = await renderPage(<Settings />);
+  const delay = byId('delayBeforeClean') as HTMLInputElement;
+  for (const value of ['30', '0', '9999999', '']) {
+    fireEvent.input(delay, { target: { value } });
+    expect(delay.value).toBe(value);
+  }
+  expect(sent()).toEqual([updated({ delayBeforeClean: 30 })]);
+  fireEvent.blur(delay);
+  expect(delay.value).toBe('30');
+});
+
+it('resets the settings, and says so until the banner is clicked', async () => {
+  const { sent } = await renderPage(<Settings />, { activeMode: true });
+  await click('defaultSettingsText');
+  expect(sent()).toEqual([{ type: 'resetSettings' }]);
+  expect(banner('success')).toBe('successText defaultSettingsText');
+  await click(screen.getByText('successText defaultSettingsText'));
+  expect(banner('success')).toBeUndefined();
+});
+
+it('exports the settings in the form of every version', async () => {
+  const download = jest
+    .spyOn(files, 'downloadJson')
+    .mockReturnValue('settings.json');
+  jest
+    .spyOn(files, 'downloadSettings')
+    .mockImplementation((settings) =>
+      files.downloadJson(
+        { settings: toStoredSettings(settings) },
+        'CoreSettings',
+      ),
     );
-
-    fireEvent.click(byId(SettingID.CONTEXTUAL_IDENTITIES) as HTMLElement);
-    fireEvent.click(byId(SettingID.NUM_COOKIES_ICON) as HTMLElement);
-    fireEvent.click(byId(SettingID.SITEDATA_EMPTY_ON_ENABLE) as HTMLElement);
-    expect(dispatch.mock.calls).toEqual([
-      [updated(SettingID.CONTEXTUAL_IDENTITIES, true)],
-      [updated(SettingID.NUM_COOKIES_ICON, true)],
-      [updated(SettingID.SITEDATA_EMPTY_ON_ENABLE, false)],
-    ]);
-    expect(byId(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE)).not.toBeNull();
-    expect(byId(SettingID.KEEP_DEFAULT_ICON)).not.toBeNull();
-    expect(screen.getByText('browsingDataNoEmptyWarning').className).toContain(
-      'alert-danger',
-    );
-  });
-
-  it('wires every checkbox and select to its own setting', () => {
-    const { dispatch } = renderWithStore(<Settings />);
-    // Bottom up: turning off a parent option first would hide its children.
-    const boxes = Array.from(
-      document.querySelectorAll('[role="checkbox"]'),
-    ).reverse();
-    const selects = Array.from(document.querySelectorAll('select'));
-    boxes.forEach((box) => fireEvent.click(box));
-    selects.forEach((select) =>
-      fireEvent.change(select, { target: { value: '10' } }),
-    );
-    expect(dispatch.mock.calls).toEqual([
-      ...boxes.map(({ id }) => [updated(id, !initialState.settings[id].value)]),
-      ...selects.map(({ id }) => [updated(id, 10)]),
-    ]);
-  });
-
-  it('switches the theme with the radio buttons', () => {
-    const { dispatch } = renderWithStore(<Settings />);
-    const checked = () =>
-      ['auto', 'light', 'dark'].filter(
-        (value) => (byId(`theme-${value}`) as HTMLInputElement).checked,
-      );
-    expect(checked()).toEqual(['auto']);
-
-    for (const value of ['light', 'dark', 'auto']) {
-      fireEvent.click(byId(`theme-${value}`) as HTMLElement);
-      expect(dispatch).toHaveBeenLastCalledWith(
-        updated(SettingID.THEME, value),
-      );
-      expect(checked()).toEqual([value]);
-    }
-  });
-
-  it('sends a valid delay and keeps an out-of-range draft until blur', () => {
-    const { dispatch } = renderWithStore(<Settings />);
-    const delay = byId('delayBeforeClean') as HTMLInputElement;
-    expect(delay.value).toBe('15');
-
-    fireEvent.input(delay, { target: { value: '30' } });
-    expect(dispatch).toHaveBeenCalledWith(updated(SettingID.CLEAN_DELAY, 30));
-
-    dispatch.mockClear();
-    for (const value of ['0', '9999999']) {
-      fireEvent.input(delay, { target: { value } });
-      expect(delay.value).toBe(value);
-    }
-    expect(dispatch).not.toHaveBeenCalled();
-
-    fireEvent.blur(delay);
-    expect(delay.value).toBe('30');
-  });
-
-  it('resets the settings and says so until the banner is clicked', () => {
-    const { dispatch } = renderWithStore(<Settings />, {
-      settings: { [SettingID.ACTIVE_MODE]: true },
-    });
-    fireEvent.click(screen.getByTitle('defaultSettingsText'));
-    expect(dispatch).toHaveBeenCalledWith({
-      type: ReduxConstants.RESET_SETTINGS,
-    });
-    expect(byId(SettingID.ACTIVE_MODE)?.getAttribute('aria-checked')).toBe(
-      'false',
-    );
-    expect(banner('success')).toBe('successText defaultSettingsText');
-
-    fireEvent.click(
-      document.querySelector('.alert-success.alertPreWrap') as HTMLElement,
-    );
-    expect(banner('success')).toBeUndefined();
-  });
-
-  it('exports the settings', () => {
-    const { store } = renderWithStore(<Settings />);
-    fireEvent.click(screen.getByTitle('exportTitleTimestamp'));
-    expect(download).toHaveBeenCalledWith(
-      { settings: Object.values(store.getState().settings) },
-      'CoreSettings',
-    );
-    expect(banner('success')).toBe(
-      'successText exportSettingsText: CAD_CoreSettings.json',
-    );
-  });
+  await renderPage(<Settings />);
+  await click('exportTitleTimestamp');
+  const data = download.mock.calls[0][0] as { settings: object[] };
+  expect(data.settings).toContainEqual({ name: 'theme', value: 'auto' });
+  expect(banner('success')).toBe(
+    'successText exportSettingsText: settings.json',
+  );
 });
 
 describe('importing settings', () => {
-  const importFile = (
-    content: string,
-    name = 'settings.json',
-    type = 'application/json',
-  ) => {
-    const input = screen
-      .getByTitle('importCoreSettingsText')
-      .querySelector('input') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: { files: [new File([content], name, { type })] },
-    });
-  };
-  const exported = (...settings: { name: string; value: unknown }[]) =>
-    JSON.stringify({ settings });
+  const exported = (...settings: object[]) => JSON.stringify({ settings });
 
-  it('applies only the settings that changed', async () => {
-    const { dispatch } = renderWithStore(<Settings />);
-    importFile(
+  it('reads a file, also one of an older version', async () => {
+    const { sent } = await renderPage(<Settings />);
+    await chooseFile(
+      'importCoreSettingsText',
       exported(
-        ...Object.values(initialState.settings),
-        { name: SettingID.ACTIVE_MODE, value: true },
-        { name: SettingID.CLEAN_DELAY, value: 60 },
+        { name: 'activeMode', value: true },
+        { name: 'delayBeforeClean', value: '60' },
+        { name: 'pluginDataCleanup', value: true },
       ),
     );
-    expect(await findBanner('success')).toBe(
-      'successText importCoreSettingsText',
-    );
-    expect(dispatch.mock.calls).toEqual([
-      [
-        {
-          type: ReduxConstants.UPDATE_SETTINGS,
-          payload: [
-            { name: SettingID.ACTIVE_MODE, value: true },
-            { name: SettingID.CLEAN_DELAY, value: 60 },
-          ],
-        },
-      ],
+    expect(sent()).toEqual([
+      updated({ activeMode: true, delayBeforeClean: 60 }),
     ]);
-  });
-
-  it('skips the settings older versions had', async () => {
-    const { dispatch } = renderWithStore(<Settings />);
-    importFile(
-      exported(...OBSOLETE_SETTINGS.map((name) => ({ name, value: true })), {
-        name: SettingID.ACTIVE_MODE,
-        value: true,
-      }),
-    );
-    expect(await findBanner('success')).toBe(
-      'successText importCoreSettingsText',
-    );
-    expect(dispatch.mock.calls).toEqual([
-      [
-        {
-          type: ReduxConstants.UPDATE_SETTINGS,
-          payload: [{ name: SettingID.ACTIVE_MODE, value: true }],
-        },
-      ],
-    ]);
+    expect(banner('success')).toBe('successText importCoreSettingsText');
   });
 
   it.each([
@@ -278,63 +160,52 @@ describe('importing settings', () => {
       'has an unknown setting',
       exported(
         { name: 'bogus', value: 1 },
-        { name: SettingID.ACTIVE_MODE, value: true },
+        { name: 'activeMode', value: true },
       ),
-      'settings.json',
-      'application/json',
+      'file.json',
       'Error: importCoreSettingsFailed:  bogus',
     ],
     [
       'has an entry that is no setting',
       JSON.stringify({
         settings: [
-          [SettingID.SITEDATA_EMPTY_ON_ENABLE, false],
-          { name: SettingID.CLEANUP_LOCALSTORAGE, value: true },
+          ['siteDataEmptyOnEnable', false],
+          { name: 'localStorageCleanup', value: true },
         ],
       }),
-      'settings.json',
-      'application/json',
+      'file.json',
       'Error: importFileValidationFailed:  ["siteDataEmptyOnEnable",false]',
     ],
     [
       'has a value of the wrong type',
-      exported(
-        { name: SettingID.CLEANUP_CACHE, value: 'false' },
-        { name: SettingID.ACTIVE_MODE, value: true },
-      ),
-      'settings.json',
-      'application/json',
+      exported({ name: 'cacheCleanup', value: 'false' }),
+      'file.json',
       'Error: importFileValidationFailed:  cacheCleanup ("false")',
     ],
     [
-      'has no settings list',
+      'has no settings',
       '{}',
-      'settings.json',
-      'application/json',
-      "Error: importFileValidationFailed. importMissingKey 'settings': settings.json",
+      'file.json',
+      "Error: importFileValidationFailed. importMissingKey 'settings': file.json",
     ],
     [
       'is not valid JSON',
       '{',
-      'settings.json',
-      'application/json',
-      expect.stringMatching(/^SyntaxError: /),
+      'file.json',
+      expect.stringMatching(/^SyntaxError/),
     ],
     [
       'is not a JSON file',
       'x',
       'notes.txt',
-      'text/plain',
       'Error: importFileTypeInvalid:  notes.txt (text/plain)',
     ],
-  ])(
-    'changes nothing when the file %s',
-    async (_, content, name, type, error) => {
-      const { dispatch } = renderWithStore(<Settings />);
-      importFile(content, name, type);
-      expect(await findBanner('danger')).toEqual(error);
-      expect(banner('success')).toBeUndefined();
-      expect(dispatch).not.toHaveBeenCalled();
-    },
-  );
+  ])('changes nothing when the file %s', async (_, content, name, error) => {
+    const { sent } = await renderPage(<Settings />);
+    const type = name.endsWith('txt') ? 'text/plain' : 'application/json';
+    await chooseFile('importCoreSettingsText', content, name, type);
+    expect(banner('danger')).toEqual(error);
+    expect(banner('success')).toBeUndefined();
+    expect(sent()).toEqual([]);
+  });
 });

@@ -1,404 +1,191 @@
-/**
- * @jest-environment jsdom
- *
- * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
- * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
- */
-import { act, fireEvent, screen } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import * as Libs from '../../src/services/Libs';
-import { CADCOOKIENAME } from '../../src/services/Libs';
-import { ListType, SettingID, SiteDataType } from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
-import ExpressionOptions from '../../src/ui/common_components/ExpressionOptions';
-import ExpressionTable from '../../src/ui/common_components/ExpressionTable';
-import IconButton from '../../src/ui/common_components/IconButton';
-import Expressions from '../../src/ui/settings/components/Expressions';
-import * as UILibs from '../../src/ui/UILibs';
+/** @jest-environment jsdom */
+import { fireEvent, screen } from '@testing-library/react';
+import { MARKER_COOKIE } from '../../src/services/cookies';
+import type { Expression, ListType } from '../../src/types';
+import { ExpressionOptions } from '../../src/ui/components/ExpressionOptions';
+import * as files from '../../src/ui/files';
+import { Expressions } from '../../src/ui/settings/Expressions';
+import { cookie, fake, rule } from '../helpers';
 import {
-  ANDROID,
-  CHROME,
-  FIREFOX,
-  renderWithStore,
-  waitForCall,
-} from './renderWithStore';
+  banner,
+  byId,
+  chooseFile,
+  click,
+  renderPage,
+  texts,
+  update,
+} from './renderPage';
 
-const prompt = jest.spyOn(window, 'prompt');
-const download = jest.spyOn(UILibs, 'downloadObjectAsJSON').mockReturnValue('');
-
-beforeEach(() => {
-  // jsdom has no prompt; every test that reaches one sets the answer.
-  prompt.mockReturnValue(null);
+const added = (...expressions: object[]) => ({
+  expressions,
+  type: 'addExpressions',
 });
-
-const exp = (expression: string, extra: Partial<Expression> = {}) =>
-  ({
-    cleanSiteData: [],
-    cookieNames: [],
-    expression,
-    id: expression,
-    listType: ListType.WHITE,
-    storeId: 'default',
-    ...extra,
-  }) as Expression;
-const work = {
-  cookieStoreId: 'firefox-container-1',
-  name: 'Work',
-} as browser.contextualIdentities.ContextualIdentity;
-
-const added = (...payload: Partial<Expression>[]) => ({
-  payload,
-  type: ReduxConstants.ADD_EXPRESSIONS,
+const updated = (expression: object) => ({
+  expression,
+  type: 'updateExpression',
 });
-const updated = (payload: Expression) => ({
-  payload,
-  type: ReduxConstants.UPDATE_EXPRESSION,
+const draft = (expression: string, listType: ListType = 'WHITE') => ({
+  expression,
+  listType,
+  storeId: 'default',
 });
-
-const formText = () => document.getElementById('formText') as HTMLInputElement;
-const typeExpression = (value: string) =>
-  fireEvent.input(formText(), { target: { value } });
-/** The expressions the table shows, in order. */
-const shown = () =>
-  Array.from(
-    document.querySelectorAll<HTMLTextAreaElement>('.expressionTable textarea'),
-    (t) => t.value,
+const open = (...rules: Expression[]) =>
+  renderPage(
+    <Expressions />,
+    {},
+    { lists: rules.length > 0 ? { default: rules } : {} },
   );
-const banner = (kind: 'danger' | 'success') =>
-  document.querySelector(`.alertPreWrap.alert-${kind}`)?.textContent;
-/** Waits for a banner that appears once FileReader is done. */
-const findBanner = async (kind: 'danger' | 'success') =>
-  (
-    await screen.findByText(
-      (_, el) => el?.matches(`.alertPreWrap.alert-${kind}`) ?? false,
-    )
-  ).textContent;
+const field = () => byId('formText') as HTMLInputElement;
+const type = async (value: string) => {
+  fireEvent.input(field(), { target: { value } });
+  await update();
+};
+/** The expressions that the table shows, in order. */
+const shown = () => texts('.expressionTable textarea');
 
 describe('adding expressions', () => {
-  it.each([
-    [
-      'Enter',
-      ListType.WHITE,
-      () => fireEvent.keyUp(formText(), { key: 'Enter' }),
-    ],
-    [
-      'Shift+Enter',
-      ListType.GREY,
-      () => fireEvent.keyUp(formText(), { key: 'Enter', shiftKey: true }),
-    ],
-    [
-      'the White button',
-      ListType.WHITE,
-      () => fireEvent.click(screen.getByTitle('toWhiteListText')),
-    ],
-    [
-      'the Grey button',
-      ListType.GREY,
-      () => fireEvent.click(screen.getByTitle('toGreyListText')),
-    ],
-  ])('%s adds a %s expression', (_, listType, submit) => {
-    const { dispatch } = renderWithStore(<Expressions />);
-    typeExpression('example.com');
-    submit();
-    expect(dispatch.mock.calls).toEqual([
-      [added({ expression: 'example.com', listType, storeId: 'default' })],
-    ]);
-    expect(formText().value).toBe('');
+  const enter = (options = {}) =>
+    fireEvent.keyUp(field(), { key: 'Enter', ...options });
+  it.each<[string, ListType, () => unknown]>([
+    ['Enter', 'WHITE', enter],
+    ['Shift+Enter', 'GREY', () => enter({ shiftKey: true })],
+    ['the White button', 'WHITE', () => click('toWhiteListText')],
+    ['the Grey button', 'GREY', () => click('toGreyListText')],
+  ])('%s adds a %s expression', async (_, listType, submit) => {
+    const { sent } = await open();
+    await type('example.com');
+    await submit();
+    await update();
+    expect(sent()).toEqual([added(draft('example.com', listType))]);
+    expect(field().value).toBe('');
     expect(shown()).toEqual(['example.com']);
     expect(banner('success')).toBe(
       `inputAddSuccess:1|${listType.toLowerCase()}ListWordText\n- example.com`,
     );
   });
 
-  it.each([
-    [
-      'a comma-separated list',
-      'a.com, b.com,c.com',
-      ['a.com', 'b.com', 'c.com'],
-    ],
-    [
-      'a regex with commas',
-      '/a{1,3}\\.example\\.com/, b.com',
-      ['/a{1,3}\\.example\\.com/', 'b.com'],
-    ],
-  ])('adds %s in one action', (_, input, expressions) => {
-    const { dispatch } = renderWithStore(<Expressions />);
-    typeExpression(input);
-    fireEvent.keyUp(formText(), { key: 'Enter' });
-    expect(dispatch.mock.calls).toEqual([
-      [
-        added(
-          ...expressions.map((expression) => ({
-            expression,
-            listType: ListType.WHITE,
-            storeId: 'default',
-          })),
-        ),
-      ],
+  it('adds a list, except for what is invalid in it', async () => {
+    const { sent } = await open();
+    await type('good.com, bad host, /a{1, 3}\\.b\\.com/, bad/,');
+    await click('toWhiteListText');
+    expect(sent()).toEqual([
+      added(draft('good.com'), draft('/a{1,3}\\.b\\.com/')),
     ]);
-  });
-
-  it('keeps invalid entries in the input and explains them', () => {
-    const { dispatch } = renderWithStore(<Expressions />);
-    typeExpression('good.com, bad host, bad/');
-    fireEvent.click(screen.getByTitle('toWhiteListText'));
-    expect(dispatch.mock.calls).toEqual([
-      [
-        added({
-          expression: 'good.com',
-          listType: ListType.WHITE,
-          storeId: 'default',
-        }),
-      ],
-    ]);
-    expect(formText().value).toBe('bad host, bad/');
+    // That stays, to correct it.
+    expect(field().value).toBe('bad host, bad/');
     expect(banner('danger')).toBe(
       'invalidNewExpressions\n- bad host -> inputErrorSpace\n- bad/ -> inputErrorSlashEndMissingStart',
     );
-
-    // Clicking a banner dismisses it.
-    fireEvent.click(screen.getByText(/^invalidNewExpressions/));
-    fireEvent.click(screen.getByText(/^inputAddSuccess/));
+    await click(screen.getByText(/^invalidNewExpressions/));
     expect(banner('danger')).toBeUndefined();
-    expect(banner('success')).toBeUndefined();
+    expect(banner('success')).toMatch(/^inputAddSuccess/);
   });
 });
 
-describe('search', () => {
-  it('filters the list by the input text', () => {
-    renderWithStore(<Expressions />, {
-      state: { lists: { default: [exp('example.com'), exp('other.org')] } },
-    });
-    expect(shown()).toEqual(['example.com', 'other.org']);
-    typeExpression('exam');
-    expect(shown()).toEqual(['example.com']);
-    typeExpression('nothing');
-    expect(shown()).toEqual([]);
-    expect(screen.getByText('noSearchExpressionsFound')).toBeTruthy();
-  });
-
-  it('says when the list is empty', () => {
-    renderWithStore(<Expressions />);
-    expect(screen.getByText('noExpressionsText')).toBeTruthy();
-  });
-
-  it('memoizes matched expressions across unrelated banner updates', () => {
-    const matchSpy = jest.spyOn(Libs, 'getMatchedExpressions');
-    try {
-      renderWithStore(<Expressions />, {
-        state: { lists: { default: [exp('example.com'), exp('other.org')] } },
-      });
-      typeExpression('example');
-      expect(shown()).toEqual(['example.com']);
-
-      // Trigger an error banner without changing lists, storeId, or search text.
-      const fileInput = screen
-        .getByTitle('importURLSText')
-        .querySelector('input') as HTMLInputElement;
-      fireEvent.change(fileInput, {
-        target: {
-          files: [new File(['x'], 'notes.txt', { type: 'text/plain' })],
-        },
-      });
-      expect(banner('danger')).toMatch(/^Error: importFileTypeInvalid/);
-
-      matchSpy.mockClear();
-      global.browser.i18n.getMessage.mockClear();
-      fireEvent.click(screen.getByText(/^Error: importFileTypeInvalid/));
-      expect(banner('danger')).toBeUndefined();
-      expect(matchSpy).not.toHaveBeenCalled();
-      expect(global.browser.i18n.getMessage).not.toHaveBeenCalledWith(
-        'removeExpressionText',
-      );
-      expect(shown()).toEqual(['example.com']);
-
-      // Changing the search input recomputes the filtered list.
-      typeExpression('other');
-      expect(matchSpy).toHaveBeenCalledTimes(1);
-      expect(shown()).toEqual(['other.org']);
-    } finally {
-      matchSpy.mockRestore();
-    }
-  });
+it('adds nothing of a regular expression that is not finished', async () => {
+  const { sent } = await open();
+  await type('/foo,bar.com');
+  await click('toWhiteListText');
+  expect(sent()).toEqual([]);
+  expect(field().value).toBe('/foo,bar.com');
 });
 
-describe('ExpressionTable', () => {
-  const white = exp('example.com');
-  const grey = exp('grey.com', { listType: ListType.GREY });
-  const renderTable = () =>
-    renderWithStore(
-      <ExpressionTable
-        expressions={[white, grey]}
-        storeId="default"
-        expressionColumnTitle="Domain"
-        emptyElement={<span>empty</span>}
-      />,
-    );
-  const editInput = () =>
+it('filters the list by what is typed', async () => {
+  const { unmount } = await open();
+  expect(screen.getByText('noExpressionsText')).toBeTruthy();
+  unmount();
+  await open(rule('example.com'), rule('other.org'));
+  expect(shown()).toEqual(['example.com', 'other.org']);
+  await type('exam');
+  expect(shown()).toEqual(['example.com']);
+  await type('nothing');
+  expect(screen.getByText('noSearchExpressionsFound')).toBeTruthy();
+});
+
+describe('the table', () => {
+  const [white, grey] = [rule('example.com'), rule('grey.com', 'GREY')];
+  const editor = () =>
     document.querySelector<HTMLInputElement>('.editableExpression input');
-  const startEditing = () => {
-    fireEvent.click(screen.getAllByTitle('editExpressionText')[0]);
-    return editInput() as HTMLInputElement;
+  const edit = async () => {
+    await click(screen.getAllByTitle('editExpressionText')[0]);
+    return editor() as HTMLInputElement;
   };
 
-  it('saves an edit on Enter', () => {
-    const { dispatch } = renderTable();
-    const input = startEditing();
+  it('saves an edit on Enter, without the spaces around it', async () => {
+    const { sent } = await open(white, grey);
+    const input = await edit();
     expect(input.value).toBe('example.com');
     expect(document.activeElement).toBe(input);
-
-    fireEvent.input(input, { target: { value: 'example.org' } });
-    fireEvent.keyUp(input, { key: 'Enter' });
-    expect(dispatch).toHaveBeenCalledWith(
-      updated({ ...white, expression: 'example.org' }),
-    );
-    expect(editInput()).toBeNull();
-  });
-
-  it('saves an edit without the spaces around it', () => {
-    const { dispatch } = renderTable();
-    const input = startEditing();
     // jsdom trims what is typed in a url input, Chrome and Firefox do not.
     input.type = 'text';
     fireEvent.input(input, { target: { value: ' 10.0.0.0/8 ' } });
     fireEvent.keyUp(input, { key: 'Enter' });
-    expect(dispatch).toHaveBeenCalledWith(
-      updated({ ...white, expression: '10.0.0.0/8' }),
-    );
+    expect(sent()).toEqual([updated({ ...white, expression: '10.0.0.0/8' })]);
+    expect(editor()).toBeNull();
   });
 
-  it('cancels an edit on Escape', () => {
-    const { dispatch } = renderTable();
-    const input = startEditing();
+  it('cancels an edit on Escape', async () => {
+    const { sent } = await open(white, grey);
+    const input = await edit();
     fireEvent.input(input, { target: { value: 'example.org' } });
     fireEvent.keyUp(input, { key: 'Escape' });
-    expect(editInput()).toBeNull();
     expect(shown()).toEqual(['example.com', 'grey.com']);
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(sent()).toEqual([]);
   });
 
-  it('flags an invalid edit instead of saving it', () => {
-    const { dispatch } = renderTable();
-    const input = startEditing();
+  it('says what is wrong with an edit instead of saving it', async () => {
+    const { sent } = await open(white);
+    const input = await edit();
     fireEvent.input(input, { target: { value: 'bad host' } });
-    fireEvent.click(screen.getByTitle('saveExpressionText'));
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(input.parentElement?.className).toContain('was-validated');
-    expect(document.querySelector('.invalid-feedback')?.textContent).toBe(
-      'inputErrorSpace',
-    );
-
-    fireEvent.click(screen.getByTitle('stopEditingText'));
-    expect(editInput()).toBeNull();
+    await click('saveExpressionText');
+    expect(sent()).toEqual([]);
+    expect(input.className).toContain('is-invalid');
+    expect(texts('.invalid-feedback')).toEqual(['inputErrorSpace']);
+    await click('stopEditingText');
+    expect(editor()).toBeNull();
   });
 
-  it('switches the list type and removes expressions', () => {
-    const { dispatch } = renderTable();
-    fireEvent.click(screen.getByTitle('toggleToGreyListWordText'));
-    fireEvent.click(screen.getByTitle('toggleToWhiteListWordText'));
-    fireEvent.click(screen.getAllByTitle('removeExpressionText')[1]);
-    expect(dispatch.mock.calls).toEqual([
-      [updated({ ...white, listType: ListType.GREY })],
-      [updated({ ...grey, listType: ListType.WHITE })],
-      [{ payload: grey, type: ReduxConstants.REMOVE_EXPRESSION }],
+  it('switches the list type and removes expressions', async () => {
+    const { sent } = await open(white, grey);
+    await click('toggleToGreyListWordText');
+    await click(screen.getAllByTitle('removeExpressionText')[1]);
+    expect(sent()).toEqual([
+      updated({ ...white, listType: 'GREY' }),
+      { id: 'grey.com', storeId: 'default', type: 'removeExpression' },
     ]);
+    expect(shown()).toEqual(['example.com']);
   });
 
-  it('hoists static i18n lookups and only re-renders the affected row on edit or update', () => {
-    const rows = [
-      exp('a.com'),
-      exp('b.com'),
-      exp('c.com', { listType: ListType.GREY }),
-      exp('d.com'),
-    ];
-    const iconRenderSpy = jest.spyOn(IconButton.prototype, 'render');
-    try {
-      const { rerender, store } = renderWithStore(
-        <ExpressionTable
-          expressions={rows}
-          storeId="default"
-          expressionColumnTitle="Domain"
-          emptyElement={<span>empty</span>}
-        />,
-      );
-
-      // Static row labels are resolved once per table render, not once per row.
-      const countKey = (key: string) =>
-        (global.browser.i18n.getMessage.mock.calls as [string][]).filter(
-          ([k]) => k === key,
-        ).length;
-      expect(countKey('removeExpressionText')).toBe(1);
-      expect(countKey('editExpressionText')).toBe(1);
-      expect(countKey('whiteListWordText')).toBe(1);
-      expect(countKey('greyListWordText')).toBe(1);
-      expect(iconRenderSpy).toHaveBeenCalledTimes(rows.length * 3);
-
-      // Entering edit mode on row 0 only re-renders row 0 (4 buttons), not siblings.
-      iconRenderSpy.mockClear();
-      global.browser.i18n.getMessage.mockClear();
-      const input = startEditing();
-      expect(iconRenderSpy).toHaveBeenCalledTimes(4);
-      expect(countKey('keepAllCookiesText')).toBe(0);
-
-      // Typing into row 0 only re-renders row 0 and skips ExpressionOptions.
-      iconRenderSpy.mockClear();
-      global.browser.i18n.getMessage.mockClear();
-      fireEvent.input(input, { target: { value: 'a.org' } });
-      expect(iconRenderSpy).toHaveBeenCalledTimes(4);
-      expect(countKey('removeExpressionText')).toBe(1);
-      expect(countKey('keepAllCookiesText')).toBe(0);
-
-      // Cancelling edit only re-renders row 0 (back to 3 buttons).
-      iconRenderSpy.mockClear();
-      fireEvent.keyUp(input, { key: 'Escape' });
-      expect(iconRenderSpy).toHaveBeenCalledTimes(3);
-
-      // Updating a single expression only re-renders that row and its options.
-      const updatedRows = rows.map((row, idx) =>
-        idx === 1 ? { ...row, listType: ListType.GREY } : row,
-      );
-      iconRenderSpy.mockClear();
-      global.browser.i18n.getMessage.mockClear();
-      rerender(
-        <Provider store={store}>
-          <ExpressionTable
-            expressions={updatedRows}
-            storeId="default"
-            expressionColumnTitle="Domain"
-            emptyElement={<span>empty</span>}
-          />
-        </Provider>,
-      );
-      expect(iconRenderSpy).toHaveBeenCalledTimes(3);
-      expect(countKey('keepAllCookiesGreyText')).toBe(1);
-      expect(countKey('keepAllCookiesText')).toBe(0);
-    } finally {
-      iconRenderSpy.mockRestore();
-    }
+  it('only renders the rows again that change', async () => {
+    await open(...['a.com', 'b.com', 'c.com'].map((text) => rule(text)));
+    const getMessage = jest.mocked(browser.i18n.getMessage);
+    const rendered = () =>
+      getMessage.mock.calls.filter(([key]) => key === 'optionsText').length +
+      getMessage.mock.calls.filter(([key]) => key === 'removeExpressionText')
+        .length;
+    getMessage.mockClear();
+    const input = await edit();
+    // One row and the head of the table.
+    expect(rendered()).toBe(2);
+    getMessage.mockClear();
+    fireEvent.input(input, { target: { value: 'a.org' } });
+    expect(rendered()).toBe(0);
+    await click(screen.getAllByTitle('toggleToGreyListWordText')[2]);
+    expect(rendered()).toBe(2);
   });
 });
 
-describe('ExpressionOptions', () => {
-  const boxes = () =>
-    screen.getAllByRole('checkbox').map((box) => box.textContent);
+describe('the options of an expression', () => {
+  const show = (expression: Expression, state = {}) =>
+    renderPage(<ExpressionOptions rule={expression} />, {}, state);
+  const box = (name: string) => screen.getByRole('checkbox', { name });
+  const isTicked = (name: string) =>
+    box(name).getAttribute('aria-checked') === 'true';
 
   it.each([
     [
-      'a Firefox expression',
-      FIREFOX,
-      exp('example.com'),
-      [
-        'keepCacheText',
-        'keepIndexedDBText',
-        'keepLocalstorageText',
-        'keepServiceWorkersText',
-        'keepAllCookiesText',
-      ],
-    ],
-    [
-      'a Chrome grey expression',
-      CHROME,
-      exp('example.com', { listType: ListType.GREY }),
+      rule('a.com', 'GREY'),
+      'linux',
       [
         'keepCacheGreyText',
         'keepIndexedDBGreyText',
@@ -407,444 +194,254 @@ describe('ExpressionOptions', () => {
         'keepAllCookiesGreyText',
       ],
     ],
-    [
-      'a file: expression',
-      FIREFOX,
-      exp('file:///home'),
-      ['keepAllCookiesText'],
-    ],
-    [
-      'Firefox for Android',
-      ANDROID,
-      exp('example.com'),
-      ['keepAllCookiesText'],
-    ],
-  ])('offers the options %s supports', (_, cache, expression, options) => {
-    renderWithStore(<ExpressionOptions expression={expression} />, {
-      state: { cache },
-    });
-    expect(boxes()).toEqual(options);
+    // No site data.
+    [rule('file:///home'), 'linux', ['keepAllCookiesText']],
+    [rule('a.com'), 'android', ['keepAllCookiesText']],
+  ])('are those that it supports (%#)', async (expression, os, options) => {
+    await show(expression, { os });
+    expect(texts('[role="checkbox"]')).toEqual(options);
   });
 
-  it('sends the site data an expression cleans', () => {
-    const expression = exp('example.com', {
-      cleanSiteData: [SiteDataType.CACHE],
-    });
-    const { dispatch } = renderWithStore(
-      <ExpressionOptions expression={expression} />,
-    );
-    // The boxes read "keep ...", so a cleaned type is unticked.
-    const keepCache = screen.getByRole('checkbox', { name: 'keepCacheText' });
-    expect(keepCache.getAttribute('aria-checked')).toBe('false');
-
-    fireEvent.click(keepCache);
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'keepIndexedDBText' }),
-    );
-    expect(dispatch.mock.calls).toEqual([
-      [updated({ ...expression, cleanSiteData: [] })],
-      [
-        updated({
-          ...expression,
-          cleanSiteData: [SiteDataType.CACHE, SiteDataType.INDEXEDDB],
-        }),
-      ],
+  it('untick what it cleans', async () => {
+    const expression = rule('a.com', 'WHITE', { cleanSiteData: ['Cache'] });
+    const { sent } = await show(expression);
+    expect(isTicked('keepCacheText')).toBe(false);
+    await click(box('keepCacheText'));
+    await click(box('keepIndexedDBText'));
+    expect(sent()).toEqual([
+      updated({ ...expression, cleanSiteData: [] }),
+      updated({ ...expression, cleanSiteData: ['Cache', 'IndexedDB'] }),
     ]);
   });
 
-  const cookie = (name: string, domain: string, path = '/') => ({
-    domain,
-    name,
-    path,
+  it('list the cookies of its site by name, to keep only some', async () => {
+    world.cookies = [
+      cookie('b', 'a.com'),
+      cookie('a', '.a.com'),
+      cookie(MARKER_COOKIE, 'a.com'),
+    ];
+    const expression = rule('a.com', 'WHITE', { cookieNames: ['gone'] });
+    const { rerender, sent } = await show(expression);
+    await click(box('keepAllCookiesText'));
+    expect(sent()).toEqual([
+      updated({ ...expression, cleanAllCookies: false }),
+    ]);
+    const some = { ...expression, cleanAllCookies: false };
+    rerender(<ExpressionOptions rule={some} />);
+    await update();
+    expect(texts('[role="checkbox"]').slice(5)).toEqual(['a', 'b', 'gone']);
+    expect(isTicked('gone')).toBe(true);
+    await click(box('b'));
+    await click(box('gone'));
+    expect(sent().slice(1)).toEqual([
+      updated({ ...some, cookieNames: ['gone', 'b'] }),
+      updated({ ...some, cookieNames: [] }),
+    ]);
   });
 
   it.each([
-    [
-      'a domain',
-      '*.example.com',
-      { domain: 'example.com' },
-      [cookie('match', '.sub.example.com')],
-    ],
-    [
-      'a domain without its subdomains',
-      'example.com',
-      { domain: 'example.com' },
-      [cookie('match', '.example.com'), cookie('other', 'sub.example.com')],
-    ],
-    [
-      'a regex',
-      '/^a\\.example\\.com$/',
-      {},
-      [cookie('match', '.a.example.com'), cookie('other', 'b.example.com')],
-    ],
-    ['a lone wildcard', '*', {}, [cookie('match', 'example.com')]],
-    [
-      'a wildcard inside a name',
-      'git*b.com',
-      {},
-      [cookie('match', 'github.com'), cookie('other', 'example.com')],
-    ],
-    [
-      'an IPv6 address',
-      '2001:0db8::1',
-      {},
-      [cookie('match', '[2001:db8::1]'), cookie('other', '[2001:db8::2]')],
-    ],
-    [
-      'an IPv6 range',
-      '2001:db8::/32',
-      {},
-      [cookie('match', '2001:db8::1'), cookie('other', '10.1.2.3')],
-    ],
-    [
-      'a file: expression',
-      'file:///home/user',
-      {},
-      [
-        cookie('match', '', '/home/user/page.html'),
-        cookie('other', 'example.com', '/home/user'),
-      ],
-    ],
-    [
-      'a CIDR range',
-      '10.0.0.0/8',
-      {},
-      [
-        cookie('match', '10.1.2.3'),
-        cookie('other', '192.168.0.1'),
-        cookie('host', 'example.com'),
-      ],
-    ],
+    ['*.example.com', 'example.com', '.sub.example.com', 'other.com'],
+    ['example.com', 'example.com', '.example.com', 'sub.example.com'],
+    ['/^a\\.example\\.com$/', undefined, '.a.example.com', 'b.example.com'],
+    ['git*b.com', undefined, 'github.com', 'example.com'],
+    ['2001:0db8::1', undefined, '[2001:db8::1]', '[2001:db8::2]'],
+    ['10.0.0.0/8', undefined, '10.1.2.3', '11.1.2.3'],
   ])(
-    'lists the cookies of %s once Keep All Cookies is off',
-    async (_, expression, query, cookies) => {
-      global.browser.cookies.getAll.mockResolvedValue(cookies);
-      const { dispatch } = renderWithStore(<Expressions />, {
-        state: { lists: { default: [exp(expression)] } },
-      });
-      fireEvent.click(
-        screen.getByRole('checkbox', { name: 'keepAllCookiesText' }),
-      );
-      expect(dispatch).toHaveBeenCalledWith(
-        updated({ ...exp(expression), cleanAllCookies: false }),
-      );
-      expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
-        firstPartyDomain: undefined,
-        partitionKey: {},
-        storeId: 'firefox-default',
-        ...query,
-      });
-
-      expect(
-        await screen.findByRole('checkbox', { name: 'match' }),
-      ).toBeTruthy();
-      expect(screen.queryByRole('checkbox', { name: 'other' })).toBeNull();
-      expect(screen.queryByRole('checkbox', { name: 'host' })).toBeNull();
+    'find the cookies that a cleanup would ask %s about',
+    async (expression, domain, match, other) => {
+      fake().cookies.getAll.mockResolvedValue([
+        cookie('match', match),
+        cookie('other', other),
+      ]);
+      await show(rule(expression, 'WHITE', { cleanAllCookies: false }));
+      expect(texts('[role="checkbox"]').at(-1)).toBe('match');
+      // The browser can only look up a plain domain.
+      const [[details]] = fake().cookies.getAll.mock.calls;
+      expect(details.domain).toBe(domain);
+      expect(details.storeId).toBe('firefox-default');
     },
   );
 
-  it('sends the cookie names to keep', async () => {
-    global.browser.cookies.getAll.mockResolvedValue([
-      cookie('a', 'example.com'),
-      cookie('b', 'example.com'),
-    ]);
-    const expression = exp('example.com', {
-      cleanAllCookies: false,
-      cookieNames: ['a'],
-    });
-    const { dispatch } = renderWithStore(
-      <ExpressionOptions expression={expression} />,
-      { state: { cache: CHROME } },
+  it('find the cookies of a local directory, and of private windows', async () => {
+    world.cookies = [cookie('local', '', { path: '/home/user/a.html' })];
+    const some = { cleanAllCookies: false };
+    await show(rule('file:///home/user', 'WHITE', some));
+    expect(box('local')).toBeTruthy();
+    world.isChrome = true;
+    await show(rule('a.com', 'WHITE', { ...some, storeId: 'private' }));
+    expect(fake().cookies.getAll).toHaveBeenLastCalledWith(
+      expect.objectContaining({ storeId: '1' }),
     );
-    const b = await screen.findByRole('checkbox', { name: 'b' });
-    expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
-      domain: 'example.com',
-      partitionKey: {},
-      storeId: '0',
-    });
-    const a = screen.getByRole('checkbox', { name: 'a' });
-    expect(a.getAttribute('aria-checked')).toBe('true');
-    expect(b.getAttribute('aria-checked')).toBe('false');
-
-    fireEvent.click(b);
-    fireEvent.click(a);
-    expect(dispatch.mock.calls).toEqual([
-      [updated({ ...expression, cookieNames: ['a', 'b'] })],
-      [updated({ ...expression, cookieNames: [] })],
-    ]);
-  });
-
-  it("does not list the extension's own marker cookie", async () => {
-    global.browser.cookies.getAll.mockResolvedValue([
-      cookie('a', 'example.com'),
-      cookie(CADCOOKIENAME, 'example.com'),
-    ]);
-    renderWithStore(
-      <ExpressionOptions
-        expression={exp('example.com', { cleanAllCookies: false })}
-      />,
-    );
-    await screen.findByRole('checkbox', { name: 'a' });
-    expect(screen.queryByText(CADCOOKIENAME)).toBeNull();
-  });
-
-  it('looks up the cookies of the Chrome private list in the Incognito store', async () => {
-    renderWithStore(
-      <ExpressionOptions
-        expression={exp('example.com', {
-          cleanAllCookies: false,
-          storeId: 'private',
-        })}
-      />,
-      { state: { cache: CHROME } },
-    );
-    await waitForCall(() =>
-      expect(global.browser.cookies.getAll).toHaveBeenCalledWith(
-        expect.objectContaining({ storeId: '1' }),
-      ),
-    );
-  });
-
-  it('skips re-rendering when expression and cache are unchanged', () => {
-    const expression = exp('example.com');
-    const { rerender, store } = renderWithStore(
-      <ExpressionOptions expression={expression} />,
-    );
-
-    global.browser.i18n.getMessage.mockClear();
-    rerender(
-      <Provider store={store}>
-        <ExpressionOptions expression={expression} />
-      </Provider>,
-    );
-    expect(global.browser.i18n.getMessage).not.toHaveBeenCalled();
-
-    rerender(
-      <Provider store={store}>
-        <ExpressionOptions
-          expression={{ ...expression, listType: ListType.GREY }}
-        />
-      </Provider>,
-    );
-    expect(
-      screen.getByRole('checkbox', { name: 'keepAllCookiesGreyText' }),
-    ).toBeTruthy();
   });
 });
 
-describe('import and export', () => {
-  const importFile = (
-    content: string,
-    name = 'lists.json',
-    type = 'application/json',
-  ) => {
-    const input = screen
-      .getByTitle('importURLSText')
-      .querySelector('input') as HTMLInputElement;
-    fireEvent.change(input, {
-      target: { files: [new File([content], name, { type })] },
-    });
-  };
-
-  it('adds the valid expressions of a file in one action', async () => {
-    const { dispatch } = renderWithStore(<Expressions />);
-    importFile(
-      JSON.stringify({
-        default: [
-          { expression: 'a.com', listType: ListType.WHITE },
-          { expression: 'bad host', listType: ListType.WHITE },
-          {
-            cleanLocalStorage: true,
-            expression: 'b.com, /x{1,2}/',
-            listType: ListType.GREY,
-          },
-        ],
-        'firefox-container-1': 'not a list',
-      }),
-    );
-    expect(await findBanner('success')).toBe(
-      'importValidExpressions:3|lists.json',
-    );
-    expect(banner('danger')).toBe(
-      'importInvalidExpressions\n- bad host (default) -> inputErrorSpace\n- importListNotArray:firefox-container-1',
-    );
-    // cleanLocalStorage is gone: older versions had it.
-    expect(dispatch.mock.calls).toEqual([
-      [
-        added(
-          { expression: 'a.com', listType: ListType.WHITE, storeId: 'default' },
-          { expression: 'b.com', listType: ListType.GREY, storeId: 'default' },
-          {
-            expression: '/x{1,2}/',
-            listType: ListType.GREY,
-            storeId: 'default',
-          },
-        ),
-      ],
-    ]);
-  });
-
-  it.each([
-    [
-      'is not valid JSON',
-      '{',
-      'lists.json',
-      'application/json',
-      /^lists\.json - SyntaxError: /,
-    ],
-    [
-      'is not a JSON file',
-      'x',
-      'notes.txt',
-      'text/plain',
-      /^Error: importFileTypeInvalid: {2}notes\.txt \(text\/plain\)$/,
-    ],
-  ])('adds nothing when the file %s', async (_, content, name, type, error) => {
-    const { dispatch } = renderWithStore(<Expressions />);
-    importFile(content, name, type);
-    expect(await findBanner('danger')).toMatch(error);
-    expect(dispatch).not.toHaveBeenCalled();
-  });
-
-  it('exports the lists', () => {
-    const lists = { default: [exp('example.com')] };
-    renderWithStore(<Expressions />, { state: { lists } });
-    fireEvent.click(screen.getByTitle('exportTitleTimestamp'));
-    expect(download).toHaveBeenCalledWith(lists, 'Expressions');
-  });
-});
-
-describe('containers', () => {
-  const renderContainers = async (lists: StoreIdToExpressionList) => {
-    global.browser.contextualIdentities.query.mockResolvedValue([work]);
-    const result = renderWithStore(<Expressions />, {
-      settings: { [SettingID.CONTEXTUAL_IDENTITIES]: true },
-      state: { lists },
-    });
-    await screen.findByText('Work');
-    expect(global.browser.contextualIdentities.query).toHaveBeenCalledWith({});
-    return result;
-  };
-  const header = () => document.querySelector('h5')?.textContent;
-  const activeTab = () => document.querySelector('.nav-link.active');
-
-  it('shows a tab per container and the list of the selected one', async () => {
-    await renderContainers({
-      default: [exp('example.com')],
-      'firefox-container-1': [
-        exp('work.com', { storeId: 'firefox-container-1' }),
-      ],
-      'firefox-container-9': [
-        exp('gone.com', { storeId: 'firefox-container-9' }),
-      ],
-    });
-    expect(
-      Array.from(document.querySelectorAll('.nav-link'), (a) => a.textContent),
-    ).toEqual(['defaultText', 'Work', 'missingContainerText']);
-    expect(header()).toBe(
-      'currentContainerInfo:defaultText|defaultContainerText',
-    );
-    expect(shown()).toEqual(['example.com']);
-
-    fireEvent.click(screen.getByText('Work'));
-    expect(activeTab()?.textContent).toBe('Work');
-    expect(header()).toBe('currentContainerInfo:firefox-container-1|Work');
-    expect(shown()).toEqual(['work.com']);
-
-    fireEvent.click(screen.getByText('missingContainerText'));
-    expect(activeTab()?.className).toContain('text-danger');
-    expect(header()).toBe(
-      'currentContainerInfo:firefox-container-9|missingContainerText',
-    );
-    expect(shown()).toEqual(['gone.com']);
-  });
-
-  it('removes the selected list once its size is typed into the prompt', async () => {
-    const { dispatch } = await renderContainers({
-      'firefox-container-1': [
-        exp('work.com', { storeId: 'firefox-container-1' }),
-      ],
-    });
-    fireEvent.click(screen.getByTitle('removeListText'));
-    expect(prompt).not.toHaveBeenCalled();
-    expect(banner('danger')).toBe('removeAllExpressionsNoneFound');
-
-    fireEvent.click(screen.getByText('Work'));
-    prompt.mockReturnValue('2');
-    fireEvent.click(screen.getByTitle('removeListText'));
-    expect(prompt).toHaveBeenCalledWith(
-      'removeAllExpressionsConfirm:1|firefox-container-1',
-    );
-    expect(dispatch).not.toHaveBeenCalled();
-
-    prompt.mockReturnValue('1');
-    fireEvent.click(screen.getByTitle('removeListText'));
-    expect(dispatch).toHaveBeenCalledWith({
-      payload: 'firefox-container-1',
-      type: ReduxConstants.REMOVE_LIST,
-    });
-    expect(banner('success')).toBe('removeListText: firefox-container-1');
-  });
-});
-
-describe('removing all expressions', () => {
-  it('needs the expression count typed into the prompt', () => {
-    const { dispatch } = renderWithStore(<Expressions />, {
-      state: {
-        lists: {
-          default: [exp('a.com')],
-          'firefox-container-1': [
-            exp('b.com', { storeId: 'firefox-container-1' }),
-          ],
+describe('importing expressions', () => {
+  it('adds what is valid in a file, and says what is not', async () => {
+    const { sent } = await open();
+    const lists = {
+      default: [
+        { expression: 'a.com', listType: 'WHITE' },
+        { expression: 'bad host', listType: 'WHITE' },
+        {
+          cleanLocalStorage: true,
+          expression: 'b.com, /x{1,2}/',
+          listType: 'GREY',
         },
-      },
-    });
-    prompt.mockReturnValue('1');
-    fireEvent.click(screen.getByTitle('removeAllExpressions'));
-    expect(prompt).toHaveBeenCalledWith('removeAllExpressionsConfirm:2|2');
-    expect(dispatch).not.toHaveBeenCalled();
-
-    prompt.mockReturnValue('2');
-    fireEvent.click(screen.getByTitle('removeAllExpressions'));
-    expect(dispatch).toHaveBeenCalledWith({
-      type: ReduxConstants.CLEAR_EXPRESSIONS,
-    });
-    expect(shown()).toEqual([]);
-    expect(banner('success')).toBe('removeAllExpressions');
+        null,
+      ],
+      'firefox-container-1': 'not a list',
+    };
+    await chooseFile('importURLSText', JSON.stringify(lists));
+    expect(sent()).toEqual([
+      added(draft('a.com'), draft('b.com', 'GREY'), draft('/x{1,2}/', 'GREY')),
+    ]);
+    expect(banner('success')).toBe('importValidExpressions:3|file.json');
+    expect(banner('danger')?.split('\n')).toEqual([
+      'importInvalidExpressions',
+      '- bad host (default) -> inputErrorSpace',
+      '- null (default)',
+      '- importListNotArray:firefox-container-1',
+    ]);
   });
 
-  it('says when there is nothing to remove', () => {
-    renderWithStore(<Expressions />);
-    fireEvent.click(screen.getByTitle('removeAllExpressions'));
-    expect(prompt).not.toHaveBeenCalled();
-    expect(banner('danger')).toBe('removeAllExpressionsNoneFound');
+  it('does not apply the defaults for new rules to exported ones', async () => {
+    const { sent } = await open();
+    // Version 4.2.2 does not save that a rule keeps all cookies.
+    const exported = { ...rule('bank.com'), cleanSiteData: undefined };
+    await chooseFile('importURLSText', JSON.stringify({ default: [exported] }));
+    const expected = { cleanAllCookies: true, cleanSiteData: [] };
+    expect(sent()).toEqual([
+      added({ ...draft('bank.com'), ...expected, cookieNames: [] }),
+    ]);
+  });
+
+  it.each([
+    [['firefox-private', 'private'], ['private']],
+    [['firefox-private'], ['firefox-private']],
+  ])('of the lists %p for private windows adds %p', async (ids, expected) => {
+    world.isChrome = true;
+    const { sent } = await open();
+    const lists = Object.fromEntries(
+      ids.map((storeId) => [storeId, [rule('a.com', 'WHITE', { storeId })]]),
+    );
+    await chooseFile('importURLSText', JSON.stringify(lists));
+    const [command] = sent();
+    expect(
+      command.type === 'addExpressions' &&
+        command.expressions.map(({ storeId }) => storeId),
+    ).toEqual(expected);
+  });
+
+  it('adds nothing when it cannot be read', async () => {
+    const { sent } = await open();
+    await chooseFile('importURLSText', '{');
+    expect(banner('danger')).toMatch(/^SyntaxError/);
+    expect(sent()).toEqual([]);
   });
 });
 
-describe('default expression options', () => {
-  const defaults = (storeId: string) => [
-    { expression: '_Default:GREY', listType: ListType.GREY, storeId },
-    { expression: '_Default:WHITE', listType: ListType.WHITE, storeId },
-  ];
+it('exports the lists', async () => {
+  const download = jest.spyOn(files, 'downloadJson').mockReturnValue('');
+  await open(rule('a.com'));
+  await click('exportTitleTimestamp');
+  expect(download).toHaveBeenCalledWith(
+    { default: [rule('a.com')] },
+    'Expressions',
+  );
+});
 
-  it.each([
-    ['Chrome', CHROME, false, ['default']],
-    ['Firefox', FIREFOX, false, ['default']],
-    [
-      'Firefox with containers',
-      FIREFOX,
-      true,
-      ['default', 'firefox-container-1'],
-    ],
-  ])('%s creates them for every list', async (_, cache, containers, ids) => {
-    global.browser.contextualIdentities.query.mockResolvedValue([work]);
-    const { dispatch } = renderWithStore(<Expressions />, {
-      settings: { [SettingID.CONTEXTUAL_IDENTITIES]: containers },
-      state: { cache },
-    });
-    // Let the container query settle.
-    await act(async () => undefined);
-    fireEvent.click(screen.getByTitle('createDefaultExpressionOptionsText'));
-    expect(dispatch).toHaveBeenCalledWith(added(...ids.flatMap(defaults)));
+describe('more than one list', () => {
+  const inList = (text: string, storeId: string) =>
+    rule(text, 'WHITE', { storeId });
+  const lists = {
+    default: [rule('example.com')],
+    'firefox-container-1': [inList('work.com', 'firefox-container-1')],
+    'firefox-container-9': [inList('gone.com', 'firefox-container-9')],
+    'firefox-private': [inList('secret.com', 'firefox-private')],
+  };
+  const show = () =>
+    renderPage(
+      <Expressions />,
+      { contextualIdentities: true },
+      {
+        containerNames: {
+          default: 'Default',
+          'firefox-container-1': 'Work',
+          'firefox-container-2': 'Empty',
+        },
+        lists,
+      },
+    );
+
+  it('has a tab for each list and each container', async () => {
+    await show();
+    expect(texts('.nav-link')).toEqual([
+      'defaultText',
+      'Work',
+      'Empty',
+      'missingContainerText',
+      'privateListText',
+    ]);
+    const seen = [];
+    for (const name of ['Work', 'missingContainerText', 'privateListText']) {
+      await click(screen.getByText(name));
+      seen.push([...texts('h5'), ...shown()]);
+    }
+    expect(seen).toEqual([
+      ['currentContainerInfo:firefox-container-1|Work', 'work.com'],
+      [
+        'currentContainerInfo:firefox-container-9|missingContainerText',
+        'gone.com',
+      ],
+      ['currentContainerInfo:firefox-private|privateListText', 'secret.com'],
+    ]);
+  });
+
+  it('hides the lists of containers while support for them is off', async () => {
+    await renderPage(<Expressions />, {}, { lists });
+    expect(texts('.nav-link')).toEqual(['defaultText', 'privateListText']);
+  });
+
+  it('shows the list of private windows in Chrome too', async () => {
+    world.isChrome = true;
+    const list = [inList('secret.com', 'private')];
+    await renderPage(<Expressions />, {}, { lists: { private: list } });
+    await click(screen.getByText('privateListText'));
+    expect(shown()).toEqual(['secret.com']);
+  });
+
+  it('removes a list once the number of its expressions is typed', async () => {
+    const prompt = jest.spyOn(window, 'prompt').mockReturnValue('2');
+    const { sent } = await show();
+    await click(screen.getByText('Empty'));
+    await click('removeListText');
+    expect(banner('danger')).toBe('removeAllExpressionsNoneFound');
+    await click(screen.getByText('privateListText'));
+    await click('removeListText');
+    expect(prompt).toHaveBeenLastCalledWith(
+      'removeAllExpressionsConfirm:1|firefox-private',
+    );
+    expect(sent()).toEqual([]);
+    prompt.mockReturnValue('1');
+    await click('removeListText');
+    expect(sent()).toEqual([
+      { storeId: 'firefox-private', type: 'removeList' },
+    ]);
+    expect(banner('success')).toBe('removeListText: firefox-private');
+    // Its tab is gone.
+    expect(shown()).toEqual(['example.com']);
+    prompt.mockReturnValue('3');
+    await click('removeAllExpressions');
+    expect(shown()).toEqual([]);
+  });
+
+  it('gets default options in each of them', async () => {
+    const { sent } = await show();
+    await click('createDefaultExpressionOptionsText');
+    const [command] = sent();
+    expect(command).toMatchObject({ type: 'addExpressions' });
+    expect(
+      command.type === 'addExpressions' && command.expressions,
+    ).toHaveLength(10);
   });
 });

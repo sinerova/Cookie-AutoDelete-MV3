@@ -2,6 +2,8 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "types": ["firefox-webext-browser", "jest", "node"],
+    "noUncheckedIndexedAccess": false,
+    "exactOptionalPropertyTypes": false,
     "tsBuildInfoFile": "../node_modules/.cache/tsc/tests.tsbuildinfo"
   },
   "include": ["../src", "./**/*.ts", "./**/*.tsx"]

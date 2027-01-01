@@ -24,7 +24,9 @@ body {
 Add transition to containers so they can push in and out.
 */
 
-.layout, .menu, .menu-link {
+.layout,
+.menu,
+.menu-link {
   transition: all 0.2s ease-out;
 }
 
@@ -108,7 +110,8 @@ small screens.
   z-index: 10;
 }
 
-.menu-link:hover, .menu-link:focus {
+.menu-link:hover,
+.menu-link:focus {
   background: #000;
 }
 
@@ -117,7 +120,6 @@ small screens.
 }
 
 /* -- Responsive Styles (Media Queries) ------------------------------------- */
-
 
 /*
 Hides the menu at `48em`, but modify this based on your app's needs
@@ -163,11 +165,21 @@ Hides the menu at `48em`, but modify this based on your app's needs
   }
 }
 
-/* Dark mode: body text uses the Bootstrap dark palette and the dark sidebar gets an edge. */
+/*
+Dark mode: body text uses the Bootstrap dark palette and the dark sidebar gets an edge.
+The edge is a shadow, which takes no space, so the layout is the same as in light mode.
+A closed menu is just outside the window, where the shadow would still show.
+*/
 [data-bs-theme='dark'] body {
   color: var(--bs-body-color);
 }
 
-[data-bs-theme='dark'] .menu {
-  border-right: 1px solid var(--bs-border-color);
+[data-bs-theme='dark'] .layout.active .menu {
+  box-shadow: 1px 0 var(--bs-border-color);
+}
+
+@media (min-width: 1024px) {
+  [data-bs-theme='dark'] .menu {
+    box-shadow: 1px 0 var(--bs-border-color);
+  }
 }

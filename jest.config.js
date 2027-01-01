@@ -1,7 +1,7 @@
 /** @type {import('jest').Config} */
 module.exports = {
   cacheDirectory: '<rootDir>/node_modules/.cache/jest',
-  clearMocks: true,
+  restoreMocks: true,
   // Coverage is collected by `npm test` (--coverage), not by a plain `npx jest <spec>`:
   // it instruments every file in src/, however few specs run.
   collectCoverageFrom: ['src/**/*.{ts,tsx}'],
@@ -12,7 +12,7 @@ module.exports = {
   // TypeScript and jsdom. On this suite more workers cost CPU and memory, not time.
   maxWorkers: 2,
   moduleFileExtensions: ['ts', 'tsx', 'js', 'json'],
-  setupFilesAfterEnv: ['<rootDir>/__tests__/setup.js'],
+  setupFilesAfterEnv: ['<rootDir>/__tests__/setup.ts'],
   // Only these hold modules and tests. Keeps Jest out of dist/ while a build rewrites it.
   roots: ['<rootDir>/src', '<rootDir>/__tests__'],
   testEnvironment: 'node',

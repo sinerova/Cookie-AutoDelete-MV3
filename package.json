@@ -18,12 +18,10 @@
     "bootstrap": "^5.3.9",
     "ipaddr.js": "^2.5.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-redux": "^9.3.2",
-    "redux": "^5.0.1",
-    "redux-thunk": "^3.1.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint-react/eslint-plugin": "^5.30.9",
     "@eslint/js": "^10.0.0",
     "@testing-library/dom": "^10.4.2",
@@ -41,7 +39,7 @@
     "globals": "^17.15.1",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
-    "jest-when": "^4.0.3",
+    "knip": "^6.56.2",
     "prettier": "^3.10.3",
     "purgecss": "^9.1.0",
     "ts-jest": "^29.4.15",
@@ -53,16 +51,18 @@
     "build": "npm run typecheck && node tools/build.mjs --zip",
     "compile": "node tools/build.mjs",
     "zip": "node tools/build.mjs --zip",
+    "zip:lint": "node tools/build.mjs --zip && web-ext lint --source-dir dist/firefox",
     "dev": "node tools/build.mjs --watch",
     "analyze": "node tools/build.mjs --analyze",
     "typecheck": "node tools/run-parallel.mjs typecheck:src typecheck:tests",
     "typecheck:src": "tsc --noEmit",
     "typecheck:tests": "tsc --noEmit -p __tests__",
+    "deadcode": "knip",
     "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "format": "prettier --write .",
     "format:check": "prettier --check --cache src __tests__ tools eslint.config.mjs jest.config.js",
     "test": "jest --coverage",
-    "test-all": "node tools/run-parallel.mjs typecheck:src typecheck:tests format:check lint test"
+    "test-all": "node tools/run-parallel.mjs typecheck:src typecheck:tests format:check lint deadcode test"
   },
   "repository": {
     "type": "git",
@@ -79,5 +79,21 @@
   "bugs": {
     "url": "https://github.com/sinerova/Cookie-AutoDelete-MV3/issues"
   },
-  "homepage": "https://github.com/sinerova/Cookie-AutoDelete-MV3#readme"
+  "homepage": "https://github.com/sinerova/Cookie-AutoDelete-MV3#readme",
+  "knip": {
+    "entry": [
+      "src/background.ts",
+      "src/browser-shim.ts",
+      "src/ui/{popup,settings}/index.tsx",
+      "__tests__/**/*.spec.{ts,tsx}"
+    ],
+    "project": [
+      "src/**/*.{ts,tsx}",
+      "__tests__/**/*.{ts,tsx}",
+      "tools/**/*.mjs"
+    ],
+    "ignoreDependencies": [
+      "bootstrap"
+    ]
+  }
 }

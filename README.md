@@ -104,7 +104,7 @@ npm run build      # typecheck, production build, and the zips and .xpi in build
 
 To try a build, load `dist/chrome` as an unpacked extension in Chrome, or `dist/firefox/manifest.json` at `about:debugging` in Firefox.
 
-The source is TypeScript, React 19 and Redux 5, bundled with esbuild (`tools/build.mjs`). The background keeps its Redux store in `storage.local` and shares it with the popup and settings pages over a port. Details for contributors, including the background lifecycle and how to add a setting, are in [`CLAUDE.md`](CLAUDE.md).
+The source is TypeScript and React 19, bundled with esbuild (`tools/build.mjs`). The background keeps its state in `storage.local` and shares it with the popup and settings pages over a port. Details for contributors, including the background lifecycle and how to add a setting, are in [`CLAUDE.md`](CLAUDE.md).
 
 Edit only `extension/_locales/en/messages.json` for text. The other languages are synced from [Crowdin](https://crowdin.com/project/cookie-autodelete).
 
