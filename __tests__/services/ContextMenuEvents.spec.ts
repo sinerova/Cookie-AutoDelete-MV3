@@ -17,7 +17,6 @@ import * as Actions from '../../src/redux/Actions';
 import * as CleanupService from '../../src/services/CleanupService';
 import ContextMenuEvents from '../../src/services/ContextMenuEvents';
 import * as Lib from '../../src/services/Libs';
-import { ListType, SettingID, SiteDataType } from '../../src/typings/Enums';
 import { addCache, changeSetting, resetSettings, sampleTab } from './fixtures';
 
 const spyActions: JestSpyObject = global.generateSpies(Actions);
@@ -83,12 +82,12 @@ describe('ContextMenuEvents', () => {
       global.browser.contextMenus = jestContextMenus;
     });
     it('should do nothing if contextMenus setting is disabled', () => {
-      changeSetting(SettingID.CONTEXT_MENUS, false);
+      changeSetting('contextMenus', false);
       ContextMenuEvents.menuInit();
       expect(global.browser.contextMenus.create).not.toHaveBeenCalled();
     });
     it('should give every menu item an id (required by non-persistent backgrounds)', () => {
-      changeSetting(SettingID.CONTEXT_MENUS, true);
+      changeSetting('contextMenus', true);
       ContextMenuEvents.menuInit();
       const ids = global.browser.contextMenus.create.mock.calls.map(
         ([props]: [{ id?: string }]) => props.id,
@@ -106,13 +105,13 @@ describe('ContextMenuEvents', () => {
       global.browser.contextMenus = jestContextMenus;
     });
     it('should remove existing menus before creating them again', async () => {
-      changeSetting(SettingID.CONTEXT_MENUS, true);
+      changeSetting('contextMenus', true);
       await ContextMenuEvents.menuRebuild();
       expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
       expect(global.browser.contextMenus.create).toHaveBeenCalledTimes(34);
     });
     it('should only remove menus if the setting is disabled', async () => {
-      changeSetting(SettingID.CONTEXT_MENUS, false);
+      changeSetting('contextMenus', false);
       await ContextMenuEvents.menuRebuild();
       expect(global.browser.contextMenus.removeAll).toHaveBeenCalledTimes(1);
       expect(global.browser.contextMenus.create).not.toHaveBeenCalled();
@@ -161,7 +160,7 @@ describe('ContextMenuEvents', () => {
         .mockResolvedValue(true as never);
     });
     it('should show warning through cadLog if menuId given is unknown', () => {
-      changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting('debugMode', true);
       ContextMenuEvents.onContextMenuClicked(defaultOnClickData, sampleTab);
       expect(
         spyLib.cadLog.mock.calls[1][0].msg.indexOf('unknown menu id'),
@@ -259,25 +258,26 @@ describe('ContextMenuEvents', () => {
         spyCleanupService.clearLocalStorageForThisDomain,
       ).toHaveBeenCalledTimes(1);
     });
-    it.each([
-      SiteDataType.CACHE,
-      SiteDataType.INDEXEDDB,
-      SiteDataType.SERVICEWORKERS,
-    ])('Trigger Clear %s For This Domain', (siteData) => {
-      ContextMenuEvents.onContextMenuClicked(
-        {
-          ...defaultOnClickData,
-          menuItemId: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}${siteData}`,
-        },
-        sampleTab,
-      );
-      expect(spyCleanupService.clearSiteDataForThisDomain).toHaveBeenCalledWith(
-        expect.any(Object),
-        siteData,
-        expect.any(String),
-        sampleTab,
-      );
-    });
+    it.each(['Cache', 'IndexedDB', 'ServiceWorkers'])(
+      'Trigger Clear %s For This Domain',
+      (siteData) => {
+        ContextMenuEvents.onContextMenuClicked(
+          {
+            ...defaultOnClickData,
+            menuItemId: `${ContextMenuEvents.MenuID.MANUAL_CLEAN_SITEDATA}${siteData}`,
+          },
+          sampleTab,
+        );
+        expect(
+          spyCleanupService.clearSiteDataForThisDomain,
+        ).toHaveBeenCalledWith(
+          expect.any(Object),
+          siteData,
+          expect.any(String),
+          sampleTab,
+        );
+      },
+    );
     it('should clean nothing for an unknown type of site data', () => {
       ContextMenuEvents.onContextMenuClicked(
         {
@@ -313,7 +313,7 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         'link.cad',
-        ListType.GREY,
+        'GREY',
         'firefox-default',
       );
     });
@@ -327,7 +327,7 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         '*.link.cad',
-        ListType.WHITE,
+        'WHITE',
         'firefox-default',
       );
     });
@@ -342,7 +342,7 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         'page.cad',
-        ListType.WHITE,
+        'WHITE',
         'firefox-default',
       );
     });
@@ -356,13 +356,13 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         '*.page.cad',
-        ListType.GREY,
+        'GREY',
         'firefox-default',
       );
     });
     // Add Expression via Selected Text
     it('Trigger SELECT_ADD_GREY_DOMAIN and contextualIdentities was enabled', () => {
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
+      changeSetting('contextualIdentities', true);
       addCache('firefox-container-1', 'Personal');
       ContextMenuEvents.onContextMenuClicked(
         {
@@ -373,17 +373,17 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         'selectedText',
-        ListType.GREY,
+        'GREY',
         'firefox-container-1',
       );
       // The notification names the container from the cache.
       expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
         'addNewExpressionNotification',
-        ['selectedText', ListType.GREY, 'firefox-container-1 (Personal)'],
+        ['selectedText', 'GREY', 'firefox-container-1 (Personal)'],
       );
     });
     it('Trigger SELECT_ADD_GREY_DOMAIN and contextualIdentities was enabled with no matching container', () => {
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
+      changeSetting('contextualIdentities', true);
       ContextMenuEvents.onContextMenuClicked(
         {
           ...sampleClickText,
@@ -393,13 +393,13 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         'selectedText',
-        ListType.GREY,
+        'GREY',
         'firefox-container-2',
       );
       // No container name in the cache, so none in the notification.
       expect(global.browser.i18n.getMessage).toHaveBeenCalledWith(
         'addNewExpressionNotification',
-        ['selectedText', ListType.GREY, 'firefox-container-2'],
+        ['selectedText', 'GREY', 'firefox-container-2'],
       );
     });
     it('Trigger SELECT_ADD_WHITE_SUBS', () => {
@@ -412,7 +412,7 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         '*.selectedText',
-        ListType.WHITE,
+        'WHITE',
         'firefox-default',
       );
     });
@@ -452,7 +452,7 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         '*.selectedText',
-        ListType.WHITE,
+        'WHITE',
         '0',
       );
     });
@@ -467,7 +467,7 @@ describe('ContextMenuEvents', () => {
       );
       expect(TestContextMenuEvents.spyAddNewExpression).toHaveBeenCalledWith(
         '*.',
-        ListType.WHITE,
+        'WHITE',
         '0',
       );
       expect(spyActions.addExpression).not.toHaveBeenCalled();
@@ -483,7 +483,7 @@ describe('ContextMenuEvents', () => {
         sampleTab,
       );
       expect(spyActions.updateSetting).toHaveBeenCalledWith({
-        name: SettingID.ACTIVE_MODE,
+        name: 'activeMode',
         value: true,
       });
     });

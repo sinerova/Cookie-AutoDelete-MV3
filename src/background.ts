@@ -37,8 +37,6 @@ import {
   rememberSite,
   restoreVisitedSites,
 } from './services/VisitedSites';
-import { browserName, SettingID } from './typings/Enums';
-import { ReduxConstants } from './typings/ReduxConstants';
 
 /**
  * Manifest V3 lifecycle: the background (service worker / event page) can be
@@ -127,12 +125,12 @@ const startSessionCache = async (store: AppStore) => {
   browser.action.setTitle({
     title: `${mf.name} ${mf.version} [STARTING UP...] (0)`,
   });
-  store.dispatch({ type: ReduxConstants.ON_STARTUP });
+  store.dispatch({ type: 'ON_STARTUP' });
   const cacheEntries: Record<string, unknown> = {
     browserDetect: detectBrowser(),
   };
   const [browserInfo, platformInfo] = await Promise.all([
-    detectBrowser() === browserName.Firefox
+    detectBrowser() === 'Firefox'
       ? browser.runtime.getBrowserInfo()
       : undefined,
     browser.runtime.getPlatformInfo(),
@@ -147,7 +145,7 @@ const startSessionCache = async (store: AppStore) => {
   cacheEntries.platformOs = platformInfo.os;
   store.dispatch({
     payload: cacheEntries,
-    type: ReduxConstants.ADD_CACHE,
+    type: 'ADD_CACHE',
   });
 };
 
@@ -156,9 +154,7 @@ const startSessionUI = async (store: AppStore) => {
   store.dispatch(validateSettings());
   // Icon, menus, and container names are rebuilt once per session, never per wake-up.
   await Promise.all([
-    setGlobalIcon(
-      getSetting(store.getState(), SettingID.ACTIVE_MODE) as boolean,
-    ),
+    setGlobalIcon(getSetting(store.getState(), 'activeMode') as boolean),
     ContextMenuEvents.menuRebuild(),
     ContextualIdentitiesEvents.init(),
   ]);
@@ -221,7 +217,7 @@ const initialize = async (): Promise<AppStore> => {
       msg: `background.initialize has been executed (new session: ${isNewSession})`,
       type: 'info',
     },
-    getSetting(store.getState(), SettingID.DEBUG_MODE) as boolean,
+    getSetting(store.getState(), 'debugMode') as boolean,
   );
   return store;
 };
@@ -246,9 +242,9 @@ const gated =
 
 const onBrowserStartup = async () => {
   const state = appStore.getState();
-  if (getSetting(state, SettingID.ACTIVE_MODE)) {
-    const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
-    if (!getSetting(state, SettingID.ENABLE_GREYLIST)) {
+  if (getSetting(state, 'activeMode')) {
+    const debug = getSetting(state, 'debugMode') as boolean;
+    if (!getSetting(state, 'enableGreyListCleanup')) {
       cadLog(
         {
           msg: 'GreyList Cleanup setting is disabled.  Not cleaning cookies on startup.',
@@ -272,7 +268,10 @@ const onBrowserStartup = async () => {
       await appStore.dispatch(
         cookieCleanup({
           greyCleanup: true,
-          ignoreOpenTabs: getSetting(state, SettingID.CLEAN_OPEN_TABS_STARTUP),
+          ignoreOpenTabs: getSetting(
+            state,
+            'cleanCookiesFromOpenTabsOnStartup',
+          ),
         }),
       );
     }
@@ -287,7 +286,7 @@ const onInstalled = async (details: browser.runtime._OnInstalledDetails) => {
       await browser.runtime.openOptionsPage();
       break;
     case 'update':
-      if (getSetting(appStore.getState(), SettingID.ENABLE_NEW_POPUP)) {
+      if (getSetting(appStore.getState(), 'enableNewVersionPopup')) {
         await browser.runtime.openOptionsPage();
       }
       break;
@@ -322,7 +321,7 @@ const handleTabUpdated = (
   TabEvents.onTabDiscarded(tabId, changeInfo, tab);
   TabEvents.onTabUpdate(tabId, changeInfo, tab);
 };
-if (detectBrowser() === browserName.Firefox) {
+if (detectBrowser() === 'Firefox') {
   browser.tabs.onUpdated.addListener(gated(handleTabUpdated), {
     properties: [...TAB_UPDATE_PROPERTIES],
   });

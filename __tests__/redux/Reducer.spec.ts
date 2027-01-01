@@ -20,18 +20,12 @@ import {
   lists,
   settings,
 } from '../../src/redux/Reducers';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import { initialState } from '../../src/redux/State';
-import {
-  ListType,
-  SettingID,
-  SiteDataType,
-  browserName,
-} from '../../src/typings/Enums';
+import type { ListType } from '../../src/typings/Enums';
 
 const mockExpression: Expression = {
   expression: '',
-  listType: ListType.WHITE,
+  listType: 'WHITE',
   storeId: 'default',
 };
 
@@ -60,14 +54,14 @@ describe('Reducer', () => {
     it('should be removed', () => {
       const result = activityLog(state, {
         payload: log1,
-        type: ReduxConstants.REMOVE_ACTIVITY_LOG,
+        type: 'REMOVE_ACTIVITY_LOG',
       });
       expect(result.length).toBe(0);
     });
 
     it('should be removed when clearing logs', () => {
       const result = activityLog(state, {
-        type: ReduxConstants.CLEAR_ACTIVITY_LOG,
+        type: 'CLEAR_ACTIVITY_LOG',
       });
       expect(result).toHaveLength(0);
     });
@@ -75,7 +69,7 @@ describe('Reducer', () => {
     it('should be added to the front', () => {
       const result = activityLog(state, {
         payload: log2,
-        type: ReduxConstants.ADD_ACTIVITY_LOG,
+        type: 'ADD_ACTIVITY_LOG',
       });
       expect(result).toEqual([log2, log1]);
     });
@@ -86,12 +80,12 @@ describe('Reducer', () => {
           ...log2,
           storeIds: {},
         },
-        type: ReduxConstants.ADD_ACTIVITY_LOG,
+        type: 'ADD_ACTIVITY_LOG',
       });
       expect(result).toEqual([log1]);
     });
     it('should return empty array on RESET_ALL', () => {
-      const result = activityLog(state, { type: ReduxConstants.RESET_ALL });
+      const result = activityLog(state, { type: 'RESET_ALL' });
       expect(result).toHaveLength(0);
     });
   });
@@ -100,20 +94,20 @@ describe('Reducer', () => {
 
     it('should return 0 through RESET_COOKIE_DELETED_COUNTER', () => {
       const newState = cookieDeletedCounterTotal(state, {
-        type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER,
+        type: 'RESET_COOKIE_DELETED_COUNTER',
       });
       expect(newState).toBe(0);
     });
     it('should return 0 through RESET_ALL', () => {
       const newState = cookieDeletedCounterTotal(state, {
-        type: ReduxConstants.RESET_ALL,
+        type: 'RESET_ALL',
       });
       expect(newState).toBe(0);
     });
     it('should return 10', () => {
       const newState = cookieDeletedCounterTotal(state, {
         payload: 5,
-        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
+        type: 'INCREMENT_COOKIE_DELETED_COUNTER',
       });
       expect(newState).toBe(10);
     });
@@ -124,26 +118,26 @@ describe('Reducer', () => {
 
     it('should return 0 on RESET_COOKIE_DELETED_COUNTER', () => {
       const newState = cookieDeletedCounterSession(state, {
-        type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER,
+        type: 'RESET_COOKIE_DELETED_COUNTER',
       });
       expect(newState).toBe(0);
     });
     it('should return 0 on RESET_ALL', () => {
       const newState = cookieDeletedCounterSession(state, {
-        type: ReduxConstants.RESET_ALL,
+        type: 'RESET_ALL',
       });
       expect(newState).toBe(0);
     });
     it('should return 0 on start up', () => {
       const newState = cookieDeletedCounterSession(state, {
-        type: ReduxConstants.ON_STARTUP,
+        type: 'ON_STARTUP',
       });
       expect(newState).toBe(0);
     });
     it('should return 10', () => {
       const newState = cookieDeletedCounterSession(state, {
         payload: 5,
-        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
+        type: 'INCREMENT_COOKIE_DELETED_COUNTER',
       });
       expect(newState).toBe(10);
     });
@@ -155,13 +149,13 @@ describe('Reducer', () => {
         {
           expression: 'messenger.com*',
           id: 'SyZbDbC1dW',
-          listType: ListType.WHITE,
+          listType: 'WHITE',
           storeId: 'default',
         },
         {
           expression: 'facebook.com*',
           id: 'B1eWwWRJOb',
-          listType: ListType.GREY,
+          listType: 'GREY',
           storeId: 'default',
         },
       ],
@@ -169,13 +163,13 @@ describe('Reducer', () => {
         {
           expression: 'messenger.com*',
           id: '456',
-          listType: ListType.WHITE,
+          listType: 'WHITE',
           storeId: 'firefox-container-1',
         },
         {
           expression: 'facebook.com*',
           id: '123',
-          listType: ListType.GREY,
+          listType: 'GREY',
           storeId: 'firefox-container-1',
         },
       ],
@@ -183,7 +177,7 @@ describe('Reducer', () => {
         {
           expression: 'remove.me',
           id: '222',
-          listType: ListType.WHITE,
+          listType: 'WHITE',
           storeId: 'firefox-container-2',
         },
       ],
@@ -196,14 +190,14 @@ describe('Reducer', () => {
           payload: {
             ...mockExpression,
             expression: 'youtube.com',
-            listType: ListType.WHITE,
+            listType: 'WHITE',
           },
-          type: ReduxConstants.ADD_EXPRESSION,
+          type: 'ADD_EXPRESSION',
         },
       );
       const newExpression = newState.default[1];
       expect(newExpression).toHaveProperty('expression', 'youtube.com');
-      expect(newExpression).toHaveProperty('listType', ListType.WHITE);
+      expect(newExpression).toHaveProperty('listType', 'WHITE');
       expect(newExpression).toHaveProperty('id');
     });
 
@@ -215,7 +209,7 @@ describe('Reducer', () => {
             id: 'SyZbDbC1dW',
             storeId: 'default',
           },
-          type: ReduxConstants.REMOVE_EXPRESSION,
+          type: 'REMOVE_EXPRESSION',
         },
       );
       expect(newState.default).not.toEqual(
@@ -231,15 +225,15 @@ describe('Reducer', () => {
             ...mockExpression,
             expression: 'github.com',
             id: 'SyZbDbC1dW',
-            listType: ListType.GREY,
+            listType: 'GREY',
           },
-          type: ReduxConstants.UPDATE_EXPRESSION,
+          type: 'UPDATE_EXPRESSION',
         },
       );
 
       const newExpression = newState.default[1];
       expect(newExpression).toHaveProperty('expression', 'github.com');
-      expect(newExpression).toHaveProperty('listType', ListType.GREY);
+      expect(newExpression).toHaveProperty('listType', 'GREY');
       expect(newExpression).toHaveProperty('id');
     });
 
@@ -250,16 +244,16 @@ describe('Reducer', () => {
           payload: {
             expression: 'google.com',
             id: '123',
-            listType: ListType.WHITE,
+            listType: 'WHITE',
             storeId: 'firefox-container-1',
           },
-          type: ReduxConstants.UPDATE_EXPRESSION,
+          type: 'UPDATE_EXPRESSION',
         },
       );
 
       const newExpression = newState['firefox-container-1'][0];
       expect(newExpression).toHaveProperty('expression', 'google.com');
-      expect(newExpression).toHaveProperty('listType', ListType.WHITE);
+      expect(newExpression).toHaveProperty('listType', 'WHITE');
       expect(newExpression).toHaveProperty('id', '123');
     });
 
@@ -271,9 +265,9 @@ describe('Reducer', () => {
             ...mockExpression,
             expression: 'facebook.com*',
             id: 'SyZbDbC1dW',
-            listType: ListType.WHITE,
+            listType: 'WHITE',
           },
-          type: ReduxConstants.UPDATE_EXPRESSION,
+          type: 'UPDATE_EXPRESSION',
         },
       );
       expect(unchanged.default).toEqual(state.default);
@@ -281,7 +275,7 @@ describe('Reducer', () => {
 
     it('should return an empty object if CLEAR_EXPRESSIONS was called.', () => {
       const newState = lists(state, {
-        type: ReduxConstants.CLEAR_EXPRESSIONS,
+        type: 'CLEAR_EXPRESSIONS',
       });
       expect(newState).toEqual({});
     });
@@ -289,7 +283,7 @@ describe('Reducer', () => {
     it('should remove a single list if REMOVE_LIST was called.', () => {
       const newState = lists(state, {
         payload: 'firefox-container-1',
-        type: ReduxConstants.REMOVE_LIST,
+        type: 'REMOVE_LIST',
       });
       expect(Object.keys(newState)).toEqual(
         expect.not.arrayContaining(['firefox-container-1']),
@@ -299,7 +293,7 @@ describe('Reducer', () => {
     it('should not remove anything if REMOVE_LIST was called but with invalid id.', () => {
       const newState = lists(state, {
         payload: 'firefox-container-99',
-        type: ReduxConstants.REMOVE_LIST,
+        type: 'REMOVE_LIST',
       });
       expect(newState).toEqual(state);
     });
@@ -307,7 +301,7 @@ describe('Reducer', () => {
     it('should remove list if last expression entry was removed.', () => {
       const newState = lists(state, {
         payload: state['firefox-container-2'][0],
-        type: ReduxConstants.REMOVE_EXPRESSION,
+        type: 'REMOVE_EXPRESSION',
       });
       expect(Object.keys(newState)).toEqual(
         expect.not.arrayContaining(['firefox-container-2']),
@@ -324,7 +318,7 @@ describe('Reducer', () => {
             ...mockExpression,
             cookieNames: ['test'],
           },
-          type: ReduxConstants.UPDATE_EXPRESSION,
+          type: 'UPDATE_EXPRESSION',
         },
       );
       expect(newState).toEqual(
@@ -339,12 +333,10 @@ describe('Reducer', () => {
             ...mockExpression,
             listType: undefined as unknown as ListType,
           },
-          type: ReduxConstants.UPDATE_EXPRESSION,
+          type: 'UPDATE_EXPRESSION',
         },
       );
-      expect(newState).toEqual(
-        expect.objectContaining({ listType: ListType.WHITE }),
-      );
+      expect(newState).toEqual(expect.objectContaining({ listType: 'WHITE' }));
     });
   });
 
@@ -357,7 +349,7 @@ describe('Reducer', () => {
           cookieNames: [],
           expression: 'kept.com',
           id: 'kept',
-          listType: ListType.GREY,
+          listType: 'GREY',
         },
       ],
       untouched: [
@@ -370,15 +362,15 @@ describe('Reducer', () => {
       ],
     };
     const batch: Expression[] = [
-      { ...mockExpression, expression: 'b.com', listType: ListType.GREY },
+      { ...mockExpression, expression: 'b.com', listType: 'GREY' },
       // Already in the list: the stored one stays.
-      { ...mockExpression, expression: 'kept.com', listType: ListType.WHITE },
+      { ...mockExpression, expression: 'kept.com', listType: 'WHITE' },
       { ...mockExpression, expression: 'a.com' },
       // Twice in the batch: the first one wins.
-      { ...mockExpression, expression: 'b.com', listType: ListType.WHITE },
+      { ...mockExpression, expression: 'b.com', listType: 'WHITE' },
       {
         expression: 'c.com',
-        listType: ListType.GREY,
+        listType: 'GREY',
         storeId: 'firefox-container-1',
       },
     ];
@@ -393,18 +385,17 @@ describe('Reducer', () => {
     it('should give the same lists as one ADD_EXPRESSION per payload', () => {
       const batched = lists(existing, {
         payload: batch,
-        type: ReduxConstants.ADD_EXPRESSIONS,
+        type: 'ADD_EXPRESSIONS',
       });
       const oneByOne = batch.reduce(
-        (state, payload) =>
-          lists(state, { payload, type: ReduxConstants.ADD_EXPRESSION }),
+        (state, payload) => lists(state, { payload, type: 'ADD_EXPRESSION' }),
         existing,
       );
       expect(withoutIds(batched)).toEqual(withoutIds(oneByOne));
       expect(batched.default.map((e) => [e.expression, e.listType])).toEqual([
-        ['a.com', ListType.WHITE],
-        ['b.com', ListType.GREY],
-        ['kept.com', ListType.GREY],
+        ['a.com', 'WHITE'],
+        ['b.com', 'GREY'],
+        ['kept.com', 'GREY'],
       ]);
       expect(batched.default[2]).toBe(existing.default[0]);
       expect(batched['firefox-container-1']).toEqual([
@@ -417,13 +408,13 @@ describe('Reducer', () => {
     });
 
     it('should keep the state when nothing is new', () => {
-      expect(
-        lists(existing, { payload: [], type: ReduxConstants.ADD_EXPRESSIONS }),
-      ).toBe(existing);
+      expect(lists(existing, { payload: [], type: 'ADD_EXPRESSIONS' })).toBe(
+        existing,
+      );
       expect(
         lists(existing, {
           payload: [{ ...mockExpression, expression: 'kept.com' }],
-          type: ReduxConstants.ADD_EXPRESSIONS,
+          type: 'ADD_EXPRESSIONS',
         }),
       ).toBe(existing);
     });
@@ -435,7 +426,7 @@ describe('Reducer', () => {
         payload: {
           ...mockExpression,
         },
-        type: ReduxConstants.ADD_EXPRESSION,
+        type: 'ADD_EXPRESSION',
       });
       expect(newState[0]).toEqual(
         expect.objectContaining({ cleanSiteData: [] }),
@@ -445,16 +436,13 @@ describe('Reducer', () => {
       const newState = expressions([], {
         payload: {
           ...mockExpression,
-          cleanSiteData: [SiteDataType.LOCALSTORAGE, SiteDataType.INDEXEDDB],
+          cleanSiteData: ['LocalStorage', 'IndexedDB'],
         },
-        type: ReduxConstants.ADD_EXPRESSION,
+        type: 'ADD_EXPRESSION',
       });
       expect(newState[0]).toEqual(
         expect.objectContaining({
-          cleanSiteData: expect.arrayContaining([
-            SiteDataType.INDEXEDDB,
-            SiteDataType.LOCALSTORAGE,
-          ]),
+          cleanSiteData: expect.arrayContaining(['IndexedDB', 'LocalStorage']),
         }),
       );
     });
@@ -462,19 +450,19 @@ describe('Reducer', () => {
 
   describe('cache', () => {
     const state = {
-      browserDetect: browserName.Firefox,
+      browserDetect: 'Firefox',
       browserVersion: 123,
     };
     it('should return empty object only if RESET_ALL was triggered', () => {
       const newState = cache(state, {
-        type: ReduxConstants.RESET_ALL,
+        type: 'RESET_ALL',
       });
       expect(newState).toEqual({});
     });
     it('should merge multiple entries in one ADD_CACHE action', () => {
       const newState = cache(state, {
         payload: { a: '1', b: '2' },
-        type: ReduxConstants.ADD_CACHE,
+        type: 'ADD_CACHE',
       });
       expect(newState).toEqual({ ...state, a: '1', b: '2' });
     });
@@ -484,14 +472,14 @@ describe('Reducer', () => {
     it('should update settings accordingly', () => {
       const newState = settings(initialState.settings, {
         payload: {
-          name: SettingID.ACTIVE_MODE,
+          name: 'activeMode',
           value: true,
         },
-        type: ReduxConstants.UPDATE_SETTING,
+        type: 'UPDATE_SETTING',
       });
-      expect(newState[SettingID.ACTIVE_MODE]).toEqual(
+      expect(newState.activeMode).toEqual(
         expect.objectContaining({
-          name: SettingID.ACTIVE_MODE,
+          name: 'activeMode',
           value: true,
         }),
       );
@@ -500,13 +488,13 @@ describe('Reducer', () => {
       const newState = settings(
         {
           ...initialState.settings,
-          [SettingID.ACTIVE_MODE]: {
-            name: SettingID.ACTIVE_MODE,
+          activeMode: {
+            name: 'activeMode',
             value: true,
           },
         },
         {
-          type: ReduxConstants.RESET_ALL,
+          type: 'RESET_ALL',
         },
       );
       expect(newState).toStrictEqual(initialState.settings);
@@ -515,13 +503,13 @@ describe('Reducer', () => {
       const newState = settings(
         {
           ...initialState.settings,
-          [SettingID.ACTIVE_MODE]: {
-            name: SettingID.ACTIVE_MODE,
+          activeMode: {
+            name: 'activeMode',
             value: true,
           },
         },
         {
-          type: ReduxConstants.RESET_SETTINGS,
+          type: 'RESET_SETTINGS',
         },
       );
       expect(newState).toStrictEqual(initialState.settings);

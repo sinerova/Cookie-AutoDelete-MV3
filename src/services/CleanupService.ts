@@ -40,11 +40,9 @@ import {
   getVisitedSites,
   rememberOpenTabs,
 } from './VisitedSites';
-import {
-  ListType,
+import type {
   ReasonClean,
   ReasonKeep,
-  SettingID,
   SiteDataType,
   browserName,
 } from '../typings/Enums';
@@ -121,14 +119,12 @@ export const isSafeToClean = (
 
   const result = (reason: ReasonKeep | ReasonClean): CleanReasonObject => {
     const decision = {
-      cleanCookie:
-        reason !== ReasonKeep.OpenTabs &&
-        reason !== ReasonKeep.MatchedExpression,
+      cleanCookie: reason !== 'reasonKeepOpenTab' && reason !== 'reasonKeep',
       expression,
       reason,
     };
     debugLog(
-      getSetting(state, SettingID.DEBUG_MODE) as boolean,
+      getSetting(state, 'debugMode') as boolean,
       `CleanupService.isSafeToClean:  ${reason} for ${name} of ${hostname}`,
       () => ({
         ...decision,
@@ -139,40 +135,38 @@ export const isSafeToClean = (
     return { ...decision, cookie: cookieProperties };
   };
 
-  if (isOpen) return result(ReasonKeep.OpenTabs);
+  if (isOpen) return result('reasonKeepOpenTab');
 
   // A visited site, or a marker cookie of version 4.2.1 or older: not a cookie to keep.
   if (
     name === CADCOOKIENAME &&
     expression &&
-    (expression.listType === ListType.WHITE ||
+    (expression.listType === 'WHITE' ||
       greyCleanup ||
       expression.cleanSiteData?.length)
   ) {
     return result(
       greyCleanup
-        ? ReasonClean.CADSiteDataCookieRestart
-        : ReasonClean.CADSiteDataCookie,
+        ? 'reasonCADSiteDataCookieRestart'
+        : 'reasonCADSiteDataCookie',
     );
   }
 
   if (
-    getSetting(state, SettingID.CLEAN_EXPIRED) &&
+    getSetting(state, 'cleanExpiredCookies') &&
     expirationDate &&
     expirationDate < Math.ceil(Date.now() / 1000)
   ) {
     return result(
       greyCleanup
-        ? ReasonClean.ExpiredCookieRestart
-        : ReasonClean.ExpiredCookie,
+        ? 'reasonCleanCookieExpiredRestart'
+        : 'reasonCleanCookieExpired',
     );
   }
 
   if (!expression) {
     return result(
-      greyCleanup
-        ? ReasonClean.StartupNoMatchedExpression
-        : ReasonClean.NoMatchedExpression,
+      greyCleanup ? 'reasonCleanStartupNoList' : 'reasonCleanNoList',
     );
   }
 
@@ -181,16 +175,12 @@ export const isSafeToClean = (
     !keepsAllCookies && expression.cookieNames?.includes(name) === false;
   if (
     greyCleanup &&
-    expression.listType === ListType.GREY &&
+    expression.listType === 'GREY' &&
     (keepsAllCookies || isNameUnticked)
   ) {
-    return result(ReasonClean.StartupCleanupAndGreyList);
+    return result('reasonCleanGreyList');
   }
-  return result(
-    isNameUnticked
-      ? ReasonClean.MatchedExpressionButNoCookieName
-      : ReasonKeep.MatchedExpression,
-  );
+  return result(isNameUnticked ? 'reasonCleanCookieName' : 'reasonKeep');
 };
 
 /** What browser.cookies.remove() needs to find a cookie. */
@@ -215,11 +205,11 @@ const notifyManual = (
 ): void =>
   showNotification(
     {
-      duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
+      duration: getSetting(state, 'notificationOnScreen') as number,
       msg,
       title,
     },
-    getSetting(state, SettingID.NOTIFY_MANUAL) as boolean,
+    getSetting(state, 'manualNotifications') as boolean,
   );
 
 /** Removes the cookies. Returns those that were removed, and reports a failure. */
@@ -227,7 +217,7 @@ export const cleanCookies = async (
   state: State,
   markedForDeletion: CleanReasonObject[],
 ): Promise<CleanReasonObject[]> => {
-  const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
+  const debug = getSetting(state, 'debugMode') as boolean;
   const errors: unknown[] = [];
   const removed = await Promise.all(
     markedForDeletion.map(async (obj) => {
@@ -262,7 +252,7 @@ export const cleanCookies = async (
     if (errors[0] instanceof Error) {
       throwErrorNotification(
         errors[0],
-        getSetting(state, SettingID.NOTIFY_DURATION) as number,
+        getSetting(state, 'notificationOnScreen') as number,
       );
     }
   }
@@ -367,12 +357,12 @@ export const clearLocalStorageForThisDomain = async (
     if (e instanceof Error) {
       throwErrorNotification(
         e,
-        getSetting(state, SettingID.NOTIFY_DURATION) as number,
+        getSetting(state, 'notificationOnScreen') as number,
       );
     }
     await sleep(750);
     showNotification({
-      duration: getSetting(state, SettingID.NOTIFY_DURATION) as number,
+      duration: getSetting(state, 'notificationOnScreen') as number,
       msg: `${browser.i18n.getMessage('manualCleanNothing', [
         browser.i18n.getMessage('localStorageText'),
         getHostname(tab.url),
@@ -388,17 +378,14 @@ export const clearSiteDataForThisDomain = async (
   hostname: string,
   tab: Pick<browser.tabs.Tab, 'cookieStoreId' | 'incognito' | 'url'>,
 ): Promise<boolean> => {
-  if (
-    tab.incognito &&
-    (isChrome(state.cache) || siteData === SiteDataType.INDEXEDDB)
-  ) {
+  if (tab.incognito && (isChrome(state.cache) || siteData === 'IndexedDB')) {
     // Chrome's browsingData API only reaches the regular profile, and Firefox's
     // skips IndexedDB in private windows.
     notifyManual(state, browser.i18n.getMessage('incognitoSiteDataText'));
     return false;
   }
   if (hostname.trim() === '') return false;
-  const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
+  const debug = getSetting(state, 'debugMode') as boolean;
   debugLog(
     debug,
     `CleanupService.clearSiteDataForThisDomain: Received ${siteData} clean request for ${hostname}.`,
@@ -411,7 +398,7 @@ export const clearSiteDataForThisDomain = async (
   }
   if (siteData === 'All') {
     const types = SITEDATATYPES.filter(
-      (sd) => !(tab.incognito && sd === SiteDataType.INDEXEDDB),
+      (sd) => !(tab.incognito && sd === 'IndexedDB'),
     );
     const removed = await Promise.all(
       types.map((sd) =>
@@ -475,9 +462,8 @@ const isCleanedPerContainer = (
   siteData: SiteDataType,
   bName: browserName,
 ): boolean =>
-  bName === browserName.Firefox &&
-  (siteData === SiteDataType.INDEXEDDB ||
-    siteData === SiteDataType.LOCALSTORAGE);
+  bName === 'Firefox' &&
+  (siteData === 'IndexedDB' || siteData === 'LocalStorage');
 
 export const removeSiteData = async (
   state: SettingsAndCache,
@@ -489,7 +475,7 @@ export const removeSiteData = async (
   cookieStoreId?: string,
 ): Promise<boolean> => {
   if (domains.length === 0) return false;
-  const listName = bName === browserName.Chrome ? 'origins' : 'hostnames';
+  const listName = bName === 'Chrome' ? 'origins' : 'hostnames';
   const sd = siteDataToBrowser(siteData);
   debugLog(
     debug,
@@ -527,7 +513,7 @@ export const removeSiteData = async (
     if (e instanceof Error) {
       throwErrorNotification(
         e,
-        getSetting(state, SettingID.NOTIFY_DURATION) as number,
+        getSetting(state, 'notificationOnScreen') as number,
       );
     }
 
@@ -541,7 +527,7 @@ export const otherBrowsingDataCleanup = async (
   isSafeToCleanObjects: CleanReasonObject[],
 ): Promise<ActivityLog['browsingDataCleanup']> => {
   const browsingDataResult: ActivityLog['browsingDataCleanup'] = {};
-  const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
+  const debug = getSetting(state, 'debugMode') as boolean;
   const enabledTypes = enabledSiteDataTypes(state);
   if (enabledTypes.length === 0) {
     return browsingDataResult;
@@ -623,9 +609,7 @@ export const cleanSiteData = async (
       const visited = visitedSites.get(container) ?? [];
       // A cookie domain has no port, but the origin of a visited site can.
       for (const { preparedCookieDomain: origin } of visited) {
-        cleanList.add(
-          bName === browserName.Chrome ? origin : new URL(origin).host,
-        );
+        cleanList.add(bName === 'Chrome' ? origin : new URL(origin).host);
       }
       const r = await removeSiteData(
         state,
@@ -650,19 +634,19 @@ export const filterSiteData = (
   siteData: SiteDataType,
   debug = false,
 ): boolean => {
-  const notProtectedByOpenTab = obj.reason !== ReasonKeep.OpenTabs;
+  const notProtectedByOpenTab = obj.reason !== 'reasonKeepOpenTab';
   const notInAnyLists =
-    obj.reason === ReasonClean.NoMatchedExpression ||
-    obj.reason === ReasonClean.StartupNoMatchedExpression;
-  const isExpiredNotRestart = obj.reason === ReasonClean.ExpiredCookie;
-  const isExpiredRestart = obj.reason === ReasonClean.ExpiredCookieRestart;
+    obj.reason === 'reasonCleanNoList' ||
+    obj.reason === 'reasonCleanStartupNoList';
+  const isExpiredNotRestart = obj.reason === 'reasonCleanCookieExpired';
+  const isExpiredRestart = obj.reason === 'reasonCleanCookieExpiredRestart';
   // Cookies that matched no expression at all: CAD's own marker cookie and expired cookies.
   // (This condition used to be always true for cookies without an expression, because it
-  // tested ReasonClean.CADSiteDataCookieRestart itself instead of comparing the reason with it.
+  // tested the reason itself instead of comparing the reason with it.
   // Every reason that can reach this point without an expression is one of these four.)
   const isCADCookieNoExpression =
-    (obj.reason === ReasonClean.CADSiteDataCookie ||
-      obj.reason === ReasonClean.CADSiteDataCookieRestart ||
+    (obj.reason === 'reasonCADSiteDataCookie' ||
+      obj.reason === 'reasonCADSiteDataCookieRestart' ||
       isExpiredNotRestart ||
       isExpiredRestart) &&
     obj.expression === undefined;
@@ -671,10 +655,10 @@ export const filterSiteData = (
   const cleanSiteDataInExpression =
     obj.expression?.cleanSiteData?.includes(siteData) ?? false;
   const isRestartCleanup =
-    (isExpiredRestart && obj.expression?.listType === ListType.GREY) ||
-    (obj.reason === ReasonClean.CADSiteDataCookieRestart &&
-      obj.expression?.listType === ListType.GREY) ||
-    obj.reason === ReasonClean.StartupCleanupAndGreyList;
+    (isExpiredRestart && obj.expression?.listType === 'GREY') ||
+    (obj.reason === 'reasonCADSiteDataCookieRestart' &&
+      obj.expression?.listType === 'GREY') ||
+    obj.reason === 'reasonCleanGreyList';
   const canCleanSiteData =
     isCADCookieNoExpression || cleanSiteDataInExpression || isRestartCleanup;
   const r =
@@ -737,7 +721,7 @@ export const cleanCookiesOperation = async (
   cachedResults: Required<ActivityLog>;
   setOfDeletedDomainCookies: string[];
 }> => {
-  const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
+  const debug = getSetting(state, 'debugMode') as boolean;
   const setOfDeletedDomainCookies = new Set<string>();
   const cachedResults: Required<ActivityLog> = {
     // Identifies the entry in the log, so it needs the milliseconds.
@@ -750,10 +734,9 @@ export const cleanCookiesOperation = async (
   // Scrub private cookieStores
   const storesIdsToScrub = ['firefox-private', 'private', '1'];
   const bName = state.cache.browserDetect || detectBrowser();
-  const knownBrowser =
-    bName === browserName.Firefox || bName === browserName.Chrome;
+  const knownBrowser = bName === 'Firefox' || bName === 'Chrome';
   const contextualIdentities = Boolean(
-    getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
+    getSetting(state, 'contextualIdentities'),
   );
   // Before the open tabs, so a page that opens in between is not taken for closed.
   const visitedSites = getVisitedSites();
@@ -766,7 +749,7 @@ export const cleanCookiesOperation = async (
   ] = await Promise.all([
     returnContainersOfOpenTabDomains(
       cleanupProperties.ignoreOpenTabs,
-      getSetting(state, SettingID.CLEAN_DISCARDED) as boolean,
+      getSetting(state, 'discardedCleanup') as boolean,
     ),
     knownBrowser && browser.extension.isAllowedIncognitoAccess(),
     contextualIdentities ? browser.contextualIdentities.query({}) : [],
@@ -781,13 +764,13 @@ export const cleanCookiesOperation = async (
 
   // Manually add default containers.
   switch (bName) {
-    case browserName.Firefox:
+    case 'Firefox':
       cookieStoreIds.add('firefox-default');
       if (incognitoAccess) {
         cookieStoreIds.add('firefox-private');
       }
       break;
-    case browserName.Chrome:
+    case 'Chrome':
       cookieStoreIds.add('0');
       if (incognitoAccess) {
         cookieStoreIds.add('1');

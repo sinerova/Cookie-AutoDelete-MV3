@@ -17,8 +17,6 @@ type contextualIdentitiesChangeInfo = {
   contextualIdentity: browser.contextualIdentities.ContextualIdentity;
 };
 import { cadLog, getSetting } from './Libs';
-import { ReduxConstants } from '../typings/ReduxConstants';
-import { SettingID } from '../typings/Enums';
 
 export default class ContextualIdentitiesEvents extends StoreUser {
   /**
@@ -31,7 +29,7 @@ export default class ContextualIdentitiesEvents extends StoreUser {
       !browser.contextualIdentities ||
       !(getSetting(
         StoreUser.store.getState(),
-        SettingID.CONTEXTUAL_IDENTITIES,
+        'contextualIdentities',
       ) as boolean)
     )
       return;
@@ -51,14 +49,14 @@ export default class ContextualIdentitiesEvents extends StoreUser {
       }
       StoreUser.store.dispatch({
         payload: entries,
-        type: ReduxConstants.ADD_CACHE,
+        type: 'ADD_CACHE',
       });
     }
     cadLog(
       {
         msg: `ContextualIdentitiesEvents.deInit:  Container cache has been cleared.`,
       },
-      getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE) as boolean,
+      getSetting(StoreUser.store.getState(), 'debugMode') as boolean,
     );
   }
 
@@ -69,16 +67,13 @@ export default class ContextualIdentitiesEvents extends StoreUser {
   public static onContainerCreated(
     changeInfo: contextualIdentitiesChangeInfo,
   ): void {
-    if (
-      !getSetting(StoreUser.store.getState(), SettingID.CONTEXTUAL_IDENTITIES)
-    )
-      return;
+    if (!getSetting(StoreUser.store.getState(), 'contextualIdentities')) return;
     StoreUser.store.dispatch({
       payload: {
         [changeInfo.contextualIdentity.cookieStoreId]:
           changeInfo.contextualIdentity.name,
       },
-      type: ReduxConstants.ADD_CACHE,
+      type: 'ADD_CACHE',
     });
   }
 
@@ -89,16 +84,10 @@ export default class ContextualIdentitiesEvents extends StoreUser {
   public static onContainerRemoved(
     changeInfo: contextualIdentitiesChangeInfo,
   ): void {
-    if (
-      !getSetting(StoreUser.store.getState(), SettingID.CONTEXTUAL_IDENTITIES)
-    )
-      return;
+    if (!getSetting(StoreUser.store.getState(), 'contextualIdentities')) return;
     // Only remove expression list id if setting is enabled.
     if (
-      getSetting(
-        StoreUser.store.getState(),
-        SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE,
-      )
+      getSetting(StoreUser.store.getState(), 'contextualIdentitiesAutoRemove')
     ) {
       StoreUser.store.dispatch(
         removeList(changeInfo.contextualIdentity.cookieStoreId),
@@ -107,7 +96,7 @@ export default class ContextualIdentitiesEvents extends StoreUser {
 
     StoreUser.store.dispatch({
       payload: { [changeInfo.contextualIdentity.cookieStoreId]: undefined },
-      type: ReduxConstants.ADD_CACHE,
+      type: 'ADD_CACHE',
     });
   }
 
@@ -140,7 +129,7 @@ export default class ContextualIdentitiesEvents extends StoreUser {
     });
     StoreUser.store.dispatch({
       payload: entries,
-      type: ReduxConstants.ADD_CACHE,
+      type: 'ADD_CACHE',
     });
   }
 }

@@ -12,7 +12,7 @@
  */
 
 import ipaddr from 'ipaddr.js';
-import {
+import type {
   ListType,
   SettingID,
   SiteDataType,
@@ -24,11 +24,11 @@ import { COUNTRY_SUFFIXES } from './CountrySuffixes';
 // Names a visited site (VisitedSites.ts) among the cookies of a cleanup. Up to
 // version 4.2.1 it was a real cookie, and some of those can still be around.
 export const CADCOOKIENAME = 'CookieAutoDeleteBrowsingDataCleanup';
-export const SITEDATATYPES = [
-  SiteDataType.CACHE,
-  SiteDataType.INDEXEDDB,
-  SiteDataType.LOCALSTORAGE,
-  SiteDataType.SERVICEWORKERS,
+export const SITEDATATYPES: readonly SiteDataType[] = [
+  'Cache',
+  'IndexedDB',
+  'LocalStorage',
+  'ServiceWorkers',
 ];
 
 // https://en.wikipedia.org/wiki/Second-level_domain
@@ -186,7 +186,7 @@ export const getAllCookiesForDomain = async (
 ): Promise<browser.cookies.Cookie[] | undefined> => {
   if (!tab.url) return;
   if (isInternalURL(tab.url)) return;
-  const debug = getSetting(state, SettingID.DEBUG_MODE) as boolean;
+  const debug = getSetting(state, 'debugMode') as boolean;
   const partialTabInfo = createPartialTabInfo(tab);
   const { url } = tab;
   const cookieStoreId = getTabCookieStoreId(tab);
@@ -314,11 +314,11 @@ export const getContainerExpressionDefault = (
   };
   const exp: Expression = {
     expression: '',
-    listType: ListType.WHITE,
+    listType: 'WHITE',
     storeId: '',
   };
   const expDefault =
-    storeId !== 'default' && getSetting(state, SettingID.CONTEXTUAL_IDENTITIES)
+    storeId !== 'default' && getSetting(state, 'contextualIdentities')
       ? getExpression('default') || exp
       : exp;
   return getExpression(storeId) || expDefault;
@@ -709,7 +709,7 @@ export const getSetting = (
 export const getStoreId = (state: State, storeId: string): string => {
   if (
     storeId === 'firefox-default' ||
-    (!getSetting(state, SettingID.CONTEXTUAL_IDENTITIES) &&
+    (!getSetting(state, 'contextualIdentities') &&
       storeId !== 'firefox-private' &&
       isFirefox(state.cache)) ||
     (isChrome(state.cache) && storeId === '0')
@@ -779,18 +779,18 @@ export const isAWebpage = (URL: string | undefined): boolean => {
  */
 export const detectBrowser = (): browserName => {
   const url = browser.runtime.getURL('');
-  if (typeof url !== 'string') return browserName.Unknown;
-  if (url.startsWith('moz-extension:')) return browserName.Firefox;
-  if (url.startsWith('chrome-extension:')) return browserName.Chrome;
-  return browserName.Unknown;
+  if (typeof url !== 'string') return 'UnknownBrowser';
+  if (url.startsWith('moz-extension:')) return 'Firefox';
+  if (url.startsWith('chrome-extension:')) return 'Chrome';
+  return 'UnknownBrowser';
 };
 
 export const isChrome = (cache: CacheMap): boolean =>
-  cache.browserDetect === browserName.Chrome;
+  cache.browserDetect === 'Chrome';
 
 /** Firefox on any platform. */
 export const isFirefox = (cache: CacheMap): boolean =>
-  cache.browserDetect === browserName.Firefox;
+  cache.browserDetect === 'Firefox';
 
 export const isFirefoxAndroid = (cache: CacheMap): boolean =>
   isFirefox(cache) && cache.platformOs === 'android';
@@ -911,7 +911,7 @@ export const prepareCleanupDomains = (
   // Chrome writes an IPv6 cookie domain in brackets.
   let d = domain.trim().replace(/^\[(.*)\]$/, '$1');
   if (d === '') return [];
-  const isChromeBrowser = bName === browserName.Chrome;
+  const isChromeBrowser = bName === 'Chrome';
   if (mayBeIP(d)) {
     if (ipaddr.IPv4.isValidFourPartDecimal(d)) {
       return isChromeBrowser ? [`http://${d}`, `https://${d}`] : [d];
@@ -1087,10 +1087,8 @@ export const browsingDataTypes = (
   bName: browserName,
 ): browser.browsingData.DataTypeSet => ({
   [siteDataToBrowser(siteData)]: true,
-  ...(siteData === SiteDataType.CACHE &&
-    bName === browserName.Chrome && { cacheStorage: true }),
-  ...(siteData === SiteDataType.INDEXEDDB &&
-    bName === browserName.Chrome && { fileSystems: true }),
+  ...(siteData === 'Cache' && bName === 'Chrome' && { cacheStorage: true }),
+  ...(siteData === 'IndexedDB' && bName === 'Chrome' && { fileSystems: true }),
 });
 
 export const sleep = (ms: number): Promise<void> =>

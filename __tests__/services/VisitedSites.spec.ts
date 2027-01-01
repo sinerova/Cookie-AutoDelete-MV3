@@ -11,20 +11,20 @@ import {
   rememberSite,
   restoreVisitedSites,
 } from '../../src/services/VisitedSites';
-import { browserName, SettingID, SiteDataType } from '../../src/typings/Enums';
+import type { SettingID } from '../../src/typings/Enums';
 
 const stateWith = (enabled: SettingID[], platformOs = 'linux'): State => ({
   ...initialState,
-  cache: { browserDetect: browserName.Firefox, platformOs },
+  cache: { browserDetect: 'Firefox', platformOs },
   settings: {
     ...initialState.settings,
     ...Object.fromEntries(enabled.map((name) => [name, { name, value: true }])),
   },
 });
 const state = stateWith([
-  SettingID.CLEANUP_INDEXEDDB,
-  SettingID.CLEANUP_LOCALSTORAGE,
-  SettingID.CONTEXTUAL_IDENTITIES,
+  'indexedDBCleanup',
+  'localStorageCleanup',
+  'contextualIdentities',
 ]);
 
 const tab = (url: string, cookieStoreId = 'firefox-default') =>
@@ -77,7 +77,7 @@ describe('VisitedSites', () => {
     ['a page of the browser', state, tab('about:config')],
     [
       'a container while containers are not cleaned',
-      stateWith([SettingID.CLEANUP_LOCALSTORAGE]),
+      stateWith(['localStorageCleanup']),
       tab('https://a.com', 'firefox-container-1'),
     ],
     [
@@ -87,7 +87,7 @@ describe('VisitedSites', () => {
     ],
     [
       'a site where the browser cannot clean site data',
-      stateWith([SettingID.CLEANUP_CACHE], 'android'),
+      stateWith(['cacheCleanup'], 'android'),
       tab('https://a.com'),
     ],
   ])('should not remember %s', async (_, currentState, visited) => {
@@ -99,19 +99,19 @@ describe('VisitedSites', () => {
   it('should keep a site until every type that is switched on was cleaned', async () => {
     await rememberSite(state, tab('https://a.com'));
     const [{ cleanedTypes }] = getVisitedSites();
-    cleanedTypes?.push(SiteDataType.LOCALSTORAGE);
+    cleanedTypes?.push('LocalStorage');
     await forgetCleanedSites(state);
     expect(saved()).toEqual({
-      'firefox-default': { 'https://a.com': [SiteDataType.LOCALSTORAGE] },
+      'firefox-default': { 'https://a.com': ['LocalStorage'] },
     });
-    cleanedTypes?.push(SiteDataType.INDEXEDDB);
+    cleanedTypes?.push('IndexedDB');
     await forgetCleanedSites(state);
     expect(saved()).toEqual({});
   });
 
   it('should save a new visit to a site that was partly cleaned', async () => {
     await rememberSite(state, tab('https://a.com'));
-    getVisitedSites()[0].cleanedTypes?.push(SiteDataType.LOCALSTORAGE);
+    getVisitedSites()[0].cleanedTypes?.push('LocalStorage');
     await forgetCleanedSites(state);
     await rememberSite(state, tab('https://a.com'));
     expect(saved()).toEqual({ 'firefox-default': { 'https://a.com': [] } });
@@ -121,7 +121,7 @@ describe('VisitedSites', () => {
     await rememberSite(state, tab('https://a.com'));
     const [{ cleanedTypes }] = getVisitedSites();
     await rememberSite(state, tab('https://a.com'));
-    cleanedTypes?.push(SiteDataType.INDEXEDDB, SiteDataType.LOCALSTORAGE);
+    cleanedTypes?.push('IndexedDB', 'LocalStorage');
     await forgetCleanedSites(state);
     expect(origins()).toEqual(['https://a.com']);
   });
@@ -145,7 +145,7 @@ describe('VisitedSites', () => {
     ]);
     await rememberOpenTabs(state);
     expect(origins()).toEqual(['https://open.com', 'https://open.com']);
-    await rememberOpenTabs(stateWith([SettingID.CLEANUP_LOCALSTORAGE]));
+    await rememberOpenTabs(stateWith(['localStorageCleanup']));
     expect(saved()).toEqual({ 'firefox-default': { 'https://open.com': [] } });
     await rememberOpenTabs(stateWith([]));
     expect(saved()).toEqual({});

@@ -11,8 +11,6 @@
  * SOFTWARE.
  */
 
-import { SiteDataType } from '../../../typings/Enums';
-
 import * as React from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
@@ -21,7 +19,7 @@ import {
   clearCookiesForThisDomain,
   clearLocalStorageForThisDomain,
 } from '../../../services/CleanupService';
-import { ReduxAction } from '../../../typings/ReduxConstants';
+import type { ReduxAction } from '../../../typings/ReduxConstants';
 import CleanDataButton from './CleanDataButton';
 
 interface DispatchProps {
@@ -84,7 +82,7 @@ const CleanCollapseGroup: React.FunctionComponent<
         <CleanDataButton
           tab={tab}
           altColor
-          siteData={SiteDataType.CACHE}
+          siteData={'Cache'}
           hostname={hostname}
         />
         <CleanDataButton
@@ -100,7 +98,7 @@ const CleanCollapseGroup: React.FunctionComponent<
         <CleanDataButton
           tab={tab}
           altColor
-          siteData={SiteDataType.INDEXEDDB}
+          siteData={'IndexedDB'}
           hostname={hostname}
         />
         <CleanDataButton
@@ -108,13 +106,13 @@ const CleanCollapseGroup: React.FunctionComponent<
           onClick={async () => {
             return await clearLocalStorageForThisDomain(state, tab);
           }}
-          siteData={SiteDataType.LOCALSTORAGE}
+          siteData={'LocalStorage'}
           hostname={hostname}
         />
         <CleanDataButton
           tab={tab}
           altColor
-          siteData={SiteDataType.SERVICEWORKERS}
+          siteData={'ServiceWorkers'}
           hostname={hostname}
         />
       </div>

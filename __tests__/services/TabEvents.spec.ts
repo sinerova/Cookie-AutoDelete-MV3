@@ -17,7 +17,6 @@ import CleanupScheduler from '../../src/services/CleanupScheduler';
 import * as BrowserActionService from '../../src/services/BrowserActionService';
 import * as Lib from '../../src/services/Libs';
 import TabEvents from '../../src/services/TabEvents';
-import { SettingID } from '../../src/typings/Enums';
 import { addCache, changeSetting, resetSettings, sampleTab } from './fixtures';
 
 // Static class methods are not enumerable, so spy on them explicitly.
@@ -153,20 +152,20 @@ describe('TabEvents', () => {
 
   describe('onTabDiscarded', () => {
     it('should do nothing if clean discarded tabs setting is not enabled', () => {
-      changeSetting(SettingID.CLEAN_DISCARDED, false);
+      changeSetting('discardedCleanup', false);
       TabEvents.onTabDiscarded(0, sampleChangeInfo, sampleTab);
       expect(spyLib.createPartialTabInfo).not.toHaveBeenCalled();
       expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
     });
 
     it('should do nothing if the tab that was updated is not discarded, even if discardedCleanup was true', () => {
-      changeSetting(SettingID.CLEAN_DISCARDED, true);
+      changeSetting('discardedCleanup', true);
       TabEvents.onTabDiscarded(0, sampleChangeInfo, sampleTab);
       expect(spyTabEvents.cleanFromTabEvents).not.toHaveBeenCalled();
     });
 
     it('should trigger cleaning if clean discarded tabs is enabled and changeInfo was discarded', () => {
-      changeSetting(SettingID.CLEAN_DISCARDED, true);
+      changeSetting('discardedCleanup', true);
       TabEvents.onTabDiscarded(
         0,
         { ...sampleChangeInfo, discarded: true },
@@ -176,8 +175,8 @@ describe('TabEvents', () => {
     });
 
     it('should sanitize favIconUrl if debug was enabled', () => {
-      changeSetting(SettingID.CLEAN_DISCARDED, true);
-      changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting('discardedCleanup', true);
+      changeSetting('debugMode', true);
       TabEvents.onTabDiscarded(0, { ...sampleChangeInfo }, sampleTab);
       expect(spyLib.cadLog.mock.calls[0][0].x.changeInfo.favIconUrl).toBe(
         '***',
@@ -221,7 +220,7 @@ describe('TabEvents', () => {
     });
 
     it('should sanitize favIconUrl if status=complete and debug is true', () => {
-      changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting('debugMode', true);
       TabEvents.onTabUpdate(0, sampleChangeInfo, {
         ...sampleTab,
         status: 'complete',
@@ -232,7 +231,7 @@ describe('TabEvents', () => {
     });
 
     it('should not queue getAllCookieActions if one is pending already', async () => {
-      changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting('debugMode', true);
       expect(TestTabEvents.isTabUpdatePending(0)).toBe(false);
       TabEvents.onTabUpdate(0, sampleChangeInfo, {
         ...sampleTab,
@@ -294,7 +293,7 @@ describe('TabEvents', () => {
     beforeEach(async () => {
       global.browser.storage.session.get.mockResolvedValue({});
       await TabEvents.restore();
-      changeSetting(SettingID.CLEAN_DOMAIN_CHANGE, true);
+      changeSetting('domainChangeCleanup', true);
     });
     const open = (url: string, status = 'complete') =>
       TabEvents.onDomainChange(0, sampleChangeInfo, {
@@ -336,7 +335,7 @@ describe('TabEvents', () => {
     });
 
     it('should mask favIconUrl in the debug log', () => {
-      changeSetting(SettingID.DEBUG_MODE, true);
+      changeSetting('debugMode', true);
       open(site);
       expect(spyLib.cadLog.mock.calls[0][0].x.changeInfo.favIconUrl).toBe(
         '***',
@@ -351,8 +350,8 @@ describe('TabEvents', () => {
     });
 
     it('should schedule a cleanup when activeMode is enabled', async () => {
-      changeSetting(SettingID.ACTIVE_MODE, true);
-      changeSetting(SettingID.CLEAN_DELAY, 1);
+      changeSetting('activeMode', true);
+      changeSetting('delayBeforeClean', 1);
       await TabEvents.cleanFromTabEvents();
       expect(spyScheduler.schedule).toHaveBeenCalledTimes(1);
     });
@@ -417,8 +416,8 @@ describe('TabEvents', () => {
     it('should skip debug-only object builders when debug mode is disabled', async () => {
       global.browser.storage.session.get.mockResolvedValue({});
       await TabEvents.restore();
-      changeSetting(SettingID.DEBUG_MODE, false);
-      changeSetting(SettingID.CLEAN_DISCARDED, true);
+      changeSetting('debugMode', false);
+      changeSetting('discardedCleanup', true);
       spyLib.createPartialTabInfo.mockClear();
       spyLib.cadLog.mockClear();
 

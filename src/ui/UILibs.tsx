@@ -11,7 +11,7 @@
  * SOFTWARE.
  */
 
-import { SiteDataType } from '../typings/Enums';
+import type { SiteDataType } from '../typings/Enums';
 
 /**
  * Returns a new list of site data types with the type added or removed.

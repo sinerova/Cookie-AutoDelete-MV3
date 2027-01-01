@@ -10,7 +10,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { SettingID, browserName } from '../../../typings/Enums';
+import type { browserName } from '../../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
@@ -42,32 +42,32 @@ const platformOS: Record<string, string> = {
 };
 
 const settingOrder = [
-  SettingID.ACTIVE_MODE,
-  SettingID.CLEAN_DELAY,
-  SettingID.CLEAN_DISCARDED,
-  SettingID.CLEAN_DOMAIN_CHANGE,
-  SettingID.ENABLE_GREYLIST,
-  SettingID.CLEAN_OPEN_TABS_STARTUP,
-  SettingID.CLEAN_EXPIRED,
-  SettingID.SITEDATA_EMPTY_ON_ENABLE,
-  SettingID.CLEANUP_CACHE,
-  SettingID.CLEANUP_INDEXEDDB,
-  SettingID.CLEANUP_LOCALSTORAGE,
-  SettingID.CLEANUP_SERVICEWORKERS,
-  SettingID.CONTEXTUAL_IDENTITIES,
-  SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE,
-  SettingID.STAT_LOGGING,
-  SettingID.NUM_COOKIES_ICON,
-  SettingID.KEEP_DEFAULT_ICON,
-  SettingID.NOTIFY_AUTO,
-  SettingID.NOTIFY_MANUAL,
-  SettingID.NOTIFY_DURATION,
-  SettingID.ENABLE_NEW_POPUP,
-  SettingID.SIZE_POPUP,
-  SettingID.SIZE_SETTING,
-  SettingID.THEME,
-  SettingID.CONTEXT_MENUS,
-  SettingID.DEBUG_MODE,
+  'activeMode',
+  'delayBeforeClean',
+  'discardedCleanup',
+  'domainChangeCleanup',
+  'enableGreyListCleanup',
+  'cleanCookiesFromOpenTabsOnStartup',
+  'cleanExpiredCookies',
+  'siteDataEmptyOnEnable',
+  'cacheCleanup',
+  'indexedDBCleanup',
+  'localStorageCleanup',
+  'serviceWorkersCleanup',
+  'contextualIdentities',
+  'contextualIdentitiesAutoRemove',
+  'statLogging',
+  'showNumOfCookiesInIcon',
+  'keepDefaultIcon',
+  'showNotificationAfterCleanup',
+  'manualNotifications',
+  'notificationOnScreen',
+  'enableNewVersionPopup',
+  'sizePopup',
+  'sizeSetting',
+  'theme',
+  'contextMenus',
+  'debugMode',
 ];
 
 type AboutProps = StateProps;

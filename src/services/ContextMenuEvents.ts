@@ -30,7 +30,7 @@ import {
   siteDataToBrowser,
 } from './Libs';
 import StoreUser from './StoreUser';
-import { ListType, SettingID, SiteDataType } from '../typings/Enums';
+import type { ListType, SiteDataType } from '../typings/Enums';
 
 const EXPRESSION_SOURCES = [
   { context: 'link', key: 'link', title: 'Link' },
@@ -42,8 +42,8 @@ const EXPRESSION_SCOPES = [
   { key: 'subs', subs: true, title: 'Subdomain' },
 ] as const;
 const EXPRESSION_LISTS = [
-  { key: 'grey', listType: ListType.GREY, title: 'toGreyListText' },
-  { key: 'white', listType: ListType.WHITE, title: 'toWhiteListText' },
+  { key: 'grey', listType: 'GREY', title: 'toGreyListText' },
+  { key: 'white', listType: 'WHITE', title: 'toWhiteListText' },
 ] as const;
 /** The submenus with "add expression" items, e.g. for the domain of a link. */
 const EXPRESSION_MENUS = EXPRESSION_SOURCES.flatMap((source) =>
@@ -77,12 +77,7 @@ export default class ContextMenuEvents extends StoreUser {
 
   public static menuInit(): void {
     if (!browser.contextMenus) return;
-    if (
-      !getSetting(
-        StoreUser.store.getState(),
-        SettingID.CONTEXT_MENUS,
-      ) as boolean
-    )
+    if (!getSetting(StoreUser.store.getState(), 'contextMenus') as boolean)
       return;
     ContextMenuEvents.menuCreate({
       id: ContextMenuEvents.MenuID.PARENT_CLEAN,
@@ -153,10 +148,7 @@ export default class ContextMenuEvents extends StoreUser {
       type: 'separator',
     });
     ContextMenuEvents.menuCreate({
-      checked: getSetting(
-        StoreUser.store.getState(),
-        SettingID.ACTIVE_MODE,
-      ) as boolean,
+      checked: getSetting(StoreUser.store.getState(), 'activeMode') as boolean,
       id: ContextMenuEvents.MenuID.ACTIVE_MODE,
       title: browser.i18n.getMessage('activeModeText'),
       type: 'checkbox',
@@ -246,7 +238,7 @@ export default class ContextMenuEvents extends StoreUser {
   ): Promise<void> {
     const contextualIdentities = getSetting(
       StoreUser.store.getState(),
-      SettingID.CONTEXTUAL_IDENTITIES,
+      'contextualIdentities',
     ) as boolean;
     ContextMenuEvents.debugLog(
       `ContextMenuEvents.onContextMenuClicked:  Data received`,
@@ -278,7 +270,7 @@ export default class ContextMenuEvents extends StoreUser {
         showNotification({
           duration: getSetting(
             StoreUser.store.getState(),
-            SettingID.NOTIFY_DURATION,
+            'notificationOnScreen',
           ) as number,
           msg: `${browser.i18n.getMessage('manualCleanError', [
             browser.i18n.getMessage(siteDataLabelKey),
@@ -303,9 +295,9 @@ export default class ContextMenuEvents extends StoreUser {
         case 'Cookies':
           await clearCookiesForThisDomain(StoreUser.store.getState(), tab);
           break;
-        case SiteDataType.CACHE:
-        case SiteDataType.INDEXEDDB:
-        case SiteDataType.SERVICEWORKERS:
+        case 'Cache':
+        case 'IndexedDB':
+        case 'ServiceWorkers':
           await clearSiteDataForThisDomain(
             StoreUser.store.getState(),
             siteData,
@@ -313,7 +305,7 @@ export default class ContextMenuEvents extends StoreUser {
             tab,
           );
           break;
-        case SiteDataType.LOCALSTORAGE:
+        case 'LocalStorage':
           await clearLocalStorageForThisDomain(StoreUser.store.getState(), tab);
           break;
         default:
@@ -402,7 +394,7 @@ export default class ContextMenuEvents extends StoreUser {
           );
           StoreUser.store.dispatch(
             updateSetting({
-              name: SettingID.ACTIVE_MODE,
+              name: 'activeMode',
               value: Boolean(info.checked),
             }),
           );
@@ -436,7 +428,7 @@ export default class ContextMenuEvents extends StoreUser {
       showNotification({
         duration: getSetting(
           StoreUser.store.getState(),
-          SettingID.NOTIFY_DURATION,
+          'notificationOnScreen',
         ) as number,
         msg: `${browser.i18n.getMessage('addNewExpressionNotificationFailed')}`,
       });
@@ -448,7 +440,7 @@ export default class ContextMenuEvents extends StoreUser {
       storeId: parseCookieStoreId(
         getSetting(
           StoreUser.store.getState(),
-          SettingID.CONTEXTUAL_IDENTITIES,
+          'contextualIdentities',
         ) as boolean,
         cookieStoreId,
       ),
@@ -461,7 +453,7 @@ export default class ContextMenuEvents extends StoreUser {
     showNotification({
       duration: getSetting(
         StoreUser.store.getState(),
-        SettingID.NOTIFY_DURATION,
+        'notificationOnScreen',
       ) as number,
       msg: `${browser.i18n.getMessage('addNewExpressionNotification', [
         payload.expression,
@@ -469,7 +461,7 @@ export default class ContextMenuEvents extends StoreUser {
         `${payload.storeId}${
           (getSetting(
             StoreUser.store.getState(),
-            SettingID.CONTEXTUAL_IDENTITIES,
+            'contextualIdentities',
           ) as boolean)
             ? cache[payload.storeId] !== undefined
               ? ` (${cache[payload.storeId]})`

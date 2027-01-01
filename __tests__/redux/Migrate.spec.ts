@@ -9,7 +9,6 @@ import {
   sanitizeState,
 } from '../../src/redux/Migrate';
 import { initialState } from '../../src/redux/State';
-import { ListType } from '../../src/typings/Enums';
 
 describe('Migrate', () => {
   describe('sanitizeState', () => {
@@ -39,13 +38,13 @@ describe('Migrate', () => {
             cleanSiteData: ['Cache'],
             expression: '*.example.com',
             id: '1',
-            listType: ListType.WHITE,
+            listType: 'WHITE',
             storeId: 'default',
           },
           {
             expression: 'kept.com',
             id: '2',
-            listType: ListType.GREY,
+            listType: 'GREY',
             storeId: 'default',
           },
         ],
@@ -55,7 +54,7 @@ describe('Migrate', () => {
         cleanSiteData: ['Cache'],
         expression: '*.example.com',
         id: '1',
-        listType: ListType.WHITE,
+        listType: 'WHITE',
         storeId: 'default',
       });
       expect(result.lists?.default[1]).toBe(lists.default[1]);

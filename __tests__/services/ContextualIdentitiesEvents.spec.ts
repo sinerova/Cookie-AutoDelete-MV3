@@ -13,10 +13,8 @@
 
 import { when } from 'jest-when';
 
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import ContextualIdentitiesEvents from '../../src/services/ContextualIdentitiesEvents';
 import * as Lib from '../../src/services/Libs';
-import { ListType, SettingID } from '../../src/typings/Enums';
 import { addCache, changeSetting, resetSettings, store } from './fixtures';
 
 const spyLib: JestSpyObject = global.generateSpies(Lib);
@@ -24,7 +22,7 @@ const spyLib: JestSpyObject = global.generateSpies(Lib);
 const wildCardWhiteListGoogle: Expression = {
   expression: '*.google.com',
   id: '1',
-  listType: ListType.GREY,
+  listType: 'GREY',
   storeId: 'remove-container-1',
 };
 
@@ -53,7 +51,7 @@ describe('ContextualIdentitiesEvents', () => {
   });
   beforeEach(() => {
     // The container listeners are registered at start-up and ignore events while this is off.
-    changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
+    changeSetting('contextualIdentities', true);
   });
   afterEach(() => {
     resetSettings();
@@ -70,12 +68,12 @@ describe('ContextualIdentitiesEvents', () => {
       global.browser.contextualIdentities = jestContextualIdentities;
     });
     it('should do nothing if contextualIdentities setting is false/disabled', async () => {
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, false);
+      changeSetting('contextualIdentities', false);
       await ContextualIdentitiesEvents.init();
       expect(global.browser.contextualIdentities.query).not.toHaveBeenCalled();
     });
     it('should populate cache with existing container maps', async () => {
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, true);
+      changeSetting('contextualIdentities', true);
       await ContextualIdentitiesEvents.init();
       expect(store.getState().cache['firefox-container-1']).toEqual(
         'Testing Container',
@@ -102,7 +100,7 @@ describe('ContextualIdentitiesEvents', () => {
 
   describe('listeners', () => {
     it('should ignore container events while the containers setting is disabled', () => {
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES, false);
+      changeSetting('contextualIdentities', false);
       ContextualIdentitiesEvents.onContainerCreated({
         contextualIdentity: {
           ...defaultContextualIdentity,
@@ -139,10 +137,10 @@ describe('ContextualIdentitiesEvents', () => {
       expect(store.getState().cache['remove-container-1']).toBeUndefined();
     });
     it('should not remove expression list if related setting is disabled', () => {
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE, false);
+      changeSetting('contextualIdentitiesAutoRemove', false);
       store.dispatch({
         payload: wildCardWhiteListGoogle,
-        type: ReduxConstants.ADD_EXPRESSION,
+        type: 'ADD_EXPRESSION',
       });
       ContextualIdentitiesEvents.onContainerRemoved({
         contextualIdentity: {
@@ -153,10 +151,10 @@ describe('ContextualIdentitiesEvents', () => {
       expect(store.getState().lists).toHaveProperty('remove-container-1');
     });
     it('should remove expression list if related setting is enabled', () => {
-      changeSetting(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE, true);
+      changeSetting('contextualIdentitiesAutoRemove', true);
       store.dispatch({
         payload: wildCardWhiteListGoogle,
-        type: ReduxConstants.ADD_EXPRESSION,
+        type: 'ADD_EXPRESSION',
       });
       ContextualIdentitiesEvents.onContainerRemoved({
         contextualIdentity: {

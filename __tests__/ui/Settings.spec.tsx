@@ -7,8 +7,7 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { OBSOLETE_SETTINGS } from '../../src/redux/Migrate';
 import { initialState } from '../../src/redux/State';
-import { SettingID } from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
+import type { SettingID } from '../../src/typings/Enums';
 import Settings from '../../src/ui/settings/components/Settings';
 import * as UILibs from '../../src/ui/UILibs';
 import { ANDROID, CHROME, FIREFOX, renderWithStore } from './renderWithStore';
@@ -21,7 +20,7 @@ const download = jest
 const byId = (id: string) => document.getElementById(id);
 const updated = (name: string, value: Setting['value']) => ({
   payload: { name, value },
-  type: ReduxConstants.UPDATE_SETTING,
+  type: 'UPDATE_SETTING',
 });
 const banner = (kind: 'danger' | 'success') =>
   document.querySelector(`.alertPreWrap.alert-${kind}`)?.textContent;
@@ -85,15 +84,15 @@ describe('platform options', () => {
   ])('%s shows only the options it supports', (_, cache, shown) => {
     renderWithStore(<Settings />, {
       state: { cache },
-      settings: { [SettingID.DEBUG_MODE]: true },
+      settings: { debugMode: true },
     });
     const has = (id: SettingID) => byId(id) !== null;
     expect({
-      containers: has(SettingID.CONTEXTUAL_IDENTITIES),
-      siteData: has(SettingID.CLEANUP_CACHE),
-      cookieCountIcon: has(SettingID.NUM_COOKIES_ICON),
-      keepDefaultIcon: has(SettingID.KEEP_DEFAULT_ICON),
-      contextMenus: has(SettingID.CONTEXT_MENUS),
+      containers: has('contextualIdentities'),
+      siteData: has('cacheCleanup'),
+      cookieCountIcon: has('showNumOfCookiesInIcon'),
+      keepDefaultIcon: has('keepDefaultIcon'),
+      contextMenus: has('contextMenus'),
       debugInfo: document.querySelector('pre')?.textContent,
       chromeDebugNote: screen.queryByText('chromeDebugMode') !== null,
     }).toEqual(shown);
@@ -103,24 +102,24 @@ describe('platform options', () => {
 describe('controls', () => {
   it('sends checkbox changes and shows the options that depend on them', () => {
     const { dispatch } = renderWithStore(<Settings />, {
-      settings: { [SettingID.NUM_COOKIES_ICON]: false },
+      settings: { showNumOfCookiesInIcon: false },
     });
-    expect(byId(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE)).toBeNull();
-    expect(byId(SettingID.KEEP_DEFAULT_ICON)).toBeNull();
+    expect(byId('contextualIdentitiesAutoRemove')).toBeNull();
+    expect(byId('keepDefaultIcon')).toBeNull();
     expect(screen.getByText('browsingDataWarning').className).toContain(
       'alert-warning',
     );
 
-    fireEvent.click(byId(SettingID.CONTEXTUAL_IDENTITIES) as HTMLElement);
-    fireEvent.click(byId(SettingID.NUM_COOKIES_ICON) as HTMLElement);
-    fireEvent.click(byId(SettingID.SITEDATA_EMPTY_ON_ENABLE) as HTMLElement);
+    fireEvent.click(byId('contextualIdentities') as HTMLElement);
+    fireEvent.click(byId('showNumOfCookiesInIcon') as HTMLElement);
+    fireEvent.click(byId('siteDataEmptyOnEnable') as HTMLElement);
     expect(dispatch.mock.calls).toEqual([
-      [updated(SettingID.CONTEXTUAL_IDENTITIES, true)],
-      [updated(SettingID.NUM_COOKIES_ICON, true)],
-      [updated(SettingID.SITEDATA_EMPTY_ON_ENABLE, false)],
+      [updated('contextualIdentities', true)],
+      [updated('showNumOfCookiesInIcon', true)],
+      [updated('siteDataEmptyOnEnable', false)],
     ]);
-    expect(byId(SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE)).not.toBeNull();
-    expect(byId(SettingID.KEEP_DEFAULT_ICON)).not.toBeNull();
+    expect(byId('contextualIdentitiesAutoRemove')).not.toBeNull();
+    expect(byId('keepDefaultIcon')).not.toBeNull();
     expect(screen.getByText('browsingDataNoEmptyWarning').className).toContain(
       'alert-danger',
     );
@@ -153,9 +152,7 @@ describe('controls', () => {
 
     for (const value of ['light', 'dark', 'auto']) {
       fireEvent.click(byId(`theme-${value}`) as HTMLElement);
-      expect(dispatch).toHaveBeenLastCalledWith(
-        updated(SettingID.THEME, value),
-      );
+      expect(dispatch).toHaveBeenLastCalledWith(updated('theme', value));
       expect(checked()).toEqual([value]);
     }
   });
@@ -166,7 +163,7 @@ describe('controls', () => {
     expect(delay.value).toBe('15');
 
     fireEvent.input(delay, { target: { value: '30' } });
-    expect(dispatch).toHaveBeenCalledWith(updated(SettingID.CLEAN_DELAY, 30));
+    expect(dispatch).toHaveBeenCalledWith(updated('delayBeforeClean', 30));
 
     dispatch.mockClear();
     for (const value of ['0', '9999999']) {
@@ -181,15 +178,13 @@ describe('controls', () => {
 
   it('resets the settings and says so until the banner is clicked', () => {
     const { dispatch } = renderWithStore(<Settings />, {
-      settings: { [SettingID.ACTIVE_MODE]: true },
+      settings: { activeMode: true },
     });
     fireEvent.click(screen.getByTitle('defaultSettingsText'));
     expect(dispatch).toHaveBeenCalledWith({
-      type: ReduxConstants.RESET_SETTINGS,
+      type: 'RESET_SETTINGS',
     });
-    expect(byId(SettingID.ACTIVE_MODE)?.getAttribute('aria-checked')).toBe(
-      'false',
-    );
+    expect(byId('activeMode')?.getAttribute('aria-checked')).toBe('false');
     expect(banner('success')).toBe('successText defaultSettingsText');
 
     fireEvent.click(
@@ -232,8 +227,8 @@ describe('importing settings', () => {
     importFile(
       exported(
         ...Object.values(initialState.settings),
-        { name: SettingID.ACTIVE_MODE, value: true },
-        { name: SettingID.CLEAN_DELAY, value: 60 },
+        { name: 'activeMode', value: true },
+        { name: 'delayBeforeClean', value: 60 },
       ),
     );
     expect(await findBanner('success')).toBe(
@@ -242,10 +237,10 @@ describe('importing settings', () => {
     expect(dispatch.mock.calls).toEqual([
       [
         {
-          type: ReduxConstants.UPDATE_SETTINGS,
+          type: 'UPDATE_SETTINGS',
           payload: [
-            { name: SettingID.ACTIVE_MODE, value: true },
-            { name: SettingID.CLEAN_DELAY, value: 60 },
+            { name: 'activeMode', value: true },
+            { name: 'delayBeforeClean', value: 60 },
           ],
         },
       ],
@@ -256,7 +251,7 @@ describe('importing settings', () => {
     const { dispatch } = renderWithStore(<Settings />);
     importFile(
       exported(...OBSOLETE_SETTINGS.map((name) => ({ name, value: true })), {
-        name: SettingID.ACTIVE_MODE,
+        name: 'activeMode',
         value: true,
       }),
     );
@@ -266,8 +261,8 @@ describe('importing settings', () => {
     expect(dispatch.mock.calls).toEqual([
       [
         {
-          type: ReduxConstants.UPDATE_SETTINGS,
-          payload: [{ name: SettingID.ACTIVE_MODE, value: true }],
+          type: 'UPDATE_SETTINGS',
+          payload: [{ name: 'activeMode', value: true }],
         },
       ],
     ]);
@@ -278,7 +273,7 @@ describe('importing settings', () => {
       'has an unknown setting',
       exported(
         { name: 'bogus', value: 1 },
-        { name: SettingID.ACTIVE_MODE, value: true },
+        { name: 'activeMode', value: true },
       ),
       'settings.json',
       'application/json',
@@ -287,8 +282,8 @@ describe('importing settings', () => {
     [
       'has a value of the wrong type',
       exported(
-        { name: SettingID.CLEANUP_CACHE, value: 'false' },
-        { name: SettingID.ACTIVE_MODE, value: true },
+        { name: 'cacheCleanup', value: 'false' },
+        { name: 'activeMode', value: true },
       ),
       'settings.json',
       'application/json',

@@ -13,8 +13,7 @@ import {
   createUIStore,
   dispatchFromUI,
 } from '../../src/redux/StoreBridge';
-import { SettingID } from '../../src/typings/Enums';
-import { ReduxAction } from '../../src/typings/ReduxConstants';
+import type { ReduxAction } from '../../src/typings/ReduxConstants';
 
 type Listener = (message: unknown) => void;
 
@@ -282,27 +281,23 @@ describe('StoreBridge', () => {
 
     it('should apply a settings change sent from the UI and send the new state back', async () => {
       const uiStore = await setup();
-      const value = uiStore.getState().settings[SettingID.CLEAN_DELAY].value;
-      uiStore.dispatch(
-        updateSetting({ name: SettingID.CLEAN_DELAY, value: 99 }),
-      );
+      const value = uiStore.getState().settings.delayBeforeClean.value;
+      uiStore.dispatch(updateSetting({ name: 'delayBeforeClean', value: 99 }));
       await flush();
-      expect(store.getState().settings[SettingID.CLEAN_DELAY].value).toBe(99);
-      expect(uiStore.getState().settings[SettingID.CLEAN_DELAY].value).toBe(99);
+      expect(store.getState().settings.delayBeforeClean.value).toBe(99);
+      expect(uiStore.getState().settings.delayBeforeClean.value).toBe(99);
       expect(value).not.toBe(99);
     });
 
     it('should run actions that carry no payload', async () => {
       const uiStore = await setup();
-      uiStore.dispatch(
-        updateSetting({ name: SettingID.CLEAN_DELAY, value: 77 }),
-      );
+      uiStore.dispatch(updateSetting({ name: 'delayBeforeClean', value: 77 }));
       await flush();
-      expect(store.getState().settings[SettingID.CLEAN_DELAY].value).toBe(77);
+      expect(store.getState().settings.delayBeforeClean.value).toBe(77);
       uiStore.dispatch(resetSettings());
       await flush();
-      expect(store.getState().settings[SettingID.CLEAN_DELAY].value).toBe(
-        initialState.settings[SettingID.CLEAN_DELAY].value,
+      expect(store.getState().settings.delayBeforeClean.value).toBe(
+        initialState.settings.delayBeforeClean.value,
       );
     });
   });

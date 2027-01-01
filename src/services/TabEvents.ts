@@ -25,7 +25,6 @@ import {
 } from './Libs';
 import { getSession, setSession } from './SessionState';
 import StoreUser from './StoreUser';
-import { SettingID } from '../typings/Enums';
 
 const BLANK_OR_NTP_URLS = new Set([
   'about:blank',
@@ -54,7 +53,7 @@ export default class TabEvents extends StoreUser {
     changeInfo: browser.tabs.TabChangeInfo,
     tab: browser.tabs.Tab,
   ): void {
-    if (getSetting(StoreUser.store.getState(), SettingID.CLEAN_DISCARDED)) {
+    if (getSetting(StoreUser.store.getState(), 'discardedCleanup')) {
       if (changeInfo.discarded === true) {
         TabEvents.debugLog(
           'TabEvents.onTabDiscarded: Tab was discarded.  Executing cleanFromTabEvents',
@@ -133,9 +132,7 @@ export default class TabEvents extends StoreUser {
       const oldMainDomain = TabEvents.tabToDomain[tabId] ?? '';
       TabEvents.tabToDomain[tabId] = mainDomain;
       TabEvents.persist();
-      if (
-        getSetting(StoreUser.store.getState(), SettingID.CLEAN_DOMAIN_CHANGE)
-      ) {
+      if (getSetting(StoreUser.store.getState(), 'domainChangeCleanup')) {
         if (oldMainDomain === '') {
           TabEvents.debugLog(
             'TabEvents.onDomainChange: mainDomain has changed, but previous domain may have been a blank or new tab.  Not executing domainChangeCleanup',
@@ -187,7 +184,7 @@ export default class TabEvents extends StoreUser {
   }
 
   public static cleanFromTabEvents = async (): Promise<void> => {
-    if (getSetting(StoreUser.store.getState(), SettingID.ACTIVE_MODE)) {
+    if (getSetting(StoreUser.store.getState(), 'activeMode')) {
       await CleanupScheduler.schedule();
     }
   };
@@ -216,7 +213,7 @@ export default class TabEvents extends StoreUser {
 
     // Exclude Firefox Android for browser icons and badge texts
     if (
-      getSetting(StoreUser.store.getState(), SettingID.NUM_COOKIES_ICON) &&
+      getSetting(StoreUser.store.getState(), 'showNumOfCookiesInIcon') &&
       StoreUser.store.getState().cache.platformOs !== 'android'
     ) {
       TabEvents.debugLog(

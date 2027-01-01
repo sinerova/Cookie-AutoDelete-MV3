@@ -30,7 +30,7 @@ import {
 } from './BrowserActionService';
 import ContextMenuEvents from './ContextMenuEvents';
 import { rememberOpenTabs } from './VisitedSites';
-import { SettingID } from '../typings/Enums';
+import type { SettingID } from '../typings/Enums';
 
 export default class SettingService extends StoreUser {
   public static init(): void {
@@ -75,17 +75,11 @@ export default class SettingService extends StoreUser {
     previous: MapToSettingObject,
     settings: MapToSettingObject,
   ): Promise<void> {
-    const debug = Boolean(settings[SettingID.DEBUG_MODE]?.value);
+    const debug = Boolean(settings.debugMode?.value);
 
     // Container Mode Changes
-    if (
-      SettingService.hasChanged(
-        previous,
-        settings,
-        SettingID.CONTEXTUAL_IDENTITIES,
-      )
-    ) {
-      if (settings[SettingID.CONTEXTUAL_IDENTITIES]?.value) {
+    if (SettingService.hasChanged(previous, settings, 'contextualIdentities')) {
+      if (settings.contextualIdentities?.value) {
         await ContextualIdentitiesEvents.init();
       } else {
         await ContextualIdentitiesEvents.deInit();
@@ -99,7 +93,7 @@ export default class SettingService extends StoreUser {
         (previous[sd] === undefined || !previous[sd].value) &&
         settings[sd]?.value
       ) {
-        if (settings[SettingID.SITEDATA_EMPTY_ON_ENABLE]?.value === false) {
+        if (settings.siteDataEmptyOnEnable?.value === false) {
           cadLog(
             {
               msg: `${siteData} setting activated, but Empty Site Data on Enable is false. Existing site data kept.`,
@@ -127,7 +121,7 @@ export default class SettingService extends StoreUser {
           if (e instanceof Error) {
             throwErrorNotification(
               e,
-              Number(settings[SettingID.NOTIFY_DURATION].value),
+              Number(settings.notificationOnScreen.value),
             );
           }
           continue;
@@ -143,8 +137,8 @@ export default class SettingService extends StoreUser {
     }
 
     // Active Mode (Automatic Cleanup) changes
-    if (SettingService.hasChanged(previous, settings, SettingID.ACTIVE_MODE)) {
-      const active = Boolean(settings[SettingID.ACTIVE_MODE]?.value);
+    if (SettingService.hasChanged(previous, settings, 'activeMode')) {
+      const active = Boolean(settings.activeMode?.value);
       if (!active) {
         await CleanupScheduler.cancel();
       }
@@ -156,10 +150,8 @@ export default class SettingService extends StoreUser {
     }
 
     // Context Menu Changes
-    if (
-      SettingService.hasChanged(previous, settings, SettingID.CONTEXT_MENUS)
-    ) {
-      if (settings[SettingID.CONTEXT_MENUS]?.value) {
+    if (SettingService.hasChanged(previous, settings, 'contextMenus')) {
+      if (settings.contextMenus?.value) {
         await ContextMenuEvents.menuRebuild();
       } else {
         await ContextMenuEvents.menuClear();
@@ -168,12 +160,8 @@ export default class SettingService extends StoreUser {
 
     // Cookie counts that are already shown stay until their tab navigates.
     if (
-      SettingService.hasChanged(
-        previous,
-        settings,
-        SettingID.NUM_COOKIES_ICON,
-      ) &&
-      !settings[SettingID.NUM_COOKIES_ICON]?.value
+      SettingService.hasChanged(previous, settings, 'showNumOfCookiesInIcon') &&
+      !settings.showNumOfCookiesInIcon?.value
     ) {
       const tabs = await browser.tabs.query({});
       tabs.forEach((tab) => showNumberOfCookiesInIcon(tab, 0));

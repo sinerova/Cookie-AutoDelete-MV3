@@ -10,13 +10,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import {
-  ListType,
-  ReasonClean,
-  ReasonKeep,
-  SettingID,
-  SiteDataType,
-} from '../../typings/Enums';
+import type { SiteDataType } from '../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
@@ -29,7 +23,7 @@ import {
   siteDataToBrowser,
   throwErrorNotification,
 } from '../../services/Libs';
-import { ReduxAction } from '../../typings/ReduxConstants';
+import type { ReduxAction } from '../../typings/ReduxConstants';
 import IconButton from './IconButton';
 
 type ActivitySummary = {
@@ -144,30 +138,30 @@ export const returnReasonMessages = (cleanReasonObject: CleanReasonObject) => {
   const { hostname, mainDomain } = cleanReasonObject.cookie;
   const matchedExpression = cleanReasonObject.expression;
   switch (reason) {
-    case ReasonClean.CADSiteDataCookie:
-    case ReasonClean.CADSiteDataCookieRestart:
-    case ReasonClean.ExpiredCookie:
-    case ReasonClean.ExpiredCookieRestart:
-    case ReasonClean.NoMatchedExpression:
-    case ReasonClean.StartupNoMatchedExpression: {
+    case 'reasonCADSiteDataCookie':
+    case 'reasonCADSiteDataCookieRestart':
+    case 'reasonCleanCookieExpired':
+    case 'reasonCleanCookieExpiredRestart':
+    case 'reasonCleanNoList':
+    case 'reasonCleanStartupNoList': {
       return browser.i18n.getMessage(reason, [hostname]);
     }
-    case ReasonKeep.OpenTabs: {
+    case 'reasonKeepOpenTab': {
       return browser.i18n.getMessage(reason, [mainDomain]);
     }
 
-    case ReasonClean.StartupCleanupAndGreyList: {
+    case 'reasonCleanGreyList': {
       return browser.i18n.getMessage(reason, [
         matchedExpression?.expression ?? '',
       ]);
     }
 
-    case ReasonClean.MatchedExpressionButNoCookieName:
-    case ReasonKeep.MatchedExpression: {
+    case 'reasonCleanCookieName':
+    case 'reasonKeep': {
       return browser.i18n.getMessage(reason, [
         matchedExpression?.expression ?? '',
         browser.i18n.getMessage(
-          matchedExpression?.listType === ListType.GREY
+          matchedExpression?.listType === 'GREY'
             ? 'greyListWordText'
             : 'whiteListWordText',
         ),
@@ -414,11 +408,9 @@ const mapStateToProps = (state: State) => {
   return {
     activityLog,
     cache,
-    contextualIdentities: Boolean(
-      getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
-    ),
-    debug: Boolean(getSetting(state, SettingID.DEBUG_MODE)),
-    notifyDuration: Number(getSetting(state, SettingID.NOTIFY_DURATION)),
+    contextualIdentities: Boolean(getSetting(state, 'contextualIdentities')),
+    debug: Boolean(getSetting(state, 'debugMode')),
+    notifyDuration: Number(getSetting(state, 'notificationOnScreen')),
   };
 };
 

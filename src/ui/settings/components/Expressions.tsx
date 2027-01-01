@@ -10,7 +10,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { ListType, SettingID } from '../../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
@@ -27,7 +26,7 @@ import {
   getSetting,
   validateExpressionDomain,
 } from '../../../services/Libs';
-import { ReduxAction } from '../../../typings/ReduxConstants';
+import type { ReduxAction } from '../../../typings/ReduxConstants';
 import ExpressionTable from '../../common_components/ExpressionTable';
 import IconButton from '../../common_components/IconButton';
 import { downloadObjectAsJSON, isJsonFile } from '../../UILibs';
@@ -354,7 +353,7 @@ class Expressions extends React.Component<ExpressionProps> {
     }
     onNewExpressions(
       [...containers].flatMap((id) =>
-        [ListType.GREY, ListType.WHITE].map((lt) => ({
+        (['GREY', 'WHITE'] as const).map((lt) => ({
           expression: `_Default:${lt}`,
           listType: lt,
           storeId: id,
@@ -420,7 +419,7 @@ class Expressions extends React.Component<ExpressionProps> {
               if (e.key.toLowerCase() === 'enter') {
                 this.addExpressionByInput({
                   expression: this.state.expressionInput,
-                  listType: e.shiftKey ? ListType.GREY : ListType.WHITE,
+                  listType: e.shiftKey ? 'GREY' : 'WHITE',
                   storeId,
                 });
               }
@@ -556,7 +555,7 @@ class Expressions extends React.Component<ExpressionProps> {
               onClick={() => {
                 this.addExpressionByInput({
                   expression: this.state.expressionInput,
-                  listType: ListType.GREY,
+                  listType: 'GREY',
                   storeId,
                 });
               }}
@@ -571,7 +570,7 @@ class Expressions extends React.Component<ExpressionProps> {
               onClick={() => {
                 this.addExpressionByInput({
                   expression: this.state.expressionInput,
-                  listType: ListType.WHITE,
+                  listType: 'WHITE',
                   storeId,
                 });
               }}
@@ -678,11 +677,8 @@ class Expressions extends React.Component<ExpressionProps> {
 
 const mapStateToProps = (state: State) => {
   return {
-    contextualIdentities: getSetting(
-      state,
-      SettingID.CONTEXTUAL_IDENTITIES,
-    ) as boolean,
-    debug: getSetting(state, SettingID.DEBUG_MODE) as boolean,
+    contextualIdentities: getSetting(state, 'contextualIdentities') as boolean,
+    debug: getSetting(state, 'debugMode') as boolean,
     lists: state.lists,
   };
 };

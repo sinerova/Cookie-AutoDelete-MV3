@@ -10,7 +10,6 @@ import {
   showNumberOfCookiesInIcon,
   showNumberOfCookiesInTitle,
 } from '../../src/services/BrowserActionService';
-import { ListType, SettingID } from '../../src/typings/Enums';
 
 describe('BrowserActionService', () => {
   beforeEach(() => {
@@ -119,8 +118,8 @@ describe('BrowserActionService', () => {
           ...initialState,
           settings: {
             ...initialState.settings,
-            [SettingID.ACTIVE_MODE]: {
-              name: SettingID.ACTIVE_MODE,
+            activeMode: {
+              name: 'activeMode',
               value: true,
             },
           },
@@ -165,13 +164,13 @@ describe('BrowserActionService', () => {
       ...initialState,
       lists: {
         default: [
-          { expression: 'white.com', listType: ListType.WHITE, storeId: '' },
-          { expression: 'grey.com', listType: ListType.GREY, storeId: '' },
+          { expression: 'white.com', listType: 'WHITE', storeId: '' },
+          { expression: 'grey.com', listType: 'GREY', storeId: '' },
         ],
       },
       settings: {
         ...initialState.settings,
-        [SettingID.ACTIVE_MODE]: { name: SettingID.ACTIVE_MODE, value: false },
+        activeMode: { name: 'activeMode', value: false },
       },
     };
     const badgeColorFor = async (url: string, cookieLength?: number) => {

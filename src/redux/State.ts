@@ -11,36 +11,36 @@
  * SOFTWARE.
  */
 
-import { SettingID } from '../typings/Enums';
+import type { SettingID } from '../typings/Enums';
 
 /** The default of every setting. The type makes sure that none is missing. */
 const DEFAULTS: Record<SettingID, Setting['value']> = {
-  [SettingID.ACTIVE_MODE]: false,
-  [SettingID.CLEANUP_CACHE]: false,
-  [SettingID.CLEAN_OPEN_TABS_STARTUP]: false,
-  [SettingID.CLEAN_EXPIRED]: false,
-  [SettingID.CONTEXT_MENUS]: true,
-  [SettingID.CONTEXTUAL_IDENTITIES]: false,
-  [SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE]: true,
-  [SettingID.DEBUG_MODE]: false,
-  [SettingID.CLEAN_DELAY]: 15,
-  [SettingID.CLEAN_DISCARDED]: false,
-  [SettingID.CLEAN_DOMAIN_CHANGE]: false,
-  [SettingID.ENABLE_GREYLIST]: true,
-  [SettingID.ENABLE_NEW_POPUP]: false,
-  [SettingID.CLEANUP_INDEXEDDB]: false,
-  [SettingID.KEEP_DEFAULT_ICON]: false,
-  [SettingID.CLEANUP_LOCALSTORAGE]: false,
-  [SettingID.NOTIFY_MANUAL]: true,
-  [SettingID.NOTIFY_DURATION]: 3,
-  [SettingID.CLEANUP_SERVICEWORKERS]: false,
-  [SettingID.NOTIFY_AUTO]: true,
-  [SettingID.NUM_COOKIES_ICON]: true,
-  [SettingID.SITEDATA_EMPTY_ON_ENABLE]: true,
-  [SettingID.SIZE_POPUP]: 16,
-  [SettingID.SIZE_SETTING]: 16,
-  [SettingID.STAT_LOGGING]: true,
-  [SettingID.THEME]: 'auto',
+  activeMode: false,
+  cacheCleanup: false,
+  cleanCookiesFromOpenTabsOnStartup: false,
+  cleanExpiredCookies: false,
+  contextMenus: true,
+  contextualIdentities: false,
+  contextualIdentitiesAutoRemove: true,
+  debugMode: false,
+  delayBeforeClean: 15,
+  discardedCleanup: false,
+  domainChangeCleanup: false,
+  enableGreyListCleanup: true,
+  enableNewVersionPopup: false,
+  indexedDBCleanup: false,
+  keepDefaultIcon: false,
+  localStorageCleanup: false,
+  manualNotifications: true,
+  notificationOnScreen: 3,
+  serviceWorkersCleanup: false,
+  showNotificationAfterCleanup: true,
+  showNumOfCookiesInIcon: true,
+  siteDataEmptyOnEnable: true,
+  sizePopup: 16,
+  sizeSetting: 16,
+  statLogging: true,
+  theme: 'auto',
 };
 
 export const initialState: State = {

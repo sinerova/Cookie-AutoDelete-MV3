@@ -10,7 +10,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { SettingID } from '../../typings/Enums';
 
 import { Component } from 'react';
 import { connect } from 'react-redux';
@@ -90,7 +89,7 @@ class App extends Component<OwnProps> {
 const mapStateToProps = (state: State) => {
   const { settings } = state;
   return {
-    sizeSetting: (settings[SettingID.SIZE_SETTING].value as number) || 16,
+    sizeSetting: (settings.sizeSetting.value as number) || 16,
   };
 };
 

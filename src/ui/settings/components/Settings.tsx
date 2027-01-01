@@ -10,7 +10,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { SettingID } from '../../../typings/Enums';
+import type { SettingID } from '../../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
@@ -30,7 +30,7 @@ import {
   SITEDATATYPES,
   siteDataToBrowser,
 } from '../../../services/Libs';
-import { ReduxAction } from '../../../typings/ReduxConstants';
+import type { ReduxAction } from '../../../typings/ReduxConstants';
 import CheckboxSetting from '../../common_components/CheckboxSetting';
 import IconButton from '../../common_components/IconButton';
 import SelectInput from '../../common_components/SelectInput';
@@ -83,7 +83,7 @@ class Settings extends React.Component<SettingProps> {
   public importCoreSettings(importFile: File | undefined) {
     if (!importFile) return;
     const { settings } = this.props;
-    const debug = settings[SettingID.DEBUG_MODE].value as boolean;
+    const debug = settings.debugMode.value as boolean;
     cadLog(
       {
         msg: 'Import Core Settings received file for parsing.',
@@ -226,7 +226,7 @@ class Settings extends React.Component<SettingProps> {
         type: 'info',
         x: downloadName,
       },
-      settings[SettingID.DEBUG_MODE].value as boolean,
+      settings.debugMode.value as boolean,
     );
     this.setState({
       error: '',
@@ -324,7 +324,7 @@ class Settings extends React.Component<SettingProps> {
         <fieldset>
           <legend>{browser.i18n.getMessage('settingGroupAutoClean')}</legend>
           {checkbox(
-            SettingID.ACTIVE_MODE,
+            'activeMode',
             browser.i18n.getMessage('activeModeText'),
             '#enable-automatic-cleaning',
           )}
@@ -340,7 +340,7 @@ class Settings extends React.Component<SettingProps> {
                 const eValue = Number.parseInt(raw, 10);
                 if (!Number.isNaN(eValue) && eValue >= 1 && eValue <= 2147483) {
                   onUpdateSetting({
-                    name: SettingID.CLEAN_DELAY,
+                    name: 'delayBeforeClean',
                     value: eValue,
                   });
                 }
@@ -351,7 +351,7 @@ class Settings extends React.Component<SettingProps> {
               value={
                 this.state.delayDraft !== null
                   ? this.state.delayDraft
-                  : String(settings[SettingID.CLEAN_DELAY].value)
+                  : String(settings.delayBeforeClean.value)
               }
               min="1"
               max="2147483"
@@ -364,27 +364,27 @@ class Settings extends React.Component<SettingProps> {
             <SettingsTooltip hrefURL={'#delay-before-automatic-cleaning'} />
           </div>
           {checkbox(
-            SettingID.CLEAN_DISCARDED,
+            'discardedCleanup',
             browser.i18n.getMessage('cleanDiscardedText'),
             '#enable-cleanup-for-discardedunloaded-tabs',
           )}
           {checkbox(
-            SettingID.CLEAN_DOMAIN_CHANGE,
+            'domainChangeCleanup',
             browser.i18n.getMessage('cleanupDomainChangeText'),
             '#enable-cleanup-on-domain-change',
           )}
           {checkbox(
-            SettingID.ENABLE_GREYLIST,
-            browser.i18n.getMessage(SettingID.ENABLE_GREYLIST),
+            'enableGreyListCleanup',
+            browser.i18n.getMessage('enableGreyListCleanup'),
             '#enable-greylist-cleanup-on-browser-restart',
           )}
           {checkbox(
-            SettingID.CLEAN_OPEN_TABS_STARTUP,
+            'cleanCookiesFromOpenTabsOnStartup',
             browser.i18n.getMessage('cookieCleanUpOnStartText'),
             '#clean-cookies-from-open-tabs-on-startup',
           )}
           {checkbox(
-            SettingID.CLEAN_EXPIRED,
+            'cleanExpiredCookies',
             browser.i18n.getMessage('cleanExpiredCookiesText'),
             '#clean-all-expired-cookies',
           )}
@@ -406,22 +406,20 @@ class Settings extends React.Component<SettingProps> {
               {browser.i18n.getMessage('settingGroupOtherBrowsing')}
             </legend>
             {checkbox(
-              SettingID.SITEDATA_EMPTY_ON_ENABLE,
+              'siteDataEmptyOnEnable',
               browser.i18n.getMessage('siteDataEmptyOnEnable'),
               '#clean-existing-data-for-newly-enabled-browsing-data-types',
             )}
             <div
               className={`alert alert-${
-                settings[SettingID.SITEDATA_EMPTY_ON_ENABLE].value === true
+                settings.siteDataEmptyOnEnable.value === true
                   ? 'warning'
                   : 'danger'
               }`}
             >
               {browser.i18n.getMessage(
                 `browsingData${
-                  settings[SettingID.SITEDATA_EMPTY_ON_ENABLE].value === true
-                    ? ''
-                    : 'NoEmpty'
+                  settings.siteDataEmptyOnEnable.value === true ? '' : 'NoEmpty'
                 }Warning`,
               )}
             </div>
@@ -444,24 +442,24 @@ class Settings extends React.Component<SettingProps> {
                 {browser.i18n.getMessage('containerSiteDataWarning')}
               </div>
               {checkbox(
-                SettingID.CONTEXTUAL_IDENTITIES,
+                'contextualIdentities',
                 browser.i18n.getMessage('contextualIdentitiesEnabledText'),
                 '#enable-support-for-firefoxs-container-tabs',
               )}
             </>
           )}
           {isFirefoxNotAndroid(cache) &&
-            settings[SettingID.CONTEXTUAL_IDENTITIES].value &&
+            settings.contextualIdentities.value &&
             checkbox(
-              SettingID.CONTEXTUAL_IDENTITIES_AUTOREMOVE,
+              'contextualIdentitiesAutoRemove',
               browser.i18n.getMessage('contextualIdentitiesAutoRemoveText'),
               '#enable-automatic-removal-of-expression-list-when-its-container-is-removed',
             )}
           {checkbox(
-            SettingID.STAT_LOGGING,
+            'statLogging',
             browser.i18n.getMessage('enableCleanupLogText'),
             '#enable-cleanup-log-and-counter',
-            settings[SettingID.STAT_LOGGING].value && (
+            settings.statLogging.value && (
               <div className="alert alert-warning">
                 {browser.i18n.getMessage('noPrivateLogging')}
               </div>
@@ -469,24 +467,24 @@ class Settings extends React.Component<SettingProps> {
           )}
           {isDesktop &&
             checkbox(
-              SettingID.NUM_COOKIES_ICON,
+              'showNumOfCookiesInIcon',
               browser.i18n.getMessage('showNumberOfCookiesInIconText'),
               '#show-number-of-cookies-for-that-domain',
             )}
           {isDesktop &&
-            settings[SettingID.NUM_COOKIES_ICON].value === true &&
+            settings.showNumOfCookiesInIcon.value === true &&
             checkbox(
-              SettingID.KEEP_DEFAULT_ICON,
-              browser.i18n.getMessage(SettingID.KEEP_DEFAULT_ICON),
+              'keepDefaultIcon',
+              browser.i18n.getMessage('keepDefaultIcon'),
               '#keep-default-icon-on-all-list-types',
             )}
           {checkbox(
-            SettingID.NOTIFY_AUTO,
+            'showNotificationAfterCleanup',
             browser.i18n.getMessage('notifyCookieCleanUpText'),
             '#show-notification-after-automatic-cleanup',
           )}
           {checkbox(
-            SettingID.NOTIFY_MANUAL,
+            'manualNotifications',
             browser.i18n.getMessage('manualNotificationsText'),
             '#show-notification-from-manual-site-data-cleanups',
           )}
@@ -494,7 +492,7 @@ class Settings extends React.Component<SettingProps> {
             <SelectInput
               numSize={9}
               numStart={1}
-              settingObject={settings[SettingID.NOTIFY_DURATION]}
+              settingObject={settings.notificationOnScreen}
               text={`${browser.i18n.getMessage(
                 'secondsText',
               )} ${browser.i18n.getMessage('notifyCookieCleanupDelayText')}`}
@@ -503,8 +501,8 @@ class Settings extends React.Component<SettingProps> {
             <SettingsTooltip hrefURL={'#duration-for-notifications'} />
           </div>
           {checkbox(
-            SettingID.ENABLE_NEW_POPUP,
-            browser.i18n.getMessage(SettingID.ENABLE_NEW_POPUP),
+            'enableNewVersionPopup',
+            browser.i18n.getMessage('enableNewVersionPopup'),
             '#enable-popup-when-new-version-is-released',
           )}
           <div className="mb-2 d-flex align-items-center flex-wrap gap-2">
@@ -519,15 +517,11 @@ class Settings extends React.Component<SettingProps> {
                   <input
                     type="radio"
                     className="btn-check"
-                    name={SettingID.THEME}
+                    name={'theme'}
                     id={`theme-${value}`}
                     autoComplete="off"
-                    checked={
-                      normalizeTheme(settings[SettingID.THEME]?.value) === value
-                    }
-                    onChange={() =>
-                      onUpdateSetting({ name: SettingID.THEME, value })
-                    }
+                    checked={normalizeTheme(settings.theme?.value) === value}
+                    onChange={() => onUpdateSetting({ name: 'theme', value })}
                   />
                   <label
                     className="btn btn-outline-primary"
@@ -543,7 +537,7 @@ class Settings extends React.Component<SettingProps> {
             <SelectInput
               numSize={14}
               numStart={10}
-              settingObject={settings[SettingID.SIZE_POPUP]}
+              settingObject={settings.sizePopup}
               text={browser.i18n.getMessage('sizePopupText')}
               updateSetting={onUpdateSetting}
             />
@@ -553,7 +547,7 @@ class Settings extends React.Component<SettingProps> {
             <SelectInput
               numSize={14}
               numStart={10}
-              settingObject={settings[SettingID.SIZE_SETTING]}
+              settingObject={settings.sizeSetting}
               text={browser.i18n.getMessage('sizeSettingText')}
               updateSetting={onUpdateSetting}
             />
@@ -561,16 +555,16 @@ class Settings extends React.Component<SettingProps> {
           </div>
           {isDesktop &&
             checkbox(
-              SettingID.CONTEXT_MENUS,
+              'contextMenus',
               browser.i18n.getMessage('enableContextMenus'),
               '#enable-context-menus',
             )}
           {isDesktop &&
             checkbox(
-              SettingID.DEBUG_MODE,
-              browser.i18n.getMessage(SettingID.DEBUG_MODE),
+              'debugMode',
+              browser.i18n.getMessage('debugMode'),
               '#debug-mode',
-              settings[SettingID.DEBUG_MODE].value && (
+              settings.debugMode.value && (
                 <div className="alert alert-info">
                   <p>{browser.i18n.getMessage('openDebugMode')}</p>
                   <pre>

@@ -4,12 +4,11 @@
  * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
+import type { ListType } from '../../src/typings/Enums';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import * as Libs from '../../src/services/Libs';
 import { CADCOOKIENAME } from '../../src/services/Libs';
-import { ListType, SettingID, SiteDataType } from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import ExpressionOptions from '../../src/ui/common_components/ExpressionOptions';
 import ExpressionTable from '../../src/ui/common_components/ExpressionTable';
 import IconButton from '../../src/ui/common_components/IconButton';
@@ -37,7 +36,7 @@ const exp = (expression: string, extra: Partial<Expression> = {}) =>
     cookieNames: [],
     expression,
     id: expression,
-    listType: ListType.WHITE,
+    listType: 'WHITE' as const,
     storeId: 'default',
     ...extra,
   }) as Expression;
@@ -48,11 +47,11 @@ const work = {
 
 const added = (...payload: Partial<Expression>[]) => ({
   payload,
-  type: ReduxConstants.ADD_EXPRESSIONS,
+  type: 'ADD_EXPRESSIONS',
 });
 const updated = (payload: Expression) => ({
   payload,
-  type: ReduxConstants.UPDATE_EXPRESSION,
+  type: 'UPDATE_EXPRESSION',
 });
 
 const formText = () => document.getElementById('formText') as HTMLInputElement;
@@ -75,25 +74,21 @@ const findBanner = async (kind: 'danger' | 'success') =>
   ).textContent;
 
 describe('adding expressions', () => {
-  it.each([
-    [
-      'Enter',
-      ListType.WHITE,
-      () => fireEvent.keyUp(formText(), { key: 'Enter' }),
-    ],
+  it.each<[string, ListType, () => void]>([
+    ['Enter', 'WHITE', () => fireEvent.keyUp(formText(), { key: 'Enter' })],
     [
       'Shift+Enter',
-      ListType.GREY,
+      'GREY',
       () => fireEvent.keyUp(formText(), { key: 'Enter', shiftKey: true }),
     ],
     [
       'the White button',
-      ListType.WHITE,
+      'WHITE',
       () => fireEvent.click(screen.getByTitle('toWhiteListText')),
     ],
     [
       'the Grey button',
-      ListType.GREY,
+      'GREY',
       () => fireEvent.click(screen.getByTitle('toGreyListText')),
     ],
   ])('%s adds a %s expression', (_, listType, submit) => {
@@ -130,7 +125,7 @@ describe('adding expressions', () => {
         added(
           ...expressions.map((expression) => ({
             expression,
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           })),
         ),
@@ -146,7 +141,7 @@ describe('adding expressions', () => {
       [
         added({
           expression: 'good.com',
-          listType: ListType.WHITE,
+          listType: 'WHITE' as const,
           storeId: 'default',
         }),
       ],
@@ -224,7 +219,7 @@ describe('search', () => {
 
 describe('ExpressionTable', () => {
   const white = exp('example.com');
-  const grey = exp('grey.com', { listType: ListType.GREY });
+  const grey = exp('grey.com', { listType: 'GREY' as const });
   const renderTable = () =>
     renderWithStore(
       <ExpressionTable
@@ -298,9 +293,9 @@ describe('ExpressionTable', () => {
     fireEvent.click(screen.getByTitle('toggleToWhiteListWordText'));
     fireEvent.click(screen.getAllByTitle('removeExpressionText')[1]);
     expect(dispatch.mock.calls).toEqual([
-      [updated({ ...white, listType: ListType.GREY })],
-      [updated({ ...grey, listType: ListType.WHITE })],
-      [{ payload: grey, type: ReduxConstants.REMOVE_EXPRESSION }],
+      [updated({ ...white, listType: 'GREY' as const })],
+      [updated({ ...grey, listType: 'WHITE' as const })],
+      [{ payload: grey, type: 'REMOVE_EXPRESSION' }],
     ]);
   });
 
@@ -308,7 +303,7 @@ describe('ExpressionTable', () => {
     const rows = [
       exp('a.com'),
       exp('b.com'),
-      exp('c.com', { listType: ListType.GREY }),
+      exp('c.com', { listType: 'GREY' as const }),
       exp('d.com'),
     ];
     const iconRenderSpy = jest.spyOn(IconButton.prototype, 'render');
@@ -355,7 +350,7 @@ describe('ExpressionTable', () => {
 
       // Updating a single expression only re-renders that row and its options.
       const updatedRows = rows.map((row, idx) =>
-        idx === 1 ? { ...row, listType: ListType.GREY } : row,
+        idx === 1 ? { ...row, listType: 'GREY' as const } : row,
       );
       iconRenderSpy.mockClear();
       global.browser.i18n.getMessage.mockClear();
@@ -398,7 +393,7 @@ describe('ExpressionOptions', () => {
     [
       'a Chrome grey expression',
       CHROME,
-      exp('example.com', { listType: ListType.GREY }),
+      exp('example.com', { listType: 'GREY' as const }),
       [
         'keepCacheGreyText',
         'keepIndexedDBGreyText',
@@ -428,7 +423,7 @@ describe('ExpressionOptions', () => {
 
   it('sends the site data an expression cleans', () => {
     const expression = exp('example.com', {
-      cleanSiteData: [SiteDataType.CACHE],
+      cleanSiteData: ['Cache'],
     });
     const { dispatch } = renderWithStore(
       <ExpressionOptions expression={expression} />,
@@ -446,7 +441,7 @@ describe('ExpressionOptions', () => {
       [
         updated({
           ...expression,
-          cleanSiteData: [SiteDataType.CACHE, SiteDataType.INDEXEDDB],
+          cleanSiteData: ['Cache', 'IndexedDB'],
         }),
       ],
     ]);
@@ -611,7 +606,7 @@ describe('ExpressionOptions', () => {
     rerender(
       <Provider store={store}>
         <ExpressionOptions
-          expression={{ ...expression, listType: ListType.GREY }}
+          expression={{ ...expression, listType: 'GREY' as const }}
         />
       </Provider>,
     );
@@ -640,12 +635,12 @@ describe('import and export', () => {
     importFile(
       JSON.stringify({
         default: [
-          { expression: 'a.com', listType: ListType.WHITE },
-          { expression: 'bad host', listType: ListType.WHITE },
+          { expression: 'a.com', listType: 'WHITE' as const },
+          { expression: 'bad host', listType: 'WHITE' as const },
           {
             cleanLocalStorage: true,
             expression: 'b.com, /x{1,2}/',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
           },
         ],
         'firefox-container-1': 'not a list',
@@ -661,11 +656,19 @@ describe('import and export', () => {
     expect(dispatch.mock.calls).toEqual([
       [
         added(
-          { expression: 'a.com', listType: ListType.WHITE, storeId: 'default' },
-          { expression: 'b.com', listType: ListType.GREY, storeId: 'default' },
+          {
+            expression: 'a.com',
+            listType: 'WHITE' as const,
+            storeId: 'default',
+          },
+          {
+            expression: 'b.com',
+            listType: 'GREY' as const,
+            storeId: 'default',
+          },
           {
             expression: '/x{1,2}/',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
         ),
@@ -707,7 +710,7 @@ describe('containers', () => {
   const renderContainers = async (lists: StoreIdToExpressionList) => {
     global.browser.contextualIdentities.query.mockResolvedValue([work]);
     const result = renderWithStore(<Expressions />, {
-      settings: { [SettingID.CONTEXTUAL_IDENTITIES]: true },
+      settings: { contextualIdentities: true },
       state: { lists },
     });
     await screen.findByText('Work');
@@ -770,7 +773,7 @@ describe('containers', () => {
     fireEvent.click(screen.getByTitle('removeListText'));
     expect(dispatch).toHaveBeenCalledWith({
       payload: 'firefox-container-1',
-      type: ReduxConstants.REMOVE_LIST,
+      type: 'REMOVE_LIST',
     });
     expect(banner('success')).toBe('removeListText: firefox-container-1');
   });
@@ -796,7 +799,7 @@ describe('removing all expressions', () => {
     prompt.mockReturnValue('2');
     fireEvent.click(screen.getByTitle('removeAllExpressions'));
     expect(dispatch).toHaveBeenCalledWith({
-      type: ReduxConstants.CLEAR_EXPRESSIONS,
+      type: 'CLEAR_EXPRESSIONS',
     });
     expect(shown()).toEqual([]);
     expect(banner('success')).toBe('removeAllExpressions');
@@ -812,8 +815,8 @@ describe('removing all expressions', () => {
 
 describe('default expression options', () => {
   const defaults = (storeId: string) => [
-    { expression: '_Default:GREY', listType: ListType.GREY, storeId },
-    { expression: '_Default:WHITE', listType: ListType.WHITE, storeId },
+    { expression: '_Default:GREY', listType: 'GREY' as const, storeId },
+    { expression: '_Default:WHITE', listType: 'WHITE' as const, storeId },
   ];
 
   it.each([
@@ -822,7 +825,7 @@ describe('default expression options', () => {
   ])('%s creates them for every list', async (_, containers, ids) => {
     global.browser.contextualIdentities.query.mockResolvedValue([work]);
     const { dispatch } = renderWithStore(<Expressions />, {
-      settings: { [SettingID.CONTEXTUAL_IDENTITIES]: containers },
+      settings: { contextualIdentities: containers },
     });
     // Let the container query settle.
     await act(async () => undefined);

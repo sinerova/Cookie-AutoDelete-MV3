@@ -24,7 +24,7 @@ import {
   showNotification,
   sleep,
 } from '../services/Libs';
-import {
+import type {
   ADD_ACTIVITY_LOG,
   ADD_EXPRESSION,
   ADD_EXPRESSIONS,
@@ -33,7 +33,6 @@ import {
   COOKIE_CLEANUP,
   INCREMENT_COOKIE_DELETED_COUNTER,
   ReduxAction,
-  ReduxConstants,
   REMOVE_ACTIVITY_LOG,
   REMOVE_EXPRESSION,
   REMOVE_LIST,
@@ -46,37 +45,37 @@ import {
 } from '../typings/ReduxConstants';
 import { readSettingValue } from './Migrate';
 import { initialState } from './State';
-import { ListType, SettingID } from '../typings/Enums';
+import type { ListType, SettingID } from '../typings/Enums';
 
 export const addExpressionUI = (payload: Expression): ADD_EXPRESSION => ({
   payload,
-  type: ReduxConstants.ADD_EXPRESSION,
+  type: 'ADD_EXPRESSION',
 });
 
 export const addExpressionsUI = (
   payload: ReadonlyArray<Expression>,
 ): ADD_EXPRESSIONS => ({
   payload,
-  type: ReduxConstants.ADD_EXPRESSIONS,
+  type: 'ADD_EXPRESSIONS',
 });
 
 export const clearExpressionsUI = (): CLEAR_EXPRESSIONS => ({
-  type: ReduxConstants.CLEAR_EXPRESSIONS,
+  type: 'CLEAR_EXPRESSIONS',
 });
 
 export const removeExpressionUI = (payload: Expression): REMOVE_EXPRESSION => ({
   payload,
-  type: ReduxConstants.REMOVE_EXPRESSION,
+  type: 'REMOVE_EXPRESSION',
 });
 export const updateExpressionUI = (payload: Expression): UPDATE_EXPRESSION => ({
   payload,
-  type: ReduxConstants.UPDATE_EXPRESSION,
+  type: 'UPDATE_EXPRESSION',
 });
 export const removeListUI = (
   payload: keyof StoreIdToExpressionList,
 ): REMOVE_LIST => ({
   payload,
-  type: ReduxConstants.REMOVE_LIST,
+  type: 'REMOVE_LIST',
 });
 
 // Applies resolved container default options to a payload.
@@ -115,7 +114,7 @@ export const addExpression =
   (dispatch: Dispatch<ReduxAction>, getState: GetState): void => {
     dispatch({
       payload: withContainerDefaults(getState(), payload),
-      type: ReduxConstants.ADD_EXPRESSION,
+      type: 'ADD_EXPRESSION',
     });
     checkIfProtected(getState());
   };
@@ -134,7 +133,7 @@ export const addExpressions =
     const defaultCache = new Map<string, Expression>();
     const seenDefaults = new Set<string>();
     const useDefaultFallback = Boolean(
-      getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
+      getSetting(state, 'contextualIdentities'),
     );
     const getCachedDefault = (storeId: string, listType: ListType) => {
       const key = `${storeId}\0${listType}`;
@@ -164,7 +163,7 @@ export const addExpressions =
           if (!list.some((e) => e.expression === exp.expression)) {
             const addedDefault: Expression = {
               ...exp,
-              listType: exp.listType || ListType.WHITE,
+              listType: exp.listType || 'WHITE',
             };
             lists[storeId] = [addedDefault, ...list];
             if (
@@ -186,7 +185,7 @@ export const addExpressions =
       }
       return exp;
     });
-    dispatch({ payload, type: ReduxConstants.ADD_EXPRESSIONS });
+    dispatch({ payload, type: 'ADD_EXPRESSIONS' });
     checkIfProtected(getState());
   };
 
@@ -194,7 +193,7 @@ export const clearExpressions =
   () =>
   (dispatch: Dispatch<ReduxAction>, getState: GetState): void => {
     dispatch({
-      type: ReduxConstants.CLEAR_EXPRESSIONS,
+      type: 'CLEAR_EXPRESSIONS',
     });
     checkIfProtected(getState());
   };
@@ -208,7 +207,7 @@ export const removeExpression =
         // Sanitize the payload's storeId
         storeId: getStoreId(getState(), payload.storeId),
       },
-      type: ReduxConstants.REMOVE_EXPRESSION,
+      type: 'REMOVE_EXPRESSION',
     });
     checkIfProtected(getState());
   };
@@ -223,7 +222,7 @@ export const updateExpression =
         ...payload,
         storeId: sanitizedStoreId,
       },
-      type: ReduxConstants.UPDATE_EXPRESSION,
+      type: 'UPDATE_EXPRESSION',
     });
     checkIfProtected(getState());
   };
@@ -233,39 +232,39 @@ export const removeList =
   (dispatch: Dispatch<ReduxAction>, getState: GetState): void => {
     dispatch({
       payload,
-      type: ReduxConstants.REMOVE_LIST,
+      type: 'REMOVE_LIST',
     });
     checkIfProtected(getState());
   };
 
 export const addActivity = (payload: ActivityLog): ADD_ACTIVITY_LOG => ({
   payload,
-  type: ReduxConstants.ADD_ACTIVITY_LOG,
+  type: 'ADD_ACTIVITY_LOG',
 });
 
 export const clearActivities = (): CLEAR_ACTIVITY_LOG => ({
-  type: ReduxConstants.CLEAR_ACTIVITY_LOG,
+  type: 'CLEAR_ACTIVITY_LOG',
 });
 
 export const removeActivity = (payload: ActivityLog): REMOVE_ACTIVITY_LOG => ({
   payload,
-  type: ReduxConstants.REMOVE_ACTIVITY_LOG,
+  type: 'REMOVE_ACTIVITY_LOG',
 });
 
 export const incrementCookieDeletedCounter = (
   payload: number,
 ): INCREMENT_COOKIE_DELETED_COUNTER => ({
   payload,
-  type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
+  type: 'INCREMENT_COOKIE_DELETED_COUNTER',
 });
 
 export const resetCookieDeletedCounter = (): RESET_COOKIE_DELETED_COUNTER => ({
-  type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER,
+  type: 'RESET_COOKIE_DELETED_COUNTER',
 });
 
 export const updateSetting = (payload: Setting): UPDATE_SETTING => ({
   payload,
-  type: ReduxConstants.UPDATE_SETTING,
+  type: 'UPDATE_SETTING',
 });
 
 // Changes many settings with one state update, e.g. an import, so side effects
@@ -274,29 +273,29 @@ export const updateSettings = (
   payload: ReadonlyArray<Setting>,
 ): UPDATE_SETTINGS => ({
   payload,
-  type: ReduxConstants.UPDATE_SETTINGS,
+  type: 'UPDATE_SETTINGS',
 });
 
 export const resetSettings = (): RESET_SETTINGS => ({
-  type: ReduxConstants.RESET_SETTINGS,
+  type: 'RESET_SETTINGS',
 });
 
 export const resetAll = (): RESET_ALL => ({
-  type: ReduxConstants.RESET_ALL,
+  type: 'RESET_ALL',
 });
 
 /** Settings that cannot work on this platform. */
 const unusableSettings = (cache: CacheMap): SettingID[] => {
-  if (isChrome(cache)) return [SettingID.CONTEXTUAL_IDENTITIES];
+  if (isChrome(cache)) return ['contextualIdentities'];
   if (!isFirefoxAndroid(cache)) return [];
   return [
-    SettingID.NUM_COOKIES_ICON,
-    SettingID.CLEANUP_CACHE,
-    SettingID.CLEANUP_INDEXEDDB,
-    SettingID.CLEANUP_LOCALSTORAGE,
-    SettingID.CLEANUP_SERVICEWORKERS,
-    SettingID.CONTEXTUAL_IDENTITIES,
-    SettingID.CONTEXT_MENUS,
+    'showNumOfCookiesInIcon',
+    'cacheCleanup',
+    'indexedDBCleanup',
+    'localStorageCleanup',
+    'serviceWorkersCleanup',
+    'contextualIdentities',
+    'contextMenus',
   ];
 };
 
@@ -315,13 +314,12 @@ export const validateSettings: ActionCreator<
   for (const id of unusableSettings(cache)) valid[id] = false;
   // Keep the autoclean delay between 1 second and 2147483 seconds (the largest
   // signed 32-bit number of milliseconds).
-  valid[SettingID.CLEAN_DELAY] = Math.min(
-    Math.max(Number(valid[SettingID.CLEAN_DELAY]), 1),
+  valid.delayBeforeClean = Math.min(
+    Math.max(Number(valid.delayBeforeClean), 1),
     2147483,
   );
   // Without the cookie count in the badge, the icon color has to show the list.
-  if (!valid[SettingID.NUM_COOKIES_ICON])
-    valid[SettingID.KEEP_DEFAULT_ICON] = false;
+  if (!valid.showNumOfCookiesInIcon) valid.keepDefaultIcon = false;
 
   const payload = Object.entries(valid)
     .filter(([name, value]) => {
@@ -330,15 +328,14 @@ export const validateSettings: ActionCreator<
       return setting?.value !== value || Object.keys(setting).length !== 2;
     })
     .map(([name, value]) => ({ name, value }));
-  if (payload.length > 0)
-    dispatch({ payload, type: ReduxConstants.UPDATE_SETTINGS });
+  if (payload.length > 0) dispatch({ payload, type: 'UPDATE_SETTINGS' });
 };
 
 export const cookieCleanupUI = (
   payload: CleanupProperties,
 ): COOKIE_CLEANUP => ({
   payload,
-  type: ReduxConstants.COOKIE_CLEANUP,
+  type: 'COOKIE_CLEANUP',
 });
 
 // Cookie Cleanup operation that is to be called from the React UI
@@ -350,7 +347,7 @@ export const cookieCleanup: ActionCreator<
   const { browsingDataCleanup, recentlyCleaned, siteDataCleaned, storeIds } =
     cachedResults;
 
-  if (getSetting(getState(), SettingID.STAT_LOGGING)) {
+  if (getSetting(getState(), 'statLogging')) {
     if (recentlyCleaned !== 0) {
       dispatch(incrementCookieDeletedCounter(recentlyCleaned));
     }
@@ -360,7 +357,7 @@ export const cookieCleanup: ActionCreator<
   }
 
   // Show notifications after cleanup
-  if (getSetting(getState(), SettingID.NOTIFY_AUTO)) {
+  if (getSetting(getState(), 'showNotificationAfterCleanup')) {
     const siteDataDomains = Object.values(browsingDataCleanup).flat();
     const domainsAll = new Set([
       ...Object.values(storeIds)
@@ -377,7 +374,7 @@ export const cookieCleanup: ActionCreator<
         setOfDeletedDomainCookies.slice(0, 5).join(', '),
       ]);
       showNotification({
-        duration: getSetting(getState(), SettingID.NOTIFY_DURATION) as number,
+        duration: getSetting(getState(), 'notificationOnScreen') as number,
         msg: `${notifyMessage} ...`,
         title: browser.i18n.getMessage('notificationTitle'),
       });
@@ -386,7 +383,7 @@ export const cookieCleanup: ActionCreator<
     // Here we just show a generic 'Site Data' cleaned instead of the specifics, with all domains.
     if (siteDataCleaned) {
       showNotification({
-        duration: getSetting(getState(), SettingID.NOTIFY_DURATION) as number,
+        duration: getSetting(getState(), 'notificationOnScreen') as number,
         msg: browser.i18n.getMessage('activityLogSiteDataDomainsText', [
           browser.i18n.getMessage('siteDataText'),
           [...new Set(siteDataDomains)].join(', '),

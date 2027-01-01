@@ -15,7 +15,7 @@ import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
 import ReleaseNotes from '../ReleaseNotes.json';
 import IconButton from '../../common_components/IconButton';
-import { ReduxAction } from '../../../typings/ReduxConstants';
+import type { ReduxAction } from '../../../typings/ReduxConstants';
 import { resetCookieDeletedCounter } from '../../../redux/Actions';
 
 const displayReleaseNotes = (releases: ReleaseNote[]) => {

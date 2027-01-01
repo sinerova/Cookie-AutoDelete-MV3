@@ -4,18 +4,16 @@
  * Copyright (c) 2017-2025 Kenny Do and CAD Team (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/graphs/contributors)
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
+import type {
+  ReasonClean,
+  ReasonKeep,
+  ListType,
+} from '../../src/typings/Enums';
 import { fireEvent, screen } from '@testing-library/react';
 import * as Libs from '../../src/services/Libs';
 import ActivityTable, {
   returnReasonMessages,
 } from '../../src/ui/common_components/ActivityTable';
-import {
-  ListType,
-  ReasonClean,
-  ReasonKeep,
-  SettingID,
-} from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import { FIREFOX, renderWithStore, waitForCall } from './renderWithStore';
 
 const cookie = (
@@ -41,7 +39,7 @@ const cookie = (
 
 const cleaned = (
   c: CookiePropertiesCleanup,
-  reason: ReasonClean | ReasonKeep = ReasonClean.NoMatchedExpression,
+  reason: ReasonClean | ReasonKeep = 'reasonCleanNoList',
 ): CleanReasonObject => ({
   cleanCookie: true,
   cookie: c,
@@ -73,32 +71,24 @@ describe('returnReasonMessages', () => {
       expression,
     });
 
-  it.each([
-    ReasonClean.CADSiteDataCookie,
-    ReasonClean.CADSiteDataCookieRestart,
-    ReasonClean.ExpiredCookie,
-    ReasonClean.ExpiredCookieRestart,
-    ReasonClean.NoMatchedExpression,
-    ReasonClean.StartupNoMatchedExpression,
+  it.each<ReasonClean>([
+    'reasonCADSiteDataCookie',
+    'reasonCADSiteDataCookieRestart',
+    'reasonCleanCookieExpired',
+    'reasonCleanCookieExpiredRestart',
+    'reasonCleanNoList',
+    'reasonCleanStartupNoList',
   ])('should describe %s with the hostname', (reason) => {
     expect(describeReason(reason)).toBe(`${reason}:sub.example.com`);
   });
 
-  it.each([
-    [ReasonKeep.OpenTabs, ListType.WHITE, 'reasonKeepOpenTab:example.com'],
+  it.each<[ReasonClean | ReasonKeep, ListType, string]>([
+    ['reasonKeepOpenTab', 'WHITE', 'reasonKeepOpenTab:example.com'],
+    ['reasonCleanGreyList', 'GREY', 'reasonCleanGreyList:*.example.com'],
+    ['reasonKeep', 'WHITE', 'reasonKeep:*.example.com|whiteListWordText'],
     [
-      ReasonClean.StartupCleanupAndGreyList,
-      ListType.GREY,
-      'reasonCleanGreyList:*.example.com',
-    ],
-    [
-      ReasonKeep.MatchedExpression,
-      ListType.WHITE,
-      'reasonKeep:*.example.com|whiteListWordText',
-    ],
-    [
-      ReasonClean.MatchedExpressionButNoCookieName,
-      ListType.GREY,
+      'reasonCleanCookieName',
+      'GREY',
       'reasonCleanCookieName:*.example.com|greyListWordText',
     ],
   ])('should describe %s (%s list)', (reason, listType, message) => {
@@ -225,7 +215,7 @@ describe('ActivityTable', () => {
         Object.fromEntries(storeIds.map((id) => [id, [cleaned(cookie(id))]])),
       );
       renderWithStore(<ActivityTable />, {
-        settings: { [SettingID.CONTEXTUAL_IDENTITIES]: contextualIdentities },
+        settings: { contextualIdentities: contextualIdentities },
         state: {
           activityLog: [log],
           cache: { ...FIREFOX, 'firefox-container-1': 'Work' },
@@ -249,7 +239,7 @@ describe('ActivityTable', () => {
       ],
     });
     const { dispatch } = renderWithStore(<ActivityTable />, {
-      settings: { [SettingID.DEBUG_MODE]: true },
+      settings: { debugMode: true },
       state: { activityLog: [log] },
     });
 
@@ -257,7 +247,7 @@ describe('ActivityTable', () => {
     await waitForCall(() =>
       expect(dispatch).toHaveBeenCalledWith({
         payload: log,
-        type: ReduxConstants.REMOVE_ACTIVITY_LOG,
+        type: 'REMOVE_ACTIVITY_LOG',
       }),
     );
     expect(set.mock.calls.map(([c]) => [c.name, c.domain])).toEqual([
@@ -311,7 +301,7 @@ describe('ActivityTable', () => {
     fireEvent.click(screen.getByTitle('removeActivityLogEntryText'));
     expect(dispatch).toHaveBeenCalledWith({
       payload: log,
-      type: ReduxConstants.REMOVE_ACTIVITY_LOG,
+      type: 'REMOVE_ACTIVITY_LOG',
     });
     expect(screen.getByText(/noCleanupLogText/)).toBeTruthy();
   });

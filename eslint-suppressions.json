@@ -138,7 +138,7 @@
       "count": 2
     },
     "max-lines-per-function": {
-      "count": 4
+      "count": 3
     }
   },
   "src/services/ContextMenuEvents.ts": {
@@ -153,12 +153,6 @@
     },
     "@typescript-eslint/no-unnecessary-type-assertion": {
       "count": 1
-    },
-    "@typescript-eslint/no-unsafe-enum-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-enum-comparison": {
-      "count": 4
     },
     "@typescript-eslint/unbound-method": {
       "count": 2
@@ -209,9 +203,6 @@
       "count": 8
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-enum-assignment": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
@@ -334,9 +325,6 @@
       "count": 1
     },
     "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-enum-assignment": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-return": {
@@ -534,9 +522,6 @@
     },
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 2
-    },
-    "@typescript-eslint/no-unsafe-enum-assignment": {
-      "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2

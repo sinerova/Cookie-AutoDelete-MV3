@@ -7,7 +7,6 @@
  * The last preference is cached in localStorage (these are DOM pages) so a page paints in
  * the right colors before the background has sent the state.
  */
-import { SettingID } from '../typings/Enums';
 
 export type ThemePreference = 'auto' | 'light' | 'dark';
 
@@ -78,8 +77,7 @@ export const followStoreTheme = (store: {
   getState: () => State;
   subscribe: (listener: () => void) => unknown;
 }): void => {
-  const read = () =>
-    normalizeTheme(store.getState().settings[SettingID.THEME]?.value);
+  const read = () => normalizeTheme(store.getState().settings.theme?.value);
   setPreference(read());
   store.subscribe(() => {
     const next = read();

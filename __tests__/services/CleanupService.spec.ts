@@ -10,6 +10,13 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
+import type {
+  ReasonClean,
+  ReasonKeep,
+  SettingID,
+  SiteDataType,
+  browserName,
+} from '../../src/typings/Enums';
 import { advanceTo, clear } from '../dateMock';
 import { when } from 'jest-when';
 import { initialState } from '../../src/redux/State';
@@ -39,14 +46,6 @@ import {
   getVisitedSites,
   restoreVisitedSites,
 } from '../../src/services/VisitedSites';
-import {
-  ListType,
-  ReasonClean,
-  ReasonKeep,
-  SettingID,
-  SiteDataType,
-  browserName,
-} from '../../src/typings/Enums';
 import { sampleTab as exampleTab } from './fixtures';
 
 const sampleTab = { ...exampleTab, url: 'https://example.com' };
@@ -55,44 +54,44 @@ const spyCleanupService: JestSpyObject = global.generateSpies(CleanupService);
 const wildCardGreyListGoogle: Expression = {
   expression: '*.google.com',
   id: '1',
-  listType: ListType.GREY,
+  listType: 'GREY' as const,
   storeId: 'default',
 };
 
 const whiteListYoutube: Expression = {
   expression: 'youtube.com',
-  cleanSiteData: [SiteDataType.CACHE],
+  cleanSiteData: ['Cache'],
   id: '2',
-  listType: ListType.WHITE,
+  listType: 'WHITE' as const,
   storeId: 'default',
 };
 
 const wildCardGreyFacebook: Expression = {
   expression: '*.facebook.com',
   id: '3',
-  listType: ListType.GREY,
+  listType: 'GREY' as const,
   storeId: 'firefox-container-1',
 };
 
 const wildCardGreyGit: Expression = {
   expression: 'git*b.com',
   id: '4',
-  listType: ListType.GREY,
+  listType: 'GREY' as const,
   storeId: 'default',
 };
 
 const whiteListAllExceptTwitter: Expression = {
   expression: '/^((?!twitter[.]com).)+$/',
   id: '5',
-  listType: ListType.WHITE,
+  listType: 'WHITE' as const,
   storeId: 'default',
 };
 
 const greyMessenger: Expression = {
   expression: 'messenger.com',
-  cleanSiteData: [SiteDataType.CACHE],
+  cleanSiteData: ['Cache'],
   id: '6',
-  listType: ListType.GREY,
+  listType: 'GREY' as const,
   storeId: 'firefox-container-1',
 };
 
@@ -101,7 +100,7 @@ const exampleWithCookieName: Expression = {
   cookieNames: ['in-cookie-names'],
   expression: 'examplewithcookiename.com',
   id: '7',
-  listType: ListType.WHITE,
+  listType: 'WHITE' as const,
   storeId: 'default',
 };
 
@@ -115,29 +114,29 @@ const exampleWithCookieNameCleanAllCookiesTrue: Expression = {
 const exampleWithCookieNameGrey: Expression = {
   ...exampleWithCookieName,
   id: '9',
-  listType: ListType.GREY,
+  listType: 'GREY' as const,
   storeId: 'firefox-container-1',
 };
 
 const restartListCleanTest: Expression = {
   expression: 'restart.clean',
   id: '10',
-  listType: ListType.GREY,
+  listType: 'GREY' as const,
   storeId: 'default',
-  cleanSiteData: [SiteDataType.INDEXEDDB],
+  cleanSiteData: ['IndexedDB'],
 };
 
 const restartListCleanTestAll: Expression = {
   expression: 'restart.clean.all',
   id: '11',
-  listType: ListType.GREY,
+  listType: 'GREY' as const,
   storeId: 'default',
 };
 
 const restartListCleanTestAll2: Expression = {
   expression: 'another.restart.clean.all',
   id: '12',
-  listType: ListType.GREY,
+  listType: 'GREY' as const,
   storeId: 'default',
   cleanSiteData: [],
 };
@@ -270,7 +269,7 @@ describe('CleanupService', () => {
       return {
         cleanCookie: true,
         cookie,
-        reason: ReasonClean.NoMatchedExpression,
+        reason: 'reasonCleanNoList',
       } as CleanReasonObject;
     });
 
@@ -315,7 +314,7 @@ describe('CleanupService', () => {
         {
           cleanCookie: true,
           cookie: partitionedCookie,
-          reason: ReasonClean.NoMatchedExpression,
+          reason: 'reasonCleanNoList',
         },
       ]);
       expect(global.browser.cookies.remove).toHaveBeenCalledWith(
@@ -384,7 +383,7 @@ describe('CleanupService', () => {
       };
       const cleanUp = async (
         lists: StoreIdToExpressionList = {},
-        browserDetect = browserName.Chrome,
+        browserDetect = 'Chrome',
         properties = cleanupProperties,
       ) => {
         cleaned.length = 0;
@@ -397,10 +396,10 @@ describe('CleanupService', () => {
               ...initialState.settings,
               ...Object.fromEntries(
                 [
-                  SettingID.CLEANUP_CACHE,
-                  SettingID.CLEANUP_LOCALSTORAGE,
-                  ...(browserDetect === browserName.Firefox
-                    ? [SettingID.CONTEXTUAL_IDENTITIES]
+                  'cacheCleanup',
+                  'localStorageCleanup',
+                  ...(browserDetect === 'Firefox'
+                    ? ['contextualIdentities']
                     : []),
                 ].map((name) => [name, { name, value: true }]),
               ),
@@ -415,7 +414,7 @@ describe('CleanupService', () => {
           {
             cleanSiteData,
             expression: 'localhost',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
         ],
@@ -443,12 +442,8 @@ describe('CleanupService', () => {
       });
 
       it.each([
-        [browserName.Chrome, '0', { origins: 'http://localhost:3000' }],
-        [
-          browserName.Firefox,
-          'firefox-default',
-          { hostnames: 'localhost:3000' },
-        ],
+        ['Chrome', '0', { origins: 'http://localhost:3000' }],
+        ['Firefox', 'firefox-default', { hostnames: 'localhost:3000' }],
       ])(
         'should clean the site data on their port, and then forget them (%s)',
         async (bName, storeId, address) => {
@@ -474,7 +469,7 @@ describe('CleanupService', () => {
           },
         });
         await restoreVisitedSites();
-        const result = await cleanUp({}, browserName.Firefox);
+        const result = await cleanUp({}, 'Firefox');
         expect(result.LocalStorage).toEqual(['a.com']);
         expect(cleaned).toContainEqual({
           cookieStoreId: 'firefox-container-1',
@@ -485,7 +480,7 @@ describe('CleanupService', () => {
 
       it('should leave the site data of an open page alone', async () => {
         await visit('http://sub.domain.com', 'firefox-default');
-        await cleanUp({}, browserName.Firefox);
+        await cleanUp({}, 'Firefox');
         expect(cleaned).toEqual([]);
         expect(getVisitedSites()).toHaveLength(1);
       });
@@ -513,7 +508,7 @@ describe('CleanupService', () => {
 
       it('should clean what a listed site does not keep once per visit', async () => {
         await visit('http://localhost:3000');
-        const lists = whitelist([SiteDataType.CACHE]);
+        const lists = whitelist(['Cache']);
         expect(await cleanUp(lists)).toMatchObject({
           Cache: ['localhost'],
           LocalStorage: [],
@@ -524,7 +519,7 @@ describe('CleanupService', () => {
 
       it('should remember pages again that stay open while they are cleaned', async () => {
         await visit('http://sub.domain.com', 'firefox-default');
-        await cleanUp({}, browserName.Firefox, {
+        await cleanUp({}, 'Firefox', {
           ...cleanupProperties,
           ignoreOpenTabs: true,
         });
@@ -539,7 +534,7 @@ describe('CleanupService', () => {
       const firefoxState = {
         ...sampleState,
         cache: {
-          browserDetect: browserName.Firefox,
+          browserDetect: 'Firefox',
           platformOs: 'desktop',
         },
       };
@@ -547,8 +542,8 @@ describe('CleanupService', () => {
         ...firefoxState,
         settings: {
           ...firefoxState.settings,
-          [SettingID.DEBUG_MODE]: {
-            name: SettingID.DEBUG_MODE,
+          debugMode: {
+            name: 'debugMode',
             value: true,
           },
         },
@@ -740,8 +735,8 @@ describe('CleanupService', () => {
             ...firefoxState,
             settings: {
               ...firefoxState.settings,
-              [SettingID.CLEANUP_CACHE]: {
-                name: SettingID.CLEANUP_CACHE,
+              cacheCleanup: {
+                name: 'cacheCleanup',
                 value: true,
               },
             },
@@ -774,8 +769,8 @@ describe('CleanupService', () => {
           ...firefoxState,
           settings: {
             ...firefoxState.settings,
-            [SettingID.CONTEXTUAL_IDENTITIES]: {
-              name: SettingID.CONTEXTUAL_IDENTITIES,
+            contextualIdentities: {
+              name: 'contextualIdentities',
               value: true,
             },
           },
@@ -794,17 +789,17 @@ describe('CleanupService', () => {
             ...firefoxState,
             settings: {
               ...firefoxState.settings,
-              [SettingID.CLEANUP_CACHE]: {
-                name: SettingID.CLEANUP_CACHE,
+              cacheCleanup: {
+                name: 'cacheCleanup',
                 value: true,
               },
             },
           },
           cleanupProperties,
         );
-        expect(
-          ffResult.cachedResults.browsingDataCleanup[SiteDataType.CACHE],
-        ).toEqual(expect.arrayContaining(['youtube.com']));
+        expect(ffResult.cachedResults.browsingDataCleanup.Cache).toEqual(
+          expect.arrayContaining(['youtube.com']),
+        );
       });
 
       it('should clean an embedded cookie without the site data of its own open tab', async () => {
@@ -819,8 +814,8 @@ describe('CleanupService', () => {
             ...firefoxState,
             settings: {
               ...firefoxState.settings,
-              [SettingID.CLEANUP_LOCALSTORAGE]: {
-                name: SettingID.CLEANUP_LOCALSTORAGE,
+              localStorageCleanup: {
+                name: 'localStorageCleanup',
                 value: true,
               },
             },
@@ -849,17 +844,17 @@ describe('CleanupService', () => {
             lists: {
               default: [
                 {
-                  cleanSiteData: [SiteDataType.CACHE],
+                  cleanSiteData: ['Cache'],
                   expression: 'facebook.com',
-                  listType: ListType.WHITE,
+                  listType: 'WHITE' as const,
                   storeId: 'default',
                 },
               ],
             },
             settings: {
               ...firefoxState.settings,
-              [SettingID.CLEANUP_CACHE]: {
-                name: SettingID.CLEANUP_CACHE,
+              cacheCleanup: {
+                name: 'cacheCleanup',
                 value: true,
               },
             },
@@ -876,17 +871,17 @@ describe('CleanupService', () => {
             ...firefoxState,
             settings: {
               ...firefoxState.settings,
-              [SettingID.CLEANUP_LOCALSTORAGE]: {
-                name: SettingID.CLEANUP_LOCALSTORAGE,
+              localStorageCleanup: {
+                name: 'localStorageCleanup',
                 value: true,
               },
             },
           },
           cleanupProperties,
         );
-        expect(
-          ffResult.cachedResults.browsingDataCleanup[SiteDataType.LOCALSTORAGE],
-        ).toEqual(expect.arrayContaining(['test.com']));
+        expect(ffResult.cachedResults.browsingDataCleanup.LocalStorage).toEqual(
+          expect.arrayContaining(['test.com']),
+        );
       });
 
       it('should clean multiple cookie stores concurrently while preserving deterministic order and per-store error isolation', async () => {
@@ -899,8 +894,8 @@ describe('CleanupService', () => {
           },
           settings: {
             ...firefoxState.settings,
-            [SettingID.CONTEXTUAL_IDENTITIES]: {
-              name: SettingID.CONTEXTUAL_IDENTITIES,
+            contextualIdentities: {
+              name: 'contextualIdentities',
               value: true,
             },
           },
@@ -987,7 +982,7 @@ describe('CleanupService', () => {
       const chromeState = {
         ...sampleState,
         cache: {
-          browserDetect: browserName.Chrome,
+          browserDetect: 'Chrome',
         },
       };
       const chromeCookies = [
@@ -1042,7 +1037,7 @@ describe('CleanupService', () => {
       expression: {
         ...whiteListYoutube,
       },
-      reason: ReasonClean.MatchedExpressionButNoCookieName,
+      reason: 'reasonCleanCookieName',
     };
     const mockCleanReasonObjFile = {
       ...mockCleanReasonObj,
@@ -1054,7 +1049,7 @@ describe('CleanupService', () => {
     it('should return domains cleaned if there are domains to clean', async () => {
       const result = await cleanSiteData(
         sampleState,
-        SiteDataType.CACHE,
+        'Cache',
         [
           {
             ...mockCleanReasonObj,
@@ -1063,7 +1058,7 @@ describe('CleanupService', () => {
             },
           },
         ],
-        browserName.Firefox,
+        'Firefox',
         false,
       );
       expect(result).toEqual(['youtube.com']);
@@ -1072,9 +1067,9 @@ describe('CleanupService', () => {
     it('should return empty array if no domains to clean', async () => {
       const result = await cleanSiteData(
         sampleState,
-        SiteDataType.CACHE,
+        'Cache',
         [mockCleanReasonObjFile],
-        browserName.Firefox,
+        'Firefox',
         false,
       );
       expect(result).toEqual([]);
@@ -1086,7 +1081,7 @@ describe('CleanupService', () => {
         .mockRejectedValue(new Error('test') as never);
       const result = await cleanSiteData(
         sampleState,
-        SiteDataType.CACHE,
+        'Cache',
         [
           {
             ...mockCleanReasonObj,
@@ -1095,15 +1090,15 @@ describe('CleanupService', () => {
             },
           },
         ],
-        browserName.Firefox,
+        'Firefox',
         false,
       );
       expect(result).toEqual([]);
     });
 
-    it.each([
-      [SiteDataType.INDEXEDDB, { indexedDB: true }],
-      [SiteDataType.LOCALSTORAGE, { localStorage: true }],
+    it.each<[SiteDataType, object]>([
+      ['IndexedDB', { indexedDB: true }],
+      ['LocalStorage', { localStorage: true }],
     ])(
       'should clean %s only in the container each site was used in',
       async (siteData, types) => {
@@ -1113,7 +1108,7 @@ describe('CleanupService', () => {
         const usedIn = (storeId: string, domain: string) => ({
           ...mockCleanReasonObj,
           cookie: { ...mockCookie, domain, storeId },
-          reason: ReasonClean.NoMatchedExpression,
+          reason: 'reasonCleanNoList' as const,
         });
         const result = await cleanSiteData(
           sampleState,
@@ -1122,7 +1117,7 @@ describe('CleanupService', () => {
             usedIn('firefox-default', 'www.a.com'),
             usedIn('firefox-container-1', 'www.b.com'),
           ],
-          browserName.Firefox,
+          'Firefox',
           false,
         );
         expect(global.browser.browsingData.remove.mock.calls).toEqual([
@@ -1153,17 +1148,17 @@ describe('CleanupService', () => {
       const dupes = [mockCleanReasonObj, { ...mockCleanReasonObj }];
       const first = await cleanSiteData(
         sampleState,
-        SiteDataType.CACHE,
+        'Cache',
         dupes,
-        browserName.Firefox,
+        'Firefox',
         false,
         cache,
       );
       const second = await cleanSiteData(
         sampleState,
-        SiteDataType.CACHE,
+        'Cache',
         dupes,
-        browserName.Firefox,
+        'Firefox',
         false,
         cache,
       );
@@ -1213,7 +1208,7 @@ describe('CleanupService', () => {
       async (incognito, storeId) => {
         global.browser.cookies.getAll.mockResolvedValue([]);
         await clearCookiesForThisDomain(
-          { ...initialState, cache: { browserDetect: browserName.Chrome } },
+          { ...initialState, cache: { browserDetect: 'Chrome' } },
           { ...googleTab, cookieStoreId: undefined, incognito },
         );
         expect(global.browser.cookies.getAll).toHaveBeenCalledWith({
@@ -1369,19 +1364,19 @@ describe('CleanupService', () => {
       expect(
         await clearSiteDataForThisDomain(
           initialState,
-          SiteDataType.CACHE,
+          'Cache',
           '  ',
           sampleTab,
         ),
       ).toBe(false);
     });
-    it.each([browserName.Chrome, browserName.Firefox])(
+    it.each(['Chrome', 'Firefox'])(
       'should leave regular windows alone when cleaning a private tab (%s)',
       async (browserDetect) => {
         expect(
           await clearSiteDataForThisDomain(
             { ...initialState, cache: { browserDetect } },
-            SiteDataType.INDEXEDDB,
+            'IndexedDB',
             'example.com',
             { ...sampleTab, incognito: true },
           ),
@@ -1410,7 +1405,7 @@ describe('CleanupService', () => {
       expect(spyLib.showNotification).toHaveBeenCalledTimes(1);
       remove.mockReset();
     });
-    it.each(['All', SiteDataType.CACHE] as const)(
+    it.each(['All', 'Cache'] as const)(
       'should not report success when cleaning %s failed',
       async (siteData) => {
         const { remove } = global.browser.browsingData;
@@ -1429,7 +1424,7 @@ describe('CleanupService', () => {
     );
     it('should leave out IndexedDB in a private window of Firefox, which skips it', async () => {
       await clearSiteDataForThisDomain(
-        { ...initialState, cache: { browserDetect: browserName.Firefox } },
+        { ...initialState, cache: { browserDetect: 'Firefox' } },
         'All',
         'example.com',
         { ...sampleTab, cookieStoreId: 'firefox-private', incognito: true },
@@ -1443,8 +1438,8 @@ describe('CleanupService', () => {
     });
     it('should only clean the container of the tab', async () => {
       await clearSiteDataForThisDomain(
-        { ...initialState, cache: { browserDetect: browserName.Firefox } },
-        SiteDataType.INDEXEDDB,
+        { ...initialState, cache: { browserDetect: 'Firefox' } },
+        'IndexedDB',
         'www.example.com',
         { ...sampleTab, cookieStoreId: 'firefox-container-1' },
       );
@@ -1457,18 +1452,14 @@ describe('CleanupService', () => {
       );
     });
     it.each([
-      [
-        browserName.Chrome,
-        'origins',
-        ['http://localhost', 'http://localhost:3000'],
-      ],
-      [browserName.Firefox, 'hostnames', ['localhost', 'localhost:3000']],
+      ['Chrome', 'origins', ['http://localhost', 'http://localhost:3000']],
+      ['Firefox', 'hostnames', ['localhost', 'localhost:3000']],
     ])(
       'should also clean a site with a port (%s)',
       async (browserDetect, listName, sites) => {
         await clearSiteDataForThisDomain(
           { ...initialState, cache: { browserDetect } },
-          SiteDataType.INDEXEDDB,
+          'IndexedDB',
           'localhost',
           { ...sampleTab, url: 'http://localhost:3000/app' },
         );
@@ -1483,7 +1474,8 @@ describe('CleanupService', () => {
   });
 
   describe('filterSiteData()', () => {
-    const { CACHE, LOCALSTORAGE } = SiteDataType;
+    const CACHE = 'Cache';
+    const LOCALSTORAGE = 'LocalStorage';
     const cleans = (expression: Expression, ...types: SiteDataType[]) => ({
       ...expression,
       cleanSiteData: types,
@@ -1510,12 +1502,12 @@ describe('CleanupService', () => {
       );
 
     it.each<[ReasonClean | ReasonKeep, boolean]>([
-      [ReasonClean.NoMatchedExpression, true],
-      [ReasonClean.ExpiredCookie, true],
-      [ReasonClean.ExpiredCookieRestart, true],
-      [ReasonClean.CADSiteDataCookie, true],
-      [ReasonClean.CADSiteDataCookieRestart, true],
-      [ReasonClean.MatchedExpressionButNoCookieName, false],
+      ['reasonCleanNoList', true],
+      ['reasonCleanCookieExpired', true],
+      ['reasonCleanCookieExpiredRestart', true],
+      ['reasonCADSiteDataCookie', true],
+      ['reasonCADSiteDataCookieRestart', true],
+      ['reasonCleanCookieName', false],
     ])('without an expression, %s gives %s', (reason, expected) => {
       expect(filter(reason, CACHE)).toBe(expected);
     });
@@ -1525,91 +1517,91 @@ describe('CleanupService', () => {
     >([
       [
         'a type the expression keeps',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         LOCALSTORAGE,
         whiteListYoutube,
         false,
       ],
       [
         'a type the expression cleans',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         LOCALSTORAGE,
         cleans(whiteListYoutube, LOCALSTORAGE),
         true,
       ],
       [
         'a type the expression cleans, in an open tab',
-        ReasonKeep.OpenTabs,
+        'reasonKeepOpenTab',
         LOCALSTORAGE,
         cleans(whiteListYoutube, LOCALSTORAGE),
         false,
       ],
       [
         'a type a grey expression keeps',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         LOCALSTORAGE,
         grey,
         false,
       ],
       [
         'a type a grey expression cleans',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         LOCALSTORAGE,
         cleans(grey, LOCALSTORAGE),
         true,
       ],
       [
         'a type a grey expression keeps, at a restart',
-        ReasonClean.StartupCleanupAndGreyList,
+        'reasonCleanGreyList',
         LOCALSTORAGE,
         grey,
         true,
       ],
       [
         'a visited grey site, at a restart',
-        ReasonClean.CADSiteDataCookieRestart,
+        'reasonCADSiteDataCookieRestart',
         CACHE,
         grey,
         true,
       ],
       [
         'a visited white site, at a restart',
-        ReasonClean.CADSiteDataCookieRestart,
+        'reasonCADSiteDataCookieRestart',
         LOCALSTORAGE,
         white,
         false,
       ],
       [
         'a visited white site that cleans the type, at a restart',
-        ReasonClean.CADSiteDataCookieRestart,
+        'reasonCADSiteDataCookieRestart',
         LOCALSTORAGE,
         cleans(white, LOCALSTORAGE),
         true,
       ],
       [
         'an expired cookie of a grey site, at a restart',
-        ReasonClean.ExpiredCookieRestart,
+        'reasonCleanCookieExpiredRestart',
         LOCALSTORAGE,
         grey,
         true,
       ],
       [
         'an expired cookie of a grey site that cleans the type',
-        ReasonClean.ExpiredCookie,
+        'reasonCleanCookieExpired',
         LOCALSTORAGE,
         cleans(grey, LOCALSTORAGE),
         true,
       ],
       [
         'an expired cookie of a grey site that keeps the type',
-        ReasonClean.ExpiredCookie,
+        'reasonCleanCookieExpired',
         LOCALSTORAGE,
         grey,
         false,
       ],
       [
         'an expired cookie of a white site',
-        ReasonClean.ExpiredCookie,
+        'reasonCleanCookieExpired',
         LOCALSTORAGE,
         white,
         false,
@@ -1619,13 +1611,11 @@ describe('CleanupService', () => {
     });
 
     it('should return false for a blank cookie hostname', () => {
-      expect(
-        filter(ReasonClean.NoMatchedExpression, CACHE, undefined, ''),
-      ).toBe(false);
+      expect(filter('reasonCleanNoList', CACHE, undefined, '')).toBe(false);
     });
 
     it('should log without the cookie value, and only in debug mode', () => {
-      const reason = ReasonClean.NoMatchedExpression;
+      const reason = 'reasonCleanNoList';
       filter(reason, CACHE);
       expect(spyLib.cadLog).not.toHaveBeenCalled();
       filter(reason, CACHE, undefined, 'test.com', true);
@@ -1646,8 +1636,8 @@ describe('CleanupService', () => {
       ...sampleState,
       settings: {
         ...sampleState.settings,
-        [SettingID.CLEAN_EXPIRED]: {
-          name: SettingID.CLEAN_EXPIRED,
+        cleanExpiredCookies: {
+          name: 'cleanExpiredCookies',
           value: true,
         },
       },
@@ -1678,115 +1668,115 @@ describe('CleanupService', () => {
       Partial<CookiePropertiesCleanup>?,
       Partial<CleanupPropertiesInternal>?,
     ][] = [
-      ['an unlisted site', 'yahoo.com', ReasonClean.NoMatchedExpression],
-      ['a white site', 'youtube.com', ReasonKeep.MatchedExpression],
+      ['an unlisted site', 'yahoo.com', 'reasonCleanNoList'],
+      ['a white site', 'youtube.com', 'reasonKeep'],
       [
         'a subdomain the expression does not cover',
         'sub.youtube.com',
-        ReasonClean.NoMatchedExpression,
+        'reasonCleanNoList',
       ],
-      ['a grey site', 'google.com', ReasonKeep.MatchedExpression],
+      ['a grey site', 'google.com', 'reasonKeep'],
       [
         'a site that is only listed in another container',
         'google.com',
-        ReasonClean.NoMatchedExpression,
+        'reasonCleanNoList',
         inContainer,
       ],
-      ['an open site', 'example.com', ReasonKeep.OpenTabs],
+      ['an open site', 'example.com', 'reasonKeepOpenTab'],
       [
         'an open site while open tabs are ignored',
         'sub.example.com',
-        ReasonClean.NoMatchedExpression,
+        'reasonCleanNoList',
         {},
         { ignoreOpenTabs: true, openTabDomains: {} },
       ],
       [
         'a grey site at a restart',
         'facebook.com',
-        ReasonClean.StartupCleanupAndGreyList,
+        'reasonCleanGreyList',
         inContainer,
         restart,
       ],
       [
         'an unlisted site at a restart',
         'nomatch.com',
-        ReasonClean.StartupNoMatchedExpression,
+        'reasonCleanStartupNoList',
         {},
         restart,
       ],
       [
         'a cookie name to keep',
         'examplewithcookiename.com',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         { name: 'in-cookie-names' },
       ],
       [
         'a cookie name not to keep',
         'examplewithcookiename.com',
-        ReasonClean.MatchedExpressionButNoCookieName,
+        'reasonCleanCookieName',
         { name: 'not-in-cookie-names' },
       ],
       [
         'any cookie name while all cookies are kept',
         'example-with-cookie-name-clean-all-cookies-true.com',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         { name: 'not-in-cookie-names' },
       ],
       [
         'a cookie name to keep on a grey site at a restart',
         'examplewithcookiename.com',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         { ...inContainer, name: 'in-cookie-names' },
         restart,
       ],
       [
         'a cookie name not to keep on a grey site at a restart',
         'examplewithcookiename.com',
-        ReasonClean.StartupCleanupAndGreyList,
+        'reasonCleanGreyList',
         { ...inContainer, name: 'not-in-cookie-names' },
         restart,
       ],
       [
         'a visited white site that cleans site data',
         'youtube.com',
-        ReasonClean.CADSiteDataCookie,
+        'reasonCADSiteDataCookie',
         visited,
       ],
       [
         'a visited grey site at a restart',
         'google.com',
-        ReasonClean.CADSiteDataCookieRestart,
+        'reasonCADSiteDataCookieRestart',
         visited,
         restart,
       ],
       [
         'a visited grey site that cleans site data',
         'restart.clean',
-        ReasonClean.CADSiteDataCookie,
+        'reasonCADSiteDataCookie',
         visited,
       ],
       [
         'a visited grey site without a list of site data',
         'restart.clean.all',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         visited,
       ],
       [
         'a visited grey site that keeps all site data',
         'another.restart.clean.all',
-        ReasonKeep.MatchedExpression,
+        'reasonKeep',
         visited,
       ],
       [
         'an embedded cookie whose page is open',
         'pay.com',
-        ReasonKeep.OpenTabs,
+        'reasonKeepOpenTab',
         { partitionKey: { topLevelSite: 'https://example.com' } },
       ],
       [
         'an embedded cookie whose page is closed',
         'example.com',
-        ReasonClean.NoMatchedExpression,
+        'reasonCleanNoList',
         { partitionKey: { topLevelSite: 'https://closed.com' } },
       ],
     ];
@@ -1799,14 +1789,14 @@ describe('CleanupService', () => {
       const result = check(hostname, cookie, properties);
       expect(result.reason).toBe(reason);
       expect(result.cleanCookie).toBe(
-        Object.values<string>(ReasonClean).includes(reason),
+        !['reasonKeep', 'reasonKeepOpenTab'].includes(reason),
       );
     });
 
     it.each([
-      ['yahoo.com', false, ReasonClean.ExpiredCookie],
-      ['youtube.com', false, ReasonClean.ExpiredCookie],
-      ['youtube.com', true, ReasonClean.ExpiredCookieRestart],
+      ['yahoo.com', false, 'reasonCleanCookieExpired'],
+      ['youtube.com', false, 'reasonCleanCookieExpired'],
+      ['youtube.com', true, 'reasonCleanCookieExpiredRestart'],
     ])(
       'should clean an expired cookie of %s (restart: %s)',
       (hostname, greyCleanup, reason) => {
@@ -1827,7 +1817,7 @@ describe('CleanupService', () => {
     it('should not take a session cookie for an expired one', () => {
       expect(check('sub.google.com', {}, {}, expiredState)).toMatchObject({
         cleanCookie: false,
-        reason: ReasonKeep.MatchedExpression,
+        reason: 'reasonKeep',
       });
     });
 
@@ -1842,12 +1832,12 @@ describe('CleanupService', () => {
           ...sampleState,
           settings: {
             ...sampleState.settings,
-            [SettingID.DEBUG_MODE]: { name: SettingID.DEBUG_MODE, value: true },
+            debugMode: { name: 'debugMode', value: true },
           },
         },
       );
       expect(spyLib.cadLog.mock.calls[0][0]).toMatchObject({
-        msg: expect.stringContaining(ReasonClean.NoMatchedExpression),
+        msg: expect.stringContaining('reasonCleanNoList'),
         x: { cookie: { value: '***' } },
       });
     });
@@ -1857,7 +1847,7 @@ describe('CleanupService', () => {
     const ffState = {
       ...initialState,
       cache: {
-        browserDetect: browserName.Firefox,
+        browserDetect: 'Firefox',
         platformOs: 'desktop',
       },
     };
@@ -1871,10 +1861,10 @@ describe('CleanupService', () => {
       },
     });
     const allTypes = enable(
-      SettingID.CLEANUP_CACHE,
-      SettingID.CLEANUP_INDEXEDDB,
-      SettingID.CLEANUP_LOCALSTORAGE,
-      SettingID.CLEANUP_SERVICEWORKERS,
+      'cacheCleanup',
+      'indexedDBCleanup',
+      'localStorageCleanup',
+      'serviceWorkersCleanup',
     );
     const cleanedTypes = () =>
       spyCleanupService.cleanSiteData.mock.calls.map(
@@ -1896,30 +1886,30 @@ describe('CleanupService', () => {
       await otherBrowsingDataCleanup(
         {
           ...allTypes,
-          cache: { browserDetect: browserName.Firefox, platformOs: 'android' },
+          cache: { browserDetect: 'Firefox', platformOs: 'android' },
         },
         [],
       );
       expect(cleanedTypes()).toEqual([]);
     });
 
-    it.each([browserName.Firefox, browserName.Chrome])(
+    it.each(['Firefox', 'Chrome'])(
       'should clean every enabled site data type, in order (%s)',
       async (browserDetect) => {
         const cache = { browserDetect, platformOs: 'linux' };
         await otherBrowsingDataCleanup({ ...allTypes, cache }, []);
         expect(cleanedTypes()).toEqual([
-          SiteDataType.CACHE,
-          SiteDataType.INDEXEDDB,
-          SiteDataType.LOCALSTORAGE,
-          SiteDataType.SERVICEWORKERS,
+          'Cache',
+          'IndexedDB',
+          'LocalStorage',
+          'ServiceWorkers',
         ]);
       },
     );
 
     it('should clean only the types that are enabled', async () => {
-      await otherBrowsingDataCleanup(enable(SettingID.CLEANUP_INDEXEDDB), []);
-      expect(cleanedTypes()).toEqual([SiteDataType.INDEXEDDB]);
+      await otherBrowsingDataCleanup(enable('indexedDBCleanup'), []);
+      expect(cleanedTypes()).toEqual(['IndexedDB']);
     });
 
     it('should share prepared cleanup domains across all enabled site data types', async () => {
@@ -1927,7 +1917,7 @@ describe('CleanupService', () => {
         {
           cleanCookie: true,
           cookie: { ...mockCookie, domain: '.shared.com' },
-          reason: ReasonClean.NoMatchedExpression,
+          reason: 'reasonCleanNoList',
         },
       ];
       await otherBrowsingDataCleanup(allTypes, objects);
@@ -1964,20 +1954,12 @@ describe('CleanupService', () => {
   });
 
   describe('removeSiteData()', () => {
-    it.each([
-      [
-        browserName.Chrome,
-        SiteDataType.CACHE,
-        { cache: true, cacheStorage: true },
-      ],
-      [
-        browserName.Chrome,
-        SiteDataType.INDEXEDDB,
-        { fileSystems: true, indexedDB: true },
-      ],
+    it.each<[browserName, SiteDataType, object]>([
+      ['Chrome', 'Cache', { cache: true, cacheStorage: true }],
+      ['Chrome', 'IndexedDB', { fileSystems: true, indexedDB: true }],
       // Firefox rejects a request with a type it does not know.
-      [browserName.Firefox, SiteDataType.CACHE, { cache: true }],
-      [browserName.Firefox, SiteDataType.INDEXEDDB, { indexedDB: true }],
+      ['Firefox', 'Cache', { cache: true }],
+      ['Firefox', 'IndexedDB', { indexedDB: true }],
     ])(
       'should also clear the files sites store where the browser can (%s, %s)',
       async (bName, siteData, types) => {
@@ -1988,18 +1970,14 @@ describe('CleanupService', () => {
         );
       },
     );
-    it.each([
+    it.each<[browserName, SiteDataType, object]>([
       [
-        browserName.Firefox,
-        SiteDataType.INDEXEDDB,
+        'Firefox',
+        'IndexedDB',
         { cookieStoreId: 'firefox-container-1', hostnames: ['test'] },
       ],
-      [
-        browserName.Firefox,
-        SiteDataType.SERVICEWORKERS,
-        { hostnames: ['test'] },
-      ],
-      [browserName.Chrome, SiteDataType.INDEXEDDB, { origins: ['test'] }],
+      ['Firefox', 'ServiceWorkers', { hostnames: ['test'] }],
+      ['Chrome', 'IndexedDB', { origins: ['test'] }],
     ])(
       'should not name a container where the browser would reject it (%s, %s)',
       async (bName, siteData, options) => {
@@ -2023,13 +2001,7 @@ describe('CleanupService', () => {
         .calledWith(expect.any(Object), expect.any(Object))
         .mockRejectedValue(new Error('test') as never);
       expect(
-        await removeSiteData(
-          sampleState,
-          SiteDataType.CACHE,
-          browserName.Firefox,
-          ['test'],
-          false,
-        ),
+        await removeSiteData(sampleState, 'Cache', 'Firefox', ['test'], false),
       ).toBe(false);
     });
     it('should return false if an error occurred, but not show the error notification if a non-error type is thrown (edge-case)', async () => {
@@ -2037,13 +2009,7 @@ describe('CleanupService', () => {
         .calledWith(expect.any(Object), expect.any(Object))
         .mockRejectedValue('error' as never);
       expect(
-        await removeSiteData(
-          sampleState,
-          SiteDataType.CACHE,
-          browserName.Firefox,
-          ['test'],
-          false,
-        ),
+        await removeSiteData(sampleState, 'Cache', 'Firefox', ['test'], false),
       ).toBe(false);
       expect(spyLib.throwErrorNotification).not.toHaveBeenCalled();
     });
@@ -2051,21 +2017,15 @@ describe('CleanupService', () => {
     it('should ask which browser this is when the cache does not say', async () => {
       const { getURL } = global.browser.runtime;
       getURL.mockReturnValue('chrome-extension://id/');
-      await removeSiteData(
-        sampleState,
-        SiteDataType.CACHE,
-        undefined,
-        ['test'],
-        false,
-      );
+      await removeSiteData(sampleState, 'Cache', undefined, ['test'], false);
       await cleanSiteData(
         sampleState,
-        SiteDataType.CACHE,
+        'Cache',
         [
           {
             cleanCookie: true,
             cookie: mockCookie,
-            reason: ReasonClean.NoMatchedExpression,
+            reason: 'reasonCleanNoList',
           },
         ],
         undefined,
@@ -2089,8 +2049,8 @@ describe('CleanupService', () => {
       spyLib.showNotification.mockClear();
       await removeSiteData(
         sampleState,
-        SiteDataType.CACHE,
-        browserName.Firefox,
+        'Cache',
+        'Firefox',
         ['example.com', 'test.com'],
         false,
         false,
@@ -2108,8 +2068,8 @@ describe('CleanupService', () => {
         global.browser.i18n.getMessage.mockReturnValueOnce('Cache');
         await removeSiteData(
           sampleState,
-          SiteDataType.CACHE,
-          browserName.Firefox,
+          'Cache',
+          'Firefox',
           ['example.com'],
           false,
           true,

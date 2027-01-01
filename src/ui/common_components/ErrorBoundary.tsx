@@ -15,7 +15,7 @@ import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
 import { resetAll } from '../../redux/Actions';
 import { cadLog } from '../../services/Libs';
-import { ReduxAction } from '../../typings/ReduxConstants';
+import type { ReduxAction } from '../../typings/ReduxConstants';
 import { downloadObjectAsJSON } from '../UILibs';
 import IconButton from './IconButton';
 

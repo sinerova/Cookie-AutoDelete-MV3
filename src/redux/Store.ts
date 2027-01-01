@@ -15,7 +15,7 @@
 import { applyMiddleware, legacy_createStore as createStore } from 'redux';
 import { thunk } from 'redux-thunk';
 import type { AppStore } from '../services/StoreUser';
-import { ReduxConstants } from '../typings/ReduxConstants';
+import type { ReduxConstants } from '../typings/ReduxConstants';
 import {
   addExpression,
   addExpressions,

@@ -5,8 +5,6 @@
 
 import { when } from 'jest-when';
 import type { AppStore } from '../src/services/StoreUser';
-import { SettingID } from '../src/typings/Enums';
-import { ReduxConstants } from '../src/typings/ReduxConstants';
 
 /**
  * The MV3 background can be suspended and woken at any time. These tests load
@@ -183,7 +181,7 @@ describe('background (MV3 lifecycle)', () => {
     // Store restore has not finished, so the listener did nothing yet.
     expect(global.browser.alarms.create).not.toHaveBeenCalled();
     release({
-      state: JSON.stringify(stateWith({ [SettingID.ACTIVE_MODE]: true })),
+      state: JSON.stringify(stateWith({ activeMode: true })),
     });
     await flush();
     expect(global.browser.alarms.create).toHaveBeenCalledTimes(1);
@@ -209,8 +207,8 @@ describe('background (MV3 lifecycle)', () => {
         sessionStarted: true,
         state: {
           ...stateWith({
-            [SettingID.ACTIVE_MODE]: true,
-            [SettingID.NOTIFY_AUTO]: false,
+            activeMode: true,
+            showNotificationAfterCleanup: false,
             ...settings,
           }),
           cache: { browserDetect: 'Chrome', platformOs: 'win' },
@@ -238,8 +236,8 @@ describe('background (MV3 lifecycle)', () => {
     });
 
     it.each([
-      ['automatic cleaning is off', { [SettingID.ACTIVE_MODE]: false }, []],
-      ['its setting is off', { [SettingID.ENABLE_GREYLIST]: false }, []],
+      ['automatic cleaning is off', { activeMode: false }, []],
+      ['its setting is off', { enableGreyListCleanup: false }, []],
       [
         'Firefox offers to restore the session',
         {},
@@ -283,7 +281,7 @@ describe('background (MV3 lifecycle)', () => {
 
       const { initialState } = require('../src/redux/State');
       const state = JSON.parse(JSON.stringify(initialState));
-      state.settings[SettingID.CONTEXTUAL_IDENTITIES].value = true;
+      state.settings.contextualIdentities.value = true;
 
       global.browser.storage.local.get.mockResolvedValue({
         state: JSON.stringify(state),
@@ -350,7 +348,7 @@ describe('background (MV3 lifecycle)', () => {
     const stateWithCleanup = () => {
       const { initialState } = require('../src/redux/State');
       const state = JSON.parse(JSON.stringify(initialState));
-      state.settings[SettingID.CLEANUP_LOCALSTORAGE].value = true;
+      state.settings.localStorageCleanup.value = true;
       state.cache = { browserDetect: 'Chrome', platformOs: 'win' };
       return state;
     };
@@ -405,7 +403,7 @@ describe('background (MV3 lifecycle)', () => {
     const add = (store: AppStore, payload: unknown) =>
       store.dispatch({
         payload,
-        type: ReduxConstants.ADD_ACTIVITY_LOG,
+        type: 'ADD_ACTIVITY_LOG',
       } as never);
 
     it('should still save everything else when the log cannot be saved', async () => {
@@ -418,7 +416,7 @@ describe('background (MV3 lifecycle)', () => {
       add(store, logEntry('now'));
       store.dispatch({
         payload: 5,
-        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
+        type: 'INCREMENT_COOKIE_DELETED_COUNTER',
       });
       await jest.advanceTimersByTimeAsync(250);
       const state = JSON.parse(saved().state);
@@ -461,14 +459,14 @@ describe('background (MV3 lifecycle)', () => {
       global.browser.storage.local.set.mockClear();
 
       // Counters are already 0, so resetting them leaves the root state unchanged.
-      store.dispatch({ type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER });
+      store.dispatch({ type: 'RESET_COOKIE_DELETED_COUNTER' });
       await jest.advanceTimersByTimeAsync(500);
       expect(global.browser.storage.local.set).not.toHaveBeenCalled();
 
       // A real state change still persists once after the debounce window.
       store.dispatch({
         payload: 1,
-        type: ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER,
+        type: 'INCREMENT_COOKIE_DELETED_COUNTER',
       });
       await jest.advanceTimersByTimeAsync(250);
       expect(global.browser.storage.local.set).toHaveBeenCalledTimes(1);
@@ -482,7 +480,7 @@ describe('background (MV3 lifecycle)', () => {
           siteDataCleaned: false,
           storeIds: {},
         },
-        type: ReduxConstants.ADD_ACTIVITY_LOG,
+        type: 'ADD_ACTIVITY_LOG',
       });
       await jest.advanceTimersByTimeAsync(500);
       expect(global.browser.storage.local.set).not.toHaveBeenCalled();
@@ -492,7 +490,7 @@ describe('background (MV3 lifecycle)', () => {
       const store = await loadBackground({ sessionStarted: true });
       global.browser.storage.local.set.mockClear();
 
-      store.dispatch({ type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER });
+      store.dispatch({ type: 'RESET_COOKIE_DELETED_COUNTER' });
       await jest.advanceTimersByTimeAsync(500);
       expect(global.browser.storage.local.set).not.toHaveBeenCalled();
     });
@@ -512,7 +510,7 @@ describe('background (MV3 lifecycle)', () => {
     it('should run a cleanup that came due while the background was suspended', async () => {
       const { initialState } = require('../src/redux/State');
       const state = JSON.parse(JSON.stringify(initialState));
-      state.settings[SettingID.ACTIVE_MODE].value = true;
+      state.settings.activeMode.value = true;
       await loadBackground({
         pendingCleanupAt: Date.now() - 1000,
         sessionStarted: true,
@@ -529,7 +527,7 @@ describe('background (MV3 lifecycle)', () => {
     it('should serve the popup while an overdue cleanup is slow, and after it fails', async () => {
       const { initialState } = require('../src/redux/State');
       const state = JSON.parse(JSON.stringify(initialState));
-      state.settings[SettingID.ACTIVE_MODE].value = true;
+      state.settings.activeMode.value = true;
       let fail: (e: Error) => void = () => undefined;
       global.browser.cookies.getAllCookieStores.mockReturnValueOnce(
         new Promise((_, reject) => {

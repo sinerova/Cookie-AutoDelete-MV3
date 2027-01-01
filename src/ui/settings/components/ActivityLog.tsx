@@ -14,7 +14,7 @@ import * as React from 'react';
 import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
 import { clearActivities } from '../../../redux/Actions';
-import { ReduxAction } from '../../../typings/ReduxConstants';
+import type { ReduxAction } from '../../../typings/ReduxConstants';
 import ActivityTable from '../../common_components/ActivityTable';
 import IconButton from '../../common_components/IconButton';
 

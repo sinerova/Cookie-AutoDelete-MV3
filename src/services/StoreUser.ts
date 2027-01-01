@@ -14,8 +14,7 @@
  */
 import { Store } from 'redux';
 import { ThunkDispatch } from 'redux-thunk';
-import { SettingID } from '../typings/Enums';
-import { ReduxAction } from '../typings/ReduxConstants';
+import type { ReduxAction } from '../typings/ReduxConstants';
 import { debugLog, getSetting } from './Libs';
 
 /** The background store: Redux with thunk middleware, so thunks can be dispatched. */
@@ -36,7 +35,7 @@ export default class StoreUser {
     type?: CADLogItem['type'],
   ): void {
     debugLog(
-      getSetting(StoreUser.store.getState(), SettingID.DEBUG_MODE) as boolean,
+      getSetting(StoreUser.store.getState(), 'debugMode') as boolean,
       msg,
       data,
       type,

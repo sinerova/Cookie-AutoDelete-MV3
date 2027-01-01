@@ -11,7 +11,6 @@
  * SOFTWARE.
  */
 import { POPUP_PORT_PREFIX } from '../../services/PopupPortService';
-import { ListType, SettingID } from '../../typings/Enums';
 
 import { Component } from 'react';
 import { connect } from 'react-redux';
@@ -33,7 +32,7 @@ import {
   localFileToRegex,
   parseCookieStoreId,
 } from '../../services/Libs';
-import { ReduxAction } from '../../typings/ReduxConstants';
+import type { ReduxAction } from '../../typings/ReduxConstants';
 import ActivityTable from '../common_components/ActivityTable';
 import HostPermissionBanner from '../common_components/HostPermissionBanner';
 import IconButton from '../common_components/IconButton';
@@ -183,8 +182,8 @@ class App extends Component<PopupAppComponentProps, InitialState> {
       onUpdateSetting,
       settings,
     } = this.props;
-    const activeMode = settings[SettingID.ACTIVE_MODE];
-    const notifyAuto = settings[SettingID.NOTIFY_AUTO];
+    const activeMode = settings.activeMode;
+    const notifyAuto = settings.showNotificationAfterCleanup;
     const hostname = getHostname(tab.url);
     const mainDomain = extractMainDomain(hostname);
     const addableHostnames = [
@@ -422,7 +421,7 @@ class App extends Component<PopupAppComponentProps, InitialState> {
                 onClick={() => {
                   onNewExpression({
                     expression: localFileToRegex(addableHostname),
-                    listType: ListType.GREY,
+                    listType: 'GREY',
                     storeId,
                   });
                 }}
@@ -436,7 +435,7 @@ class App extends Component<PopupAppComponentProps, InitialState> {
                 onClick={() => {
                   onNewExpression({
                     expression: localFileToRegex(addableHostname),
-                    listType: ListType.WHITE,
+                    listType: 'WHITE',
                     storeId,
                   });
                 }}
@@ -464,11 +463,9 @@ class App extends Component<PopupAppComponentProps, InitialState> {
 
 const mapStateToProps = (state: State) => ({
   cache: state.cache,
-  contextualIdentities: Boolean(
-    getSetting(state, SettingID.CONTEXTUAL_IDENTITIES),
-  ),
+  contextualIdentities: Boolean(getSetting(state, 'contextualIdentities')),
   settings: state.settings,
-  sizePopup: Number(getSetting(state, SettingID.SIZE_POPUP)) || 16,
+  sizePopup: Number(getSetting(state, 'sizePopup')) || 16,
 });
 
 const mapDispatchToProps = (dispatch: Dispatch<ReduxAction>) => ({

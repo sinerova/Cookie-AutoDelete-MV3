@@ -4,7 +4,6 @@
  */
 
 import { cookieCleanup } from '../redux/Actions';
-import { SettingID } from '../typings/Enums';
 import { getSetting } from './Libs';
 import { getSession, removeSession, setSession } from './SessionState';
 import StoreUser from './StoreUser';
@@ -36,7 +35,7 @@ export default class CleanupScheduler extends StoreUser {
       if (await CleanupScheduler.isPending()) return;
       if (generation !== CleanupScheduler.generation) return;
       const seconds = Number(
-        getSetting(StoreUser.store.getState(), SettingID.CLEAN_DELAY),
+        getSetting(StoreUser.store.getState(), 'delayBeforeClean'),
       );
       // A setting that was just imported may not have been validated yet.
       const delayMs = (seconds > 0 ? seconds : 0.5) * 1000;
@@ -67,7 +66,7 @@ export default class CleanupScheduler extends StoreUser {
       if (!(await CleanupScheduler.isPending())) return;
       await removeSession('pendingCleanupAt');
       await browser.alarms.clear(CLEANUP_ALARM);
-      if (getSetting(StoreUser.store.getState(), SettingID.ACTIVE_MODE)) {
+      if (getSetting(StoreUser.store.getState(), 'activeMode')) {
         await StoreUser.store.dispatch(
           cookieCleanup({
             greyCleanup: false,

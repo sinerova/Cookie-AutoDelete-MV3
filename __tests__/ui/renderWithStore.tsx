@@ -15,18 +15,18 @@ import { applyMiddleware, legacy_createStore, Middleware } from 'redux';
 import reducer from '../../src/redux/Reducers';
 import { initialState } from '../../src/redux/State';
 import { actions } from '../../src/redux/Store';
-import { browserName, SettingID } from '../../src/typings/Enums';
+import type { SettingID } from '../../src/typings/Enums';
 
 export const CHROME: CacheMap = {
-  browserDetect: browserName.Chrome,
+  browserDetect: 'Chrome',
   platformOs: 'linux',
 };
 export const FIREFOX: CacheMap = {
-  browserDetect: browserName.Firefox,
+  browserDetect: 'Firefox',
   platformOs: 'linux',
 };
 export const ANDROID: CacheMap = {
-  browserDetect: browserName.Firefox,
+  browserDetect: 'Firefox',
   platformOs: 'android',
 };
 

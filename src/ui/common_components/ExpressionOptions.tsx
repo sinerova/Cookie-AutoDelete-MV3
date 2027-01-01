@@ -10,7 +10,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { ListType, SiteDataType } from '../../typings/Enums';
+import type { SiteDataType } from '../../typings/Enums';
 
 import * as React from 'react';
 import { connect } from 'react-redux';
@@ -27,7 +27,7 @@ import {
   returnOptionalCookieAPIAttributes,
   SITEDATATYPES,
 } from '../../services/Libs';
-import { ReduxAction } from '../../typings/ReduxConstants';
+import type { ReduxAction } from '../../typings/ReduxConstants';
 import { toggleSiteData } from '../UILibs';
 import Checkbox from './Checkbox';
 interface DispatchProps {
@@ -186,8 +186,8 @@ class ExpressionOptions extends React.PureComponent<
       ? expression.cleanSiteData.includes(cleanData)
       : false;
     const localeKeyPart =
-      cleanData === SiteDataType.LOCALSTORAGE ? 'Localstorage' : cleanData;
-    const greyPart = expression.listType === ListType.GREY ? 'Grey' : '';
+      cleanData === 'LocalStorage' ? 'Localstorage' : cleanData;
+    const greyPart = expression.listType === 'GREY' ? 'Grey' : '';
     // The box reads "keep ...", so it is ticked while the data is not cleaned.
     return (
       <div className={'checkbox'}>
@@ -226,7 +226,7 @@ class ExpressionOptions extends React.PureComponent<
             checked={keepAllChecked}
             text={browser.i18n.getMessage(
               `keepAllCookies${
-                expression.listType === ListType.GREY ? 'Grey' : ''
+                expression.listType === 'GREY' ? 'Grey' : ''
               }Text`,
             )}
             onToggle={() => this.toggleCleanAllCookies(!keepAllChecked)}

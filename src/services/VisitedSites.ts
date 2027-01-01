@@ -3,7 +3,7 @@
  * Licensed under MIT (https://github.com/Cookie-AutoDelete/Cookie-AutoDelete/blob/3.X.X-Branch/LICENSE)
  */
 
-import { SettingID, type SiteDataType } from '../typings/Enums';
+import type { SiteDataType } from '../typings/Enums';
 import {
   CADCOOKIENAME,
   enabledSiteDataTypes,
@@ -41,7 +41,7 @@ const save = async (): Promise<void> => {
 const isCleaned = (state: State, storeId: string): boolean =>
   enabledSiteDataTypes(state).length > 0 &&
   (!storeId.startsWith('firefox-container') ||
-    Boolean(getSetting(state, SettingID.CONTEXTUAL_IDENTITIES)));
+    Boolean(getSetting(state, 'contextualIdentities')));
 
 /** Returns whether the list changed, so that a tab event about a known site costs nothing. */
 const add = (

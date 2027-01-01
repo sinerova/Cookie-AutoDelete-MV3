@@ -17,7 +17,7 @@ import {
   getTabCookieStoreId,
   returnMatchedExpressionObject,
 } from './Libs';
-import { browserName, ListType, SettingID } from '../typings/Enums';
+import type { ListType } from '../typings/Enums';
 
 type IconDetails = Parameters<typeof browser.action.setIcon>[0];
 type SetIconWithCallback = (details: IconDetails, callback: () => void) => void;
@@ -34,7 +34,7 @@ const ignoreClosedTab = (update: Promise<unknown>): void => {
  */
 const setTabIcon = async (details: IconDetails): Promise<void> => {
   if (!browser.action.setIcon) return;
-  if (detectBrowser() === browserName.Chrome) {
+  if (detectBrowser() === 'Chrome') {
     await new Promise<void>((resolve) =>
       (browser.action.setIcon as SetIconWithCallback)(details, () => {
         void browser.runtime.lastError;
@@ -168,8 +168,8 @@ export const setGlobalIcon = async (enabled: boolean): Promise<void> => {
 // White listed sites (and unlisted sites without cookies) keep the default
 // color, grey listed sites turn yellow and everything else turns red.
 const listColor = (listType: ListType | undefined, cookieLength?: number) => {
-  if (listType === ListType.WHITE) return 'default';
-  if (listType === ListType.GREY) return 'yellow';
+  if (listType === 'WHITE') return 'default';
+  if (listType === 'GREY') return 'yellow';
   return listType === undefined && cookieLength === 0 ? 'default' : 'red';
 };
 
@@ -179,7 +179,7 @@ export const checkIfProtected = async (
   tab: browser.tabs.Tab | undefined = undefined,
   cookieLength?: number,
 ): Promise<void> => {
-  const active = state.settings[SettingID.ACTIVE_MODE].value as boolean;
+  const active = state.settings.activeMode.value as boolean;
   let activeTabs: browser.tabs.Tab[] = [];
 
   if (tab) {
@@ -217,7 +217,7 @@ export const checkIfProtected = async (
       if (active) {
         setIconColor(
           aTab,
-          state.settings[SettingID.KEEP_DEFAULT_ICON].value as boolean,
+          state.settings.keepDefaultIcon.value as boolean,
           color,
         );
       } else {

@@ -1,4 +1,3 @@
-import { SettingID } from '../../src/typings/Enums';
 import {
   applyTheme,
   followStoreTheme,
@@ -103,7 +102,7 @@ describe('theme', () => {
     followStoreTheme({
       getState: () =>
         ({
-          settings: { [SettingID.THEME]: { name: 'theme', value } },
+          settings: { theme: { name: 'theme', value } },
         }) as unknown as State,
       subscribe: (l) => {
         listener = l;

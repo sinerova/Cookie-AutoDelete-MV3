@@ -10,7 +10,6 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { ListType } from '../../typings/Enums';
 
 import {
   ChangeEvent,
@@ -24,7 +23,7 @@ import { connect } from 'react-redux';
 import { Dispatch } from 'redux';
 import { removeExpressionUI, updateExpressionUI } from '../../redux/Actions';
 import { validateExpressionDomain } from '../../services/Libs';
-import { ReduxAction } from '../../typings/ReduxConstants';
+import type { ReduxAction } from '../../typings/ReduxConstants';
 import ExpressionOptions from './ExpressionOptions';
 import IconButton from './IconButton';
 
@@ -331,8 +330,7 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
   private handleToggleListType = (expression: Expression) => {
     this.props.onUpdateExpression({
       ...expression,
-      listType:
-        expression.listType === ListType.GREY ? ListType.WHITE : ListType.GREY,
+      listType: expression.listType === 'GREY' ? 'WHITE' : 'GREY',
     });
   };
 
@@ -374,7 +372,7 @@ class ExpressionTable extends Component<ExpressionTableProps, EmptyState> {
         <tbody className="expressionTable">
           {expressions.map((expression) => {
             const isEditing = editMode && id === expression.id;
-            const isWhite = expression.listType === ListType.WHITE;
+            const isWhite = expression.listType === 'WHITE';
             return (
               <ExpressionRow
                 key={

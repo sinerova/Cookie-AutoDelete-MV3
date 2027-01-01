@@ -46,12 +46,6 @@ import {
 import * as Libs from '../../src/services/Libs';
 
 import ipaddr from 'ipaddr.js';
-import {
-  ListType,
-  SettingID,
-  SiteDataType,
-  browserName,
-} from '../../src/typings/Enums';
 import { sampleTab } from './fixtures';
 
 const mockCookie = {
@@ -260,14 +254,14 @@ describe('Library Functions', () => {
     const chromeState: State = {
       ...initialState,
       cache: {
-        browserDetect: browserName.Chrome,
+        browserDetect: 'Chrome',
       },
     };
 
     const firefoxState: State = {
       ...initialState,
       cache: {
-        browserDetect: browserName.Firefox,
+        browserDetect: 'Firefox',
       },
     };
 
@@ -364,12 +358,12 @@ describe('Library Functions', () => {
   describe('getContainerExpressionDefault()', () => {
     const mockExpression: Expression = {
       expression: '',
-      listType: ListType.WHITE,
+      listType: 'WHITE' as const,
       storeId: '',
     };
     it('should return default expression if list does not contain storeId given', () => {
       expect(
-        getContainerExpressionDefault(initialState, 'default', ListType.WHITE),
+        getContainerExpressionDefault(initialState, 'default', 'WHITE'),
       ).toEqual(mockExpression);
     });
     it('should return default expression if existing list does not contain default expression key', () => {
@@ -377,7 +371,7 @@ describe('Library Functions', () => {
         getContainerExpressionDefault(
           { ...initialState, lists: { default: [mockExpression] } },
           'default',
-          ListType.WHITE,
+          'WHITE',
         ),
       ).toEqual(mockExpression);
     });
@@ -389,20 +383,20 @@ describe('Library Functions', () => {
             lists: {
               default: [
                 {
-                  expression: `_Default:${ListType.WHITE}`,
-                  cleanSiteData: [SiteDataType.SERVICEWORKERS],
-                  listType: ListType.WHITE,
+                  expression: `_Default:${'WHITE'}`,
+                  cleanSiteData: ['ServiceWorkers'],
+                  listType: 'WHITE' as const,
                   storeId: 'default',
                 },
               ],
             },
           },
           'default',
-          ListType.WHITE,
+          'WHITE',
         ),
       ).toEqual(
         expect.objectContaining({
-          cleanSiteData: [SiteDataType.SERVICEWORKERS],
+          cleanSiteData: ['ServiceWorkers'],
         }),
       );
     });
@@ -413,28 +407,28 @@ describe('Library Functions', () => {
             ...initialState,
             settings: {
               ...initialState.settings,
-              [SettingID.CONTEXTUAL_IDENTITIES]: {
-                name: SettingID.CONTEXTUAL_IDENTITIES,
+              contextualIdentities: {
+                name: 'contextualIdentities',
                 value: true,
               },
             },
             lists: {
               default: [
                 {
-                  expression: `_Default:${ListType.WHITE}`,
-                  cleanSiteData: [SiteDataType.SERVICEWORKERS],
-                  listType: ListType.WHITE,
+                  expression: `_Default:${'WHITE'}`,
+                  cleanSiteData: ['ServiceWorkers'],
+                  listType: 'WHITE' as const,
                   storeId: 'default',
                 },
               ],
             },
           },
           'firefox-container-1',
-          ListType.WHITE,
+          'WHITE',
         ),
       ).toEqual(
         expect.objectContaining({
-          cleanSiteData: [SiteDataType.SERVICEWORKERS],
+          cleanSiteData: ['ServiceWorkers'],
         }),
       );
     });
@@ -445,14 +439,14 @@ describe('Library Functions', () => {
             ...initialState,
             settings: {
               ...initialState.settings,
-              [SettingID.CONTEXTUAL_IDENTITIES]: {
-                name: SettingID.CONTEXTUAL_IDENTITIES,
+              contextualIdentities: {
+                name: 'contextualIdentities',
                 value: true,
               },
             },
           },
           'firefox-container-1',
-          ListType.WHITE,
+          'WHITE',
         ),
       ).toEqual(mockExpression);
     });
@@ -487,12 +481,12 @@ describe('Library Functions', () => {
       default: [
         {
           expression: '*.cached.com',
-          listType: ListType.WHITE,
+          listType: 'WHITE' as const,
           storeId: 'default',
         },
         {
           expression: '/^exact-regex\\.org$/',
-          listType: ListType.GREY,
+          listType: 'GREY' as const,
           storeId: 'default',
         },
       ],
@@ -525,7 +519,7 @@ describe('Library Functions', () => {
       const big: StoreIdToExpressionList = {
         default: Array.from({ length: 2500 }, (_, i) => ({
           expression: `*.site${i}.com`,
-          listType: ListType.WHITE,
+          listType: 'WHITE' as const,
           storeId: 'default',
         })),
       };
@@ -544,7 +538,7 @@ describe('Library Functions', () => {
   describe('getMatchedExpressions()', () => {
     const defaultExpression: Expression = {
       expression: '*.expression.com',
-      listType: ListType.WHITE,
+      listType: 'WHITE' as const,
       storeId: 'default',
     };
     const lists: StoreIdToExpressionList = {
@@ -621,57 +615,57 @@ describe('Library Functions', () => {
         default: [
           {
             expression: '  sub.example.com  ',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: '*.example.com',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: '/abc(x/',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: '/^sub\\..*\\.com$/',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
           {
             expression: 'sub.example.com',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
           {
             expression: '  *.example.com  ',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
           {
             expression: '*.example.com',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
           {
             expression: '192.168.1.1',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: '::ffff:192.168.1.1',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
           {
             expression: 'file:///C:/my\\(folder\\)',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: '*.example.com.',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
         ],
@@ -704,47 +698,47 @@ describe('Library Functions', () => {
         default: [
           {
             expression: '*.github.com',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: 'example.com',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: 'git*b.com',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: '/^custom-[0-9]+\\.org$/',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
           {
             expression: '/abc(x/',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
           {
             expression: 'foo/abc(/',
-            listType: ListType.GREY,
+            listType: 'GREY' as const,
             storeId: 'default',
           },
           {
             expression: '192.168.10.0/24',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: '192.168.1.1',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
           {
             expression: 'file:///C:/my\\(folder\\)',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
         ],
@@ -807,17 +801,17 @@ describe('Library Functions', () => {
 
   describe('getStoreId()', () => {
     it.each([
-      ['firefox-default', browserName.Firefox, false, 'default'],
-      ['firefox-private', browserName.Firefox, false, 'firefox-private'],
-      ['firefox-private', browserName.Firefox, true, 'firefox-private'],
-      ['firefox-container-1', browserName.Firefox, true, 'firefox-container-1'],
-      ['firefox-container-1', browserName.Firefox, false, 'default'],
-      ['0', browserName.Chrome, false, 'default'],
-      ['1', browserName.Chrome, false, 'private'],
+      ['firefox-default', 'Firefox', false, 'default'],
+      ['firefox-private', 'Firefox', false, 'firefox-private'],
+      ['firefox-private', 'Firefox', true, 'firefox-private'],
+      ['firefox-container-1', 'Firefox', true, 'firefox-container-1'],
+      ['firefox-container-1', 'Firefox', false, 'default'],
+      ['0', 'Chrome', false, 'default'],
+      ['1', 'Chrome', false, 'private'],
     ])(
       'should store %s of %s (containers: %s) as %s',
       (storeId, browserDetect, value, expected) => {
-        const name = SettingID.CONTEXTUAL_IDENTITIES;
+        const name = 'contextualIdentities';
         expect(
           getStoreId(
             {
@@ -899,21 +893,23 @@ describe('Library Functions', () => {
       global.browser.runtime.getURL.mockReset();
     });
     it.each([
-      ['moz-extension://abc-123/', browserName.Firefox],
-      ['chrome-extension://abcdef/', browserName.Chrome],
-      ['safari-web-extension://x/', browserName.Unknown],
+      ['moz-extension://abc-123/', 'Firefox'],
+      ['chrome-extension://abcdef/', 'Chrome'],
+      ['safari-web-extension://x/', 'UnknownBrowser'],
     ])('should detect %s as %s from the extension URL', (url, expected) => {
       global.browser.runtime.getURL.mockReturnValue(url);
       expect(detectBrowser()).toBe(expected);
     });
     it('should be unknown when the URL is not available', () => {
       global.browser.runtime.getURL.mockReturnValue(undefined);
-      expect(detectBrowser()).toBe(browserName.Unknown);
+      expect(detectBrowser()).toBe('UnknownBrowser');
     });
   });
 
   describe('isChrome(), isFirefox(), isFirefoxAndroid(), isFirefoxNotAndroid()', () => {
-    const { Chrome, Firefox, Unknown } = browserName;
+    const Chrome = 'Chrome';
+    const Firefox = 'Firefox';
+    const Unknown = 'UnknownBrowser';
     it.each<[CacheMap, boolean[]]>([
       [{}, [false, false, false, false]],
       [
@@ -957,7 +953,7 @@ describe('Library Functions', () => {
     });
     it('should not even probe the cookies API outside of Firefox', async () => {
       await expect(
-        isFirstPartyIsolate({ browserDetect: browserName.Chrome }),
+        isFirstPartyIsolate({ browserDetect: 'Chrome' }),
       ).resolves.toEqual(false);
       expect(global.browser.cookies.getAll).not.toHaveBeenCalled();
     });
@@ -966,7 +962,7 @@ describe('Library Functions', () => {
       expect(global.browser.cookies.getAll).toHaveBeenCalledTimes(1);
     });
     it('should notice when the setting is turned on', async () => {
-      const cache = { browserDetect: browserName.Firefox };
+      const cache = { browserDetect: 'Firefox' };
       await expect(isFirstPartyIsolate(cache)).resolves.toEqual(false);
       global.browser.cookies.getAll.mockRejectedValueOnce(
         new Error('firstPartyDomain'),
@@ -1041,9 +1037,7 @@ describe('Library Functions', () => {
       expect(extractMainDomain('１.2.3.4')).toBe('3.4');
     });
     it('should check the trimmed domain when preparing site data cleanup', () => {
-      expect(prepareCleanupDomains(' 1.2.3.4', browserName.Firefox)).toEqual([
-        '1.2.3.4',
-      ]);
+      expect(prepareCleanupDomains(' 1.2.3.4', 'Firefox')).toEqual(['1.2.3.4']);
     });
   });
 
@@ -1080,7 +1074,8 @@ describe('Library Functions', () => {
   });
 
   describe('prepareCleanupDomains()', () => {
-    const { Chrome, Firefox } = browserName;
+    const Chrome = 'Chrome';
+    const Firefox = 'Firefox';
     const withWww = [
       'example.com',
       '.example.com',
@@ -1125,7 +1120,9 @@ describe('Library Functions', () => {
       ['::1', Chrome, ['http://[::1]', 'https://[::1]']],
       ['[::1]', Chrome, ['http://[::1]', 'https://[::1]']],
     ])('%p in %s: %p', (domain, bName, expected) => {
-      expect(prepareCleanupDomains(domain, bName)).toEqual(expected);
+      expect(prepareCleanupDomains(domain, bName as 'Chrome')).toEqual(
+        expected,
+      );
     });
   });
 
@@ -1159,7 +1156,7 @@ describe('Library Functions', () => {
         default: [
           {
             expression: '*.expression.com',
-            listType: ListType.WHITE,
+            listType: 'WHITE' as const,
             storeId: 'default',
           },
         ],
@@ -1181,7 +1178,11 @@ describe('Library Functions', () => {
       ['*.www.example.com', 'https://example.com/', false],
       ['example.com', 'https://a.example.com/', false],
     ])('should let %p match %p (%p)', (expression, url, matches = true) => {
-      const exp = { expression, listType: ListType.WHITE, storeId: 'default' };
+      const exp = {
+        expression,
+        listType: 'WHITE' as const,
+        storeId: 'default',
+      };
       expect(
         returnMatchedExpressionObject(
           { ...state, lists: { default: [exp] } },
@@ -1203,7 +1204,11 @@ describe('Library Functions', () => {
         ...initialState,
         lists: {
           default: [
-            { expression: '10.0.0.0/8', listType: ListType.WHITE, storeId: '' },
+            {
+              expression: '10.0.0.0/8',
+              listType: 'WHITE' as const,
+              storeId: '',
+            },
           ],
         },
       };
@@ -1230,7 +1235,7 @@ describe('Library Functions', () => {
         ...state,
         lists: {
           default: [
-            { expression: 'other.com', listType: ListType.GREY, storeId: '' },
+            { expression: 'other.com', listType: 'GREY' as const, storeId: '' },
           ],
         },
       };
@@ -1245,47 +1250,47 @@ describe('Library Functions', () => {
           default: [
             {
               expression: '*.white-first.com',
-              listType: ListType.WHITE,
+              listType: 'WHITE' as const,
               storeId: 'default',
             },
             {
               expression: '/^regex-first\\..*$/',
-              listType: ListType.WHITE,
+              listType: 'WHITE' as const,
               storeId: 'default',
             },
             {
               expression: '10.0.0.0/8',
-              listType: ListType.WHITE,
+              listType: 'WHITE' as const,
               storeId: 'default',
             },
             {
               expression: 'exact-first.com',
-              listType: ListType.WHITE,
+              listType: 'WHITE' as const,
               storeId: 'default',
             },
             {
               expression: 'sub.white-first.com',
-              listType: ListType.GREY,
+              listType: 'GREY' as const,
               storeId: 'default',
             },
             {
               expression: 'regex-first.org',
-              listType: ListType.GREY,
+              listType: 'GREY' as const,
               storeId: 'default',
             },
             {
               expression: '10.1.2.3',
-              listType: ListType.GREY,
+              listType: 'GREY' as const,
               storeId: 'default',
             },
             {
               expression: '/^exact-first\\.com$/',
-              listType: ListType.GREY,
+              listType: 'GREY' as const,
               storeId: 'default',
             },
             {
               expression: '*.white-first.com',
-              listType: ListType.GREY,
+              listType: 'GREY' as const,
               storeId: 'default',
             },
           ],
@@ -1324,12 +1329,12 @@ describe('Library Functions', () => {
           default: [
             ...Array.from({ length: 1200 }, (_, i) => ({
               expression: i % 2 === 0 ? `*.host${i}.com` : `exact${i}.com`,
-              listType: ListType.WHITE,
+              listType: 'WHITE' as const,
               storeId: 'default',
             })),
             {
               expression: '10.0.0.0/8',
-              listType: ListType.WHITE,
+              listType: 'WHITE' as const,
               storeId: 'default',
             },
           ],
@@ -1370,7 +1375,7 @@ describe('Library Functions', () => {
       const state = {
         ...initialState,
         cache: {
-          browserDetect: browserName.Firefox,
+          browserDetect: 'Firefox',
         },
       };
       const cookieAPIAttributes = {
@@ -1393,7 +1398,7 @@ describe('Library Functions', () => {
       const state = {
         ...initialState,
         cache: {
-          browserDetect: browserName.Chrome,
+          browserDetect: 'Chrome',
         },
       };
       const cookieAPIAttributes = {
@@ -1408,7 +1413,7 @@ describe('Library Functions', () => {
     });
 
     it('should drop an undefined partitionKey and keep a given one', () => {
-      const state = { cache: { browserDetect: browserName.Chrome } };
+      const state = { cache: { browserDetect: 'Chrome' } };
       expect(
         returnOptionalCookieAPIAttributes(state, { partitionKey: undefined }),
       ).not.toHaveProperty('partitionKey');

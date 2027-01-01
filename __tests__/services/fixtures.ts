@@ -3,8 +3,7 @@ import * as Actions from '../../src/redux/Actions';
 import { initialState } from '../../src/redux/State';
 import createStore from '../../src/redux/Store';
 import StoreUser from '../../src/services/StoreUser';
-import { SettingID } from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
+import type { SettingID } from '../../src/typings/Enums';
 
 /** The store that every StoreUser class uses in this spec. */
 export const store = createStore(initialState);
@@ -18,7 +17,7 @@ export const resetSettings = () => store.dispatch(Actions.resetSettings());
 export const addCache = (key: string, value: unknown) =>
   store.dispatch({
     payload: { [key]: value },
-    type: ReduxConstants.ADD_CACHE,
+    type: 'ADD_CACHE',
   });
 
 export const sampleTab: browser.tabs.Tab = {

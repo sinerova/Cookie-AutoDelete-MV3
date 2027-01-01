@@ -13,13 +13,6 @@ import createStore from '../../src/redux/Store';
 import * as BrowserActionService from '../../src/services/BrowserActionService';
 import * as CleanupService from '../../src/services/CleanupService';
 import * as Libs from '../../src/services/Libs';
-import {
-  browserName,
-  ListType,
-  ReasonClean,
-  SettingID,
-  SiteDataType,
-} from '../../src/typings/Enums';
 
 const settingsAfterValidation = (
   changes: { [id: string]: Setting['value'] },
@@ -39,42 +32,42 @@ describe('validateSettings', () => {
     [0, 1],
     [9_999_999, 2_147_483],
     [15, 15],
-    ['not a number', initialState.settings[SettingID.CLEAN_DELAY].value],
+    ['not a number', initialState.settings.delayBeforeClean.value],
   ])('should keep a clean delay of %p as %p', (delay, expected) => {
     const settings = settingsAfterValidation({
-      [SettingID.CLEAN_DELAY]: delay,
+      delayBeforeClean: delay,
     });
-    expect(settings[SettingID.CLEAN_DELAY].value).toBe(expected);
+    expect(settings.delayBeforeClean.value).toBe(expected);
   });
 
   it('should add a missing setting with its default', () => {
     const settings = { ...initialState.settings };
-    delete (settings as { [id: string]: Setting })[SettingID.DEBUG_MODE];
+    delete (settings as { [id: string]: Setting }).debugMode;
     const store = createStore({ ...initialState, settings });
     store.dispatch(validateSettings());
-    expect(store.getState().settings[SettingID.DEBUG_MODE]).toEqual(
-      initialState.settings[SettingID.DEBUG_MODE],
+    expect(store.getState().settings.debugMode).toEqual(
+      initialState.settings.debugMode,
     );
   });
 
   it('should add a missing setting when there is also an unknown one', () => {
     const settings: { [name: string]: Setting } = { ...initialState.settings };
-    delete settings[SettingID.CLEAN_DELAY];
+    delete settings.delayBeforeClean;
     const store = createStore({
       ...initialState,
       settings: { ...settings, newer: { name: 'newer', value: true } },
     });
     store.dispatch(validateSettings());
-    expect(store.getState().settings[SettingID.CLEAN_DELAY]).toEqual(
-      initialState.settings[SettingID.CLEAN_DELAY],
+    expect(store.getState().settings.delayBeforeClean).toEqual(
+      initialState.settings.delayBeforeClean,
     );
   });
 
   it.each([
-    [SettingID.CLEANUP_CACHE, 'false', false],
-    [SettingID.STAT_LOGGING, 0, true],
-    [SettingID.NOTIFY_DURATION, '5', 5],
-    [SettingID.NOTIFY_DURATION, '', 3],
+    ['cacheCleanup', 'false', false],
+    ['statLogging', 0, true],
+    ['notificationOnScreen', '5', 5],
+    ['notificationOnScreen', '', 3],
   ])('should repair %s when it is %p', (name, value, expected) => {
     expect(settingsAfterValidation({ [name]: value })[name].value).toBe(
       expected,
@@ -84,35 +77,35 @@ describe('validateSettings', () => {
   it('should turn off settings that cannot work in Chrome', () => {
     const settings = settingsAfterValidation(
       {
-        [SettingID.CONTEXTUAL_IDENTITIES]: true,
-        [SettingID.CONTEXT_MENUS]: true,
+        contextualIdentities: true,
+        contextMenus: true,
       },
-      { browserDetect: browserName.Chrome },
+      { browserDetect: 'Chrome' },
     );
-    expect(settings[SettingID.CONTEXTUAL_IDENTITIES].value).toBe(false);
-    expect(settings[SettingID.CONTEXT_MENUS].value).toBe(true);
+    expect(settings.contextualIdentities.value).toBe(false);
+    expect(settings.contextMenus.value).toBe(true);
   });
 
   it('should turn off settings that cannot work in Firefox for Android', () => {
     const settings = settingsAfterValidation(
       {
-        [SettingID.CONTEXT_MENUS]: true,
-        [SettingID.CONTEXTUAL_IDENTITIES]: true,
-        [SettingID.CLEANUP_CACHE]: true,
-        [SettingID.CLEANUP_INDEXEDDB]: true,
-        [SettingID.CLEANUP_LOCALSTORAGE]: true,
-        [SettingID.CLEANUP_SERVICEWORKERS]: true,
-        [SettingID.NUM_COOKIES_ICON]: true,
+        contextMenus: true,
+        contextualIdentities: true,
+        cacheCleanup: true,
+        indexedDBCleanup: true,
+        localStorageCleanup: true,
+        serviceWorkersCleanup: true,
+        showNumOfCookiesInIcon: true,
       },
-      { browserDetect: browserName.Firefox, platformOs: 'android' },
+      { browserDetect: 'Firefox', platformOs: 'android' },
     );
-    expect(settings[SettingID.CONTEXT_MENUS].value).toBe(false);
-    expect(settings[SettingID.CONTEXTUAL_IDENTITIES].value).toBe(false);
-    expect(settings[SettingID.NUM_COOKIES_ICON].value).toBe(false);
-    expect(settings[SettingID.CLEANUP_CACHE].value).toBe(false);
-    expect(settings[SettingID.CLEANUP_INDEXEDDB].value).toBe(false);
-    expect(settings[SettingID.CLEANUP_LOCALSTORAGE].value).toBe(false);
-    expect(settings[SettingID.CLEANUP_SERVICEWORKERS].value).toBe(false);
+    expect(settings.contextMenus.value).toBe(false);
+    expect(settings.contextualIdentities.value).toBe(false);
+    expect(settings.showNumOfCookiesInIcon.value).toBe(false);
+    expect(settings.cacheCleanup.value).toBe(false);
+    expect(settings.indexedDBCleanup.value).toBe(false);
+    expect(settings.localStorageCleanup.value).toBe(false);
+    expect(settings.serviceWorkersCleanup.value).toBe(false);
   });
 });
 
@@ -122,7 +115,7 @@ describe('cookieCleanup', () => {
       (hostname) =>
         ({
           cookie: { hostname },
-          reason: ReasonClean.NoMatchedExpression,
+          reason: 'reasonCleanNoList',
         }) as CleanReasonObject,
     );
   const notify = jest
@@ -207,7 +200,7 @@ describe('cookieCleanup', () => {
   it('should follow the settings for the log and the notifications', async () => {
     const { state } = await cleanUp(
       { recentlyCleaned: 1, storeIds: { default: cookiesOf('a.com') } },
-      { [SettingID.NOTIFY_AUTO]: false, [SettingID.STAT_LOGGING]: false },
+      { showNotificationAfterCleanup: false, statLogging: false },
     );
     expect(state.cookieDeletedCounterTotal).toBe(0);
     expect(state.activityLog).toEqual([]);
@@ -220,33 +213,33 @@ describe('addExpressions', () => {
   // container without its own defaults uses those of the default list.
   const state: State = {
     ...initialState,
-    cache: { browserDetect: browserName.Firefox },
+    cache: { browserDetect: 'Firefox' },
     lists: {
       default: [
         {
           cleanAllCookies: true,
-          cleanSiteData: [SiteDataType.INDEXEDDB],
+          cleanSiteData: ['IndexedDB'],
           expression: '_Default:GREY',
           id: 'grey-default',
-          listType: ListType.GREY,
+          listType: 'GREY',
           storeId: 'default',
         },
       ],
     },
     settings: {
       ...initialState.settings,
-      [SettingID.CONTEXTUAL_IDENTITIES]: {
-        name: SettingID.CONTEXTUAL_IDENTITIES,
+      contextualIdentities: {
+        name: 'contextualIdentities',
         value: true,
       },
     },
   };
-  const white = ListType.WHITE;
-  const grey = ListType.GREY;
+  const white = 'WHITE';
+  const grey = 'GREY';
   const payloads: Expression[] = [
     {
       cleanAllCookies: false,
-      cleanSiteData: [SiteDataType.CACHE],
+      cleanSiteData: ['Cache'],
       expression: '_Default:WHITE',
       listType: white,
       storeId: 'firefox-default',
@@ -282,17 +275,17 @@ describe('addExpressions', () => {
       lists[storeId].find((e) => e.expression === expression);
     expect(find('default', 'a.com')).toMatchObject({
       cleanAllCookies: false,
-      cleanSiteData: [SiteDataType.CACHE],
+      cleanSiteData: ['Cache'],
       listType: white,
     });
     expect(find('default', 'b.com')).toMatchObject({
       cleanAllCookies: true,
-      cleanSiteData: [SiteDataType.INDEXEDDB],
+      cleanSiteData: ['IndexedDB'],
     });
     expect(find('default', '_Default:GREY')?.id).toBe('grey-default');
     expect(find('firefox-container-1', 'c.com')).toMatchObject({
       cleanAllCookies: false,
-      cleanSiteData: [SiteDataType.CACHE],
+      cleanSiteData: ['Cache'],
     });
     expect(lists['firefox-default']).toBeUndefined();
   });
@@ -344,7 +337,7 @@ describe('addExpressions', () => {
         'firefox-container-2': [
           {
             cleanAllCookies: true,
-            cleanSiteData: [SiteDataType.LOCALSTORAGE],
+            cleanSiteData: ['LocalStorage'],
             expression: '_Default:WHITE',
             id: 'c2-white-default',
             listType: white,
@@ -369,7 +362,7 @@ describe('addExpressions', () => {
       // First _Default:WHITE for default sets the fallback for containers without one.
       {
         cleanAllCookies: false,
-        cleanSiteData: [SiteDataType.CACHE],
+        cleanSiteData: ['Cache'],
         expression: '_Default:WHITE',
         listType: white,
         storeId: 'firefox-default',
@@ -377,7 +370,7 @@ describe('addExpressions', () => {
       // Duplicate _Default:WHITE for default must be ignored.
       {
         cleanAllCookies: true,
-        cleanSiteData: [SiteDataType.SERVICEWORKERS],
+        cleanSiteData: ['ServiceWorkers'],
         expression: '_Default:WHITE',
         listType: white,
         storeId: 'default',
@@ -402,7 +395,7 @@ describe('addExpressions', () => {
       },
       // Container-1 adds its own _Default:WHITE (inheriting cleanAllCookies from default).
       {
-        cleanSiteData: [SiteDataType.INDEXEDDB],
+        cleanSiteData: ['IndexedDB'],
         expression: '_Default:WHITE',
         listType: white,
         storeId: 'firefox-container-1',
@@ -410,7 +403,7 @@ describe('addExpressions', () => {
       // Duplicate _Default:WHITE for container-1 must be ignored.
       {
         cleanAllCookies: true,
-        cleanSiteData: [SiteDataType.SERVICEWORKERS],
+        cleanSiteData: ['ServiceWorkers'],
         expression: '_Default:WHITE',
         listType: white,
         storeId: 'firefox-container-1',
@@ -445,19 +438,19 @@ describe('addExpressions', () => {
     });
     expect(find('firefox-container-1', 'after-default.com')).toMatchObject({
       cleanAllCookies: false,
-      cleanSiteData: [SiteDataType.CACHE],
+      cleanSiteData: ['Cache'],
     });
     expect(find('firefox-container-2', 'c2-after.com')).toMatchObject({
       cleanAllCookies: true,
-      cleanSiteData: [SiteDataType.LOCALSTORAGE],
+      cleanSiteData: ['LocalStorage'],
     });
     expect(find('firefox-container-3', 'c3-after.com')).toMatchObject({
       cleanAllCookies: false,
-      cleanSiteData: [SiteDataType.CACHE],
+      cleanSiteData: ['Cache'],
     });
     expect(find('firefox-container-1', 'after-c1-default.com')).toMatchObject({
       cleanAllCookies: false,
-      cleanSiteData: [SiteDataType.INDEXEDDB],
+      cleanSiteData: ['IndexedDB'],
     });
     expect(find('firefox-container-1', 'c1-grey.com')).toMatchObject({
       cleanAllCookies: undefined,
@@ -471,8 +464,8 @@ describe('addExpressions', () => {
       lists: {},
       settings: {
         ...state.settings,
-        [SettingID.CONTEXTUAL_IDENTITIES]: {
-          name: SettingID.CONTEXTUAL_IDENTITIES,
+        contextualIdentities: {
+          name: 'contextualIdentities',
           value: false,
         },
       },
@@ -485,7 +478,7 @@ describe('addExpressions', () => {
       },
       {
         cleanAllCookies: false,
-        cleanSiteData: [SiteDataType.CACHE],
+        cleanSiteData: ['Cache'],
         expression: '_Default:WHITE',
         listType: white,
         storeId: 'default',

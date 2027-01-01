@@ -18,8 +18,6 @@ import IconButton from '../../src/ui/common_components/IconButton';
 import SelectInput from '../../src/ui/common_components/SelectInput';
 import { animateFlash } from '../../src/ui/popup/popupLib';
 import * as UILibs from '../../src/ui/UILibs';
-import { ListType } from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import { renderWithStore, waitForCall } from './renderWithStore';
 
 describe('Checkbox', () => {
@@ -133,7 +131,7 @@ describe('ErrorBoundary', () => {
     default: [
       {
         expression: 'example.com',
-        listType: ListType.WHITE,
+        listType: 'WHITE' as const,
         storeId: 'default',
       },
     ],
@@ -181,7 +179,7 @@ describe('ErrorBoundary', () => {
 
     fireEvent.click(screen.getByTitle('resetExtensionDataText'));
     await waitForCall(() => expect(reload).toHaveBeenCalled());
-    expect(dispatch).toHaveBeenCalledWith({ type: ReduxConstants.RESET_ALL });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'RESET_ALL' });
     const order = [clear, dispatch, reload].map(
       (fn) => fn.mock.invocationCallOrder[0],
     );

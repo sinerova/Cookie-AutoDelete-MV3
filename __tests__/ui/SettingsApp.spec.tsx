@@ -6,8 +6,6 @@
  */
 import { act, fireEvent, screen } from '@testing-library/react';
 import { initialState } from '../../src/redux/State';
-import { SettingID } from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import App from '../../src/ui/settings/App';
 import About from '../../src/ui/settings/components/About';
 import ActivityLog from '../../src/ui/settings/components/ActivityLog';
@@ -64,11 +62,11 @@ describe('settings page', () => {
   });
 
   it('applies the font size setting and follows changes to it', async () => {
-    await renderApp({ settings: { [SettingID.SIZE_SETTING]: 12 } });
+    await renderApp({ settings: { sizeSetting: 12 } });
     expect(document.documentElement.style.fontSize).toBe('12px');
 
     fireEvent.click(byId('tabSettings'));
-    fireEvent.change(byId(SettingID.SIZE_SETTING), { target: { value: '20' } });
+    fireEvent.change(byId('sizeSetting'), { target: { value: '20' } });
     expect(document.documentElement.style.fontSize).toBe('20px');
   });
 
@@ -104,7 +102,7 @@ describe('Welcome', () => {
     const { dispatch } = renderWelcome();
     fireEvent.click(screen.getByTitle('resetCookieCounterText'));
     expect(dispatch).toHaveBeenCalledWith({
-      type: ReduxConstants.RESET_COOKIE_DELETED_COUNTER,
+      type: 'RESET_COOKIE_DELETED_COUNTER',
     });
     expect(screen.getByText('welcomeMessage:extensionName|0|0')).toBeTruthy();
   });
@@ -142,7 +140,7 @@ describe('About', () => {
   });
 
   it('lists the settings in a fixed order', () => {
-    renderWithStore(<About />, { settings: { [SettingID.CLEAN_DELAY]: 30 } });
+    renderWithStore(<About />, { settings: { delayBeforeClean: 30 } });
     const lines = textarea('debugSettings').value.split('\n');
     expect(lines).toHaveLength(Object.keys(initialState.settings).length);
     expect(lines.slice(0, 2)).toEqual([
@@ -240,7 +238,7 @@ describe('ActivityLog', () => {
 
     fireEvent.click(screen.getByText('clearLogsText'));
     expect(dispatch).toHaveBeenCalledWith({
-      type: ReduxConstants.CLEAR_ACTIVITY_LOG,
+      type: 'CLEAR_ACTIVITY_LOG',
     });
     expect(screen.getByText(/noCleanupLogText/)).toBeTruthy();
   });

@@ -13,12 +13,12 @@
  * SOFTWARE.
  */
 
+import type { SiteDataType } from '../../src/typings/Enums';
 import {
   downloadObjectAsJSON,
   isJsonFile,
   toggleSiteData,
 } from '../../src/ui/UILibs';
-import { SiteDataType } from '../../src/typings/Enums';
 
 describe('isJsonFile', () => {
   const file = (name: string, type: string) => new File(['{}'], name, { type });
@@ -68,26 +68,22 @@ describe('downloadObjectAsJSON', () => {
 
 describe('toggleSiteData', () => {
   it('should add a type without changing the list it was given', () => {
-    const current = [SiteDataType.CACHE];
-    const result = toggleSiteData(current, SiteDataType.INDEXEDDB, true);
-    expect(result).toEqual([SiteDataType.CACHE, SiteDataType.INDEXEDDB]);
-    expect(current).toEqual([SiteDataType.CACHE]);
+    const current: SiteDataType[] = ['Cache'];
+    const result = toggleSiteData(current, 'IndexedDB', true);
+    expect(result).toEqual(['Cache', 'IndexedDB']);
+    expect(current).toEqual(['Cache']);
   });
   it('should remove a type without changing the list it was given', () => {
-    const current = [SiteDataType.CACHE, SiteDataType.INDEXEDDB];
-    const result = toggleSiteData(current, SiteDataType.CACHE, false);
-    expect(result).toEqual([SiteDataType.INDEXEDDB]);
-    expect(current).toEqual([SiteDataType.CACHE, SiteDataType.INDEXEDDB]);
+    const current: SiteDataType[] = ['Cache', 'IndexedDB'];
+    const result = toggleSiteData(current, 'Cache', false);
+    expect(result).toEqual(['IndexedDB']);
+    expect(current).toEqual(['Cache', 'IndexedDB']);
   });
   it('should not add a type twice', () => {
-    expect(
-      toggleSiteData([SiteDataType.CACHE], SiteDataType.CACHE, true),
-    ).toEqual([SiteDataType.CACHE]);
+    expect(toggleSiteData(['Cache'], 'Cache', true)).toEqual(['Cache']);
   });
   it('should handle an expression without a list yet', () => {
-    expect(toggleSiteData(undefined, SiteDataType.CACHE, true)).toEqual([
-      SiteDataType.CACHE,
-    ]);
-    expect(toggleSiteData(undefined, SiteDataType.CACHE, false)).toEqual([]);
+    expect(toggleSiteData(undefined, 'Cache', true)).toEqual(['Cache']);
+    expect(toggleSiteData(undefined, 'Cache', false)).toEqual([]);
   });
 });

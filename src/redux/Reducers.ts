@@ -12,9 +12,8 @@
  */
 
 import { combineReducers } from 'redux';
-import { ReduxAction, ReduxConstants } from '../typings/ReduxConstants';
+import type { ReduxAction } from '../typings/ReduxConstants';
 import { initialState } from './State';
-import { ListType } from '../typings/Enums';
 
 // Tests if the expression already exists in the list
 const hasExpression = (
@@ -33,16 +32,16 @@ const newExpressionObject = (
     ? []
     : action.payload.cleanSiteData,
   id,
-  listType: !action.payload.listType ? ListType.WHITE : action.payload.listType,
+  listType: !action.payload.listType ? 'WHITE' : action.payload.listType,
 });
 
 // Sorting algorithm for the expression list.
 // Order is WHITE -> GREY -> Alphanumeric
 const sortExpressionAlgorithm = (a: Expression, b: Expression) => {
-  if (a.listType === ListType.WHITE && b.listType === ListType.GREY) {
+  if (a.listType === 'WHITE' && b.listType === 'GREY') {
     return -1;
   }
-  if (b.listType === ListType.WHITE && a.listType === ListType.GREY) {
+  if (b.listType === 'WHITE' && a.listType === 'GREY') {
     return 1;
   }
   return a.expression.localeCompare(b.expression);
@@ -53,7 +52,7 @@ export const expression = (
   action: ReduxAction,
 ): Expression => {
   switch (action.type) {
-    case ReduxConstants.UPDATE_EXPRESSION: {
+    case 'UPDATE_EXPRESSION': {
       if (state.id === action.payload.id) {
         return newExpressionObject(action, state.id);
       }
@@ -69,7 +68,7 @@ export const expressions = (
   action: ReduxAction,
 ): ReadonlyArray<Expression> => {
   switch (action.type) {
-    case ReduxConstants.ADD_EXPRESSION: {
+    case 'ADD_EXPRESSION': {
       if (hasExpression(state, action)) {
         return state;
       }
@@ -79,7 +78,7 @@ export const expressions = (
     }
 
     // Same result as one ADD_EXPRESSION per payload, sorted once.
-    case ReduxConstants.ADD_EXPRESSIONS: {
+    case 'ADD_EXPRESSIONS': {
       const known = new Set(state.map((expObj) => expObj.expression));
       const added: Expression[] = [];
       for (const payload of action.payload) {
@@ -91,7 +90,7 @@ export const expressions = (
       return [...state, ...added].sort(sortExpressionAlgorithm);
     }
 
-    case ReduxConstants.UPDATE_EXPRESSION: {
+    case 'UPDATE_EXPRESSION': {
       // Ignore an edit that would duplicate another expression in the list.
       if (
         state.some(
@@ -107,10 +106,10 @@ export const expressions = (
         .sort(sortExpressionAlgorithm);
     }
 
-    case ReduxConstants.REMOVE_EXPRESSION:
+    case 'REMOVE_EXPRESSION':
       return state.filter((expObj) => expObj.id !== action.payload.id);
 
-    case ReduxConstants.RESET_ALL:
+    case 'RESET_ALL':
       return [];
 
     default:
@@ -123,9 +122,9 @@ export const lists = (
   action: ReduxAction,
 ): StoreIdToExpressionList => {
   switch (action.type) {
-    case ReduxConstants.ADD_EXPRESSION:
-    case ReduxConstants.REMOVE_EXPRESSION:
-    case ReduxConstants.UPDATE_EXPRESSION: {
+    case 'ADD_EXPRESSION':
+    case 'REMOVE_EXPRESSION':
+    case 'UPDATE_EXPRESSION': {
       const newListObject = { ...state };
       newListObject[action.payload.storeId] = expressions(
         state[action.payload.storeId],
@@ -136,7 +135,7 @@ export const lists = (
       }
       return newListObject;
     }
-    case ReduxConstants.ADD_EXPRESSIONS: {
+    case 'ADD_EXPRESSIONS': {
       const byStore = new Map<string, Expression[]>();
       for (const payload of action.payload) {
         const batch = byStore.get(payload.storeId);
@@ -149,7 +148,7 @@ export const lists = (
       for (const [storeId, payload] of byStore) {
         const list = expressions(state[storeId], {
           payload,
-          type: ReduxConstants.ADD_EXPRESSIONS,
+          type: 'ADD_EXPRESSIONS',
         });
         if (list === state[storeId]) continue;
         if (newListObject === state) newListObject = { ...state };
@@ -157,14 +156,14 @@ export const lists = (
       }
       return newListObject;
     }
-    case ReduxConstants.REMOVE_LIST: {
+    case 'REMOVE_LIST': {
       const newListObject = { ...state };
       delete newListObject[action.payload.toString()];
       return newListObject;
     }
 
-    case ReduxConstants.CLEAR_EXPRESSIONS:
-    case ReduxConstants.RESET_ALL:
+    case 'CLEAR_EXPRESSIONS':
+    case 'RESET_ALL':
       return {};
 
     default:
@@ -177,7 +176,7 @@ export const settings = (
   action: ReduxAction,
 ): MapToSettingObject => {
   switch (action.type) {
-    case ReduxConstants.UPDATE_SETTING: {
+    case 'UPDATE_SETTING': {
       const newObject = {
         ...state,
       };
@@ -187,14 +186,14 @@ export const settings = (
       return newObject;
     }
 
-    case ReduxConstants.UPDATE_SETTINGS:
+    case 'UPDATE_SETTINGS':
       return {
         ...state,
         ...Object.fromEntries(action.payload.map((s) => [s.name, { ...s }])),
       };
 
-    case ReduxConstants.RESET_ALL:
-    case ReduxConstants.RESET_SETTINGS:
+    case 'RESET_ALL':
+    case 'RESET_SETTINGS':
       return initialState.settings;
 
     default:
@@ -207,10 +206,10 @@ export const cookieDeletedCounterTotal = (
   action: ReduxAction,
 ): number => {
   switch (action.type) {
-    case ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER:
+    case 'INCREMENT_COOKIE_DELETED_COUNTER':
       return state + action.payload;
-    case ReduxConstants.RESET_ALL:
-    case ReduxConstants.RESET_COOKIE_DELETED_COUNTER:
+    case 'RESET_ALL':
+    case 'RESET_COOKIE_DELETED_COUNTER':
       return 0;
     default:
       return state;
@@ -222,11 +221,11 @@ export const cookieDeletedCounterSession = (
   action: ReduxAction,
 ): number => {
   switch (action.type) {
-    case ReduxConstants.INCREMENT_COOKIE_DELETED_COUNTER:
+    case 'INCREMENT_COOKIE_DELETED_COUNTER':
       return state + action.payload;
-    case ReduxConstants.RESET_ALL:
-    case ReduxConstants.ON_STARTUP:
-    case ReduxConstants.RESET_COOKIE_DELETED_COUNTER:
+    case 'RESET_ALL':
+    case 'ON_STARTUP':
+    case 'RESET_COOKIE_DELETED_COUNTER':
       return 0;
     default:
       return state;
@@ -238,7 +237,7 @@ export const activityLog = (
   action: ReduxAction,
 ): ReadonlyArray<ActivityLog> => {
   switch (action.type) {
-    case ReduxConstants.ADD_ACTIVITY_LOG: {
+    case 'ADD_ACTIVITY_LOG': {
       if (
         Object.keys(action.payload.storeIds).length > 0 ||
         action.payload.siteDataCleaned
@@ -247,12 +246,12 @@ export const activityLog = (
       }
       return state;
     }
-    case ReduxConstants.REMOVE_ACTIVITY_LOG: {
+    case 'REMOVE_ACTIVITY_LOG': {
       return state.filter((log) => log.dateTime !== action.payload.dateTime);
     }
 
-    case ReduxConstants.RESET_ALL:
-    case ReduxConstants.CLEAR_ACTIVITY_LOG:
+    case 'RESET_ALL':
+    case 'CLEAR_ACTIVITY_LOG':
       return [];
     default:
       return state;
@@ -264,13 +263,13 @@ export const cache = (
   action: ReduxAction,
 ): Record<string, any> => {
   switch (action.type) {
-    case ReduxConstants.ADD_CACHE:
+    case 'ADD_CACHE':
       return {
         ...state,
         ...action.payload,
       };
 
-    case ReduxConstants.RESET_ALL:
+    case 'RESET_ALL':
       return {};
 
     default:

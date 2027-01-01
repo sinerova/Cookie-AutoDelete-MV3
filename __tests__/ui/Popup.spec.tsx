@@ -7,8 +7,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import * as CleanupService from '../../src/services/CleanupService';
 import { CADCOOKIENAME } from '../../src/services/Libs';
-import { ListType, SettingID } from '../../src/typings/Enums';
-import { ReduxConstants } from '../../src/typings/ReduxConstants';
 import App from '../../src/ui/popup/App';
 import * as popupLib from '../../src/ui/popup/popupLib';
 import {
@@ -74,7 +72,7 @@ describe('site header', () => {
         })}
       />,
       {
-        settings: { [SettingID.CONTEXTUAL_IDENTITIES]: contextualIdentities },
+        settings: { contextualIdentities: contextualIdentities },
         state: { cache: { ...FIREFOX, 'firefox-container-1': 'Work' } },
       },
     );
@@ -221,8 +219,8 @@ describe('toolbar', () => {
 
     fireEvent.click(screen.getByTitle('enableAutoDeleteText'));
     expect(dispatch).toHaveBeenLastCalledWith({
-      payload: { name: SettingID.ACTIVE_MODE, value: true },
-      type: ReduxConstants.UPDATE_SETTING,
+      payload: { name: 'activeMode', value: true },
+      type: 'UPDATE_SETTING',
     });
     expect(screen.getByTitle('disableAutoDeleteText').textContent).toBe(
       'autoDeleteEnabledText',
@@ -230,8 +228,8 @@ describe('toolbar', () => {
 
     fireEvent.click(screen.getByTitle('toggleNotificationText'));
     expect(dispatch).toHaveBeenLastCalledWith({
-      payload: { name: SettingID.NOTIFY_AUTO, value: false },
-      type: ReduxConstants.UPDATE_SETTING,
+      payload: { name: 'showNotificationAfterCleanup', value: false },
+      type: 'UPDATE_SETTING',
     });
     expect(screen.getByTitle('toggleNotificationText').textContent).toBe(
       'notificationDisabledText',
@@ -243,7 +241,7 @@ describe('toolbar', () => {
     fireEvent.click(screen.getByTitle('cookieCleanupText'));
     expect(dispatch).toHaveBeenCalledWith({
       payload: { greyCleanup: false, ignoreOpenTabs: false },
-      type: ReduxConstants.COOKIE_CLEANUP,
+      type: 'COOKIE_CLEANUP',
     });
     expect(flash).toHaveBeenCalledWith(cleanButtons(), true);
   });
@@ -299,7 +297,7 @@ describe('cleaning options', () => {
     fireEvent.click(screen.getByText('cleanIgnoringOpenTabsText'));
     expect(dispatch).toHaveBeenCalledWith({
       payload: { greyCleanup: false, ignoreOpenTabs: true },
-      type: ReduxConstants.COOKIE_CLEANUP,
+      type: 'COOKIE_CLEANUP',
     });
     await waitForCall(() =>
       expect(flash).toHaveBeenCalledWith(cleanButtons(), true),
@@ -349,13 +347,13 @@ describe('expressions', () => {
       {
         expression: '*.example.com',
         id: '1',
-        listType: ListType.WHITE,
+        listType: 'WHITE' as const,
         storeId: 'default',
       },
       {
         expression: 'other.org',
         id: '2',
-        listType: ListType.GREY,
+        listType: 'GREY' as const,
         storeId: 'default',
       },
     ],
@@ -375,15 +373,15 @@ describe('expressions', () => {
   });
 
   it.each([
-    ['toGreyListText', ListType.GREY],
-    ['toWhiteListText', ListType.WHITE],
+    ['toGreyListText', 'GREY'],
+    ['toWhiteListText', 'WHITE'],
   ])('%s adds the hostname of its row', (title, listType) => {
     const { dispatch } = renderPopup('https://example.com/');
     // Rows: example.com, *.example.com
     fireEvent.click(screen.getAllByTitle(title)[1]);
     expect(dispatch).toHaveBeenCalledWith({
       payload: { expression: '*.example.com', listType, storeId: 'default' },
-      type: ReduxConstants.ADD_EXPRESSION,
+      type: 'ADD_EXPRESSION',
     });
     expect(screen.getByDisplayValue('*.example.com')).toBeTruthy();
   });
@@ -394,10 +392,10 @@ describe('expressions', () => {
     expect(dispatch).toHaveBeenCalledWith({
       payload: {
         expression: 'file:///home/user/my\\-docs',
-        listType: ListType.WHITE,
+        listType: 'WHITE' as const,
         storeId: 'default',
       },
-      type: ReduxConstants.ADD_EXPRESSION,
+      type: 'ADD_EXPRESSION',
     });
   });
 });
