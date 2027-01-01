@@ -103,6 +103,17 @@ it('sends nothing more once the port is closed', async () => {
   expect(closing.background.postMessage).toHaveBeenCalledTimes(2);
 });
 
+it('gives up on a port that is closed before the first message', async () => {
+  const ports = createPorts();
+  ports.background.postMessage.mockImplementation(() => {
+    throw new Error('Attempt to postMessage on disconnected port');
+  });
+  accept(ports);
+  await settle();
+  addDelay(99);
+  expect(ports.background.postMessage).toHaveBeenCalledTimes(1);
+});
+
 it('connects again after the background was suspended, and catches up', async () => {
   jest.useFakeTimers();
   const [first, second] = [createPorts(), createPorts()];

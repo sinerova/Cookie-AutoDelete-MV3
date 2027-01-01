@@ -52,6 +52,7 @@ export const createBridge =
           last = state;
         } catch {
           // The port closed just before onDisconnect said so.
+          isClosed = true;
           stop?.();
         }
       };
