@@ -53,17 +53,21 @@ const readList = (storeId: string, raw: unknown): Expression[] =>
   });
 
 /**
- * A list for the private windows of another browser was imported, and becomes the one
- * of this browser. If there is one already, it decides, and the other stays unused.
+ * Saved or imported lists with their ids. One for the private windows of another
+ * browser is for those of this browser, unless they have a list of their own.
  */
+export const getSavedLists = (
+  raw: Record<string, unknown>,
+): [storeId: string, list: unknown][] =>
+  Object.entries(raw).flatMap(([savedId, list]) => {
+    const id = toOwnListId(savedId);
+    return id !== savedId && id in raw ? [] : [[id, list]];
+  });
+
 const readLists = (raw: Record<string, unknown>): Lists =>
   Object.fromEntries(
-    Object.entries(raw)
-      .map(([savedId, list]) => {
-        const ownId = toOwnListId(savedId);
-        const id = ownId in raw ? savedId : ownId;
-        return [id, readList(id, list)] as const;
-      })
+    getSavedLists(raw)
+      .map(([id, list]) => [id, readList(id, list)] as const)
       .filter(([, list]) => list.length > 0),
   );
 

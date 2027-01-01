@@ -123,11 +123,9 @@ describe.each([
     });
   });
 
-  it('never decides over the rules that there are', () => {
-    const lists = {
-      [other]: foreign,
-      [own]: [rule('*.com', 'GREY', { storeId: own })],
-    };
-    expect(read({ lists }).lists).toEqual(lists);
+  it('goes if there is one already, so it can never come back', () => {
+    const ownList = [rule('*.com', 'GREY', { storeId: own })];
+    const lists = { [other]: foreign, [own]: ownList };
+    expect(read({ lists }).lists).toEqual({ [own]: ownList });
   });
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { t } from '../../i18n';
-import { isRecord, readExpression } from '../../savedState';
+import { getSavedLists, isRecord, readExpression } from '../../savedState';
 import type { ExpressionDraft } from '../../types';
 import { parseExpressions } from '../expressionInput';
 import { readJson } from '../files';
@@ -12,7 +12,7 @@ export const importExpressions = async (
   const json = await readJson(file);
   const errors: string[] = [];
   const expressions: ExpressionDraft[] = [];
-  for (const [storeId, list] of Object.entries(isRecord(json) ? json : {})) {
+  for (const [storeId, list] of getSavedLists(isRecord(json) ? json : {})) {
     if (!Array.isArray(list)) {
       errors.push(`- ${t('importListNotArray', storeId)}`);
       continue;

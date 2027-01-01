@@ -315,6 +315,23 @@ describe('importing expressions', () => {
     ]);
   });
 
+  it.each([
+    [['firefox-private', 'private'], ['private']],
+    [['firefox-private'], ['firefox-private']],
+  ])('of the lists %p for private windows adds %p', async (ids, expected) => {
+    world.isChrome = true;
+    const { sent } = await open();
+    const lists = Object.fromEntries(
+      ids.map((storeId) => [storeId, [rule('a.com', 'WHITE', { storeId })]]),
+    );
+    await chooseFile('importURLSText', JSON.stringify(lists));
+    const [command] = sent();
+    expect(
+      command.type === 'addExpressions' &&
+        command.expressions.map(({ storeId }) => storeId),
+    ).toEqual(expected);
+  });
+
   it('adds nothing when it cannot be read', async () => {
     const { sent } = await open();
     await chooseFile('importURLSText', '{');
@@ -388,9 +405,7 @@ describe('more than one list', () => {
   it('shows the list of private windows in Chrome too', async () => {
     world.isChrome = true;
     const list = [inList('secret.com', 'private')];
-    // Another browser's list does nothing here.
-    const lists = { 'firefox-private': [rule('a.com')], private: list };
-    await renderPage(<Expressions />, {}, { lists });
+    await renderPage(<Expressions />, {}, { lists: { private: list } });
     await click(screen.getByText('privateListText'));
     expect(shown()).toEqual(['secret.com']);
   });
