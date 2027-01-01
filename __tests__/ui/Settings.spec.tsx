@@ -285,6 +285,28 @@ describe('importing settings', () => {
       'Error: importCoreSettingsFailed:  bogus',
     ],
     [
+      'has an entry that is no setting',
+      JSON.stringify({
+        settings: [
+          [SettingID.SITEDATA_EMPTY_ON_ENABLE, false],
+          { name: SettingID.CLEANUP_LOCALSTORAGE, value: true },
+        ],
+      }),
+      'settings.json',
+      'application/json',
+      'Error: importFileValidationFailed:  ["siteDataEmptyOnEnable",false]',
+    ],
+    [
+      'has a value of the wrong type',
+      exported(
+        { name: SettingID.CLEANUP_CACHE, value: 'false' },
+        { name: SettingID.ACTIVE_MODE, value: true },
+      ),
+      'settings.json',
+      'application/json',
+      'Error: importFileValidationFailed:  cacheCleanup ("false")',
+    ],
+    [
       'has no settings list',
       '{}',
       'settings.json',

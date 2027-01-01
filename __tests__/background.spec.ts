@@ -267,6 +267,15 @@ describe('background (MV3 lifecycle)', () => {
       });
     });
 
+    it('should do the start-up work again after a wake-up when its state could not be saved', async () => {
+      global.browser.storage.local.set.mockRejectedValue(new Error('full'));
+      await loadBackground({ sessionStarted: false });
+      global.browser.storage.local.set.mockReset();
+      expect(global.browser.storage.session.set).not.toHaveBeenCalledWith({
+        cadSessionStarted: true,
+      });
+    });
+
     it('should run icon, context menu, and container startup calls concurrently', async () => {
       let resolveIcon!: () => void;
       let resolveMenus!: () => void;

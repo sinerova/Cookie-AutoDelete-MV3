@@ -58,6 +58,30 @@ describe('validateSettings', () => {
     );
   });
 
+  it('should add a missing setting when there is also an unknown one', () => {
+    const settings: { [name: string]: Setting } = { ...initialState.settings };
+    delete settings[SettingID.CLEAN_DELAY];
+    const store = createStore({
+      ...initialState,
+      settings: { ...settings, newer: { name: 'newer', value: true } },
+    });
+    store.dispatch(validateSettings());
+    expect(store.getState().settings[SettingID.CLEAN_DELAY]).toEqual(
+      initialState.settings[SettingID.CLEAN_DELAY],
+    );
+  });
+
+  it.each([
+    [SettingID.CLEANUP_CACHE, 'false', false],
+    [SettingID.STAT_LOGGING, 0, true],
+    [SettingID.NOTIFY_DURATION, '5', 5],
+    [SettingID.NOTIFY_DURATION, '', 3],
+  ])('should repair %s when it is %p', (name, value, expected) => {
+    expect(settingsAfterValidation({ [name]: value })[name].value).toBe(
+      expected,
+    );
+  });
+
   it('should turn off settings that cannot work in Chrome', () => {
     const settings = settingsAfterValidation(
       {
@@ -75,6 +99,10 @@ describe('validateSettings', () => {
       {
         [SettingID.CONTEXT_MENUS]: true,
         [SettingID.CONTEXTUAL_IDENTITIES]: true,
+        [SettingID.CLEANUP_CACHE]: true,
+        [SettingID.CLEANUP_INDEXEDDB]: true,
+        [SettingID.CLEANUP_LOCALSTORAGE]: true,
+        [SettingID.CLEANUP_SERVICEWORKERS]: true,
         [SettingID.NUM_COOKIES_ICON]: true,
       },
       { browserDetect: browserName.Firefox, platformOs: 'android' },
@@ -82,6 +110,10 @@ describe('validateSettings', () => {
     expect(settings[SettingID.CONTEXT_MENUS].value).toBe(false);
     expect(settings[SettingID.CONTEXTUAL_IDENTITIES].value).toBe(false);
     expect(settings[SettingID.NUM_COOKIES_ICON].value).toBe(false);
+    expect(settings[SettingID.CLEANUP_CACHE].value).toBe(false);
+    expect(settings[SettingID.CLEANUP_INDEXEDDB].value).toBe(false);
+    expect(settings[SettingID.CLEANUP_LOCALSTORAGE].value).toBe(false);
+    expect(settings[SettingID.CLEANUP_SERVICEWORKERS].value).toBe(false);
   });
 });
 

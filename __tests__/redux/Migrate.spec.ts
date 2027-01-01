@@ -70,6 +70,36 @@ describe('Migrate', () => {
       ]);
     });
 
+    it('should trim the spaces that an edit could leave around an expression', () => {
+      const lists = {
+        default: [{ expression: ' 10.0.0.0/8 ', id: '1' }],
+      } as unknown as State['lists'];
+      expect(sanitizeState({ lists }).lists?.default).toEqual([
+        { expression: '10.0.0.0/8', id: '1' },
+      ]);
+    });
+
+    it.each([7, null, {}])(
+      'should not lose the rest over the expression %p',
+      (expression) => {
+        const settings = initialState.settings;
+        const lists = {
+          default: [
+            { expression, id: '1' },
+            { expression: 'a.com', id: '2' },
+          ],
+        } as unknown as State['lists'];
+        expect(sanitizeState({ lists, settings })).toEqual({ lists, settings });
+      },
+    );
+
+    it('should keep the other expressions when one is damaged', () => {
+      const lists = {
+        default: [{ id: '1' }, { expression: 'a.com', id: '2' }],
+      } as unknown as State['lists'];
+      expect(sanitizeState({ lists }).lists).toEqual(lists);
+    });
+
     it('should not change the state it was given', () => {
       const lists = {
         default: [{ cleanLocalStorage: false, expression: 'a', id: '1' }],

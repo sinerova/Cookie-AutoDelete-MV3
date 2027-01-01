@@ -20,7 +20,7 @@ import {
   updateSetting,
   updateSettings,
 } from '../../../redux/Actions';
-import { isObsoleteSetting } from '../../../redux/Migrate';
+import { isObsoleteSetting, readSettingValue } from '../../../redux/Migrate';
 import { initialState } from '../../../redux/State';
 import {
   cadLog,
@@ -134,12 +134,25 @@ class Settings extends React.Component<SettingProps> {
           );
           return;
         }
+        const damaged = (jsonImport.settings as unknown[]).filter(
+          (s) => typeof (s as Setting | null)?.name !== 'string',
+        );
+        if (damaged.length > 0) {
+          this.setError(
+            new Error(
+              `${browser.i18n.getMessage(
+                'importFileValidationFailed',
+              )}:  ${damaged.map((s) => JSON.stringify(s)).join(', ')}`,
+            ),
+          );
+          return;
+        }
         // from { name, value } to name:{ name, value }
         // Settings removed in 4.0.0 are skipped so older exports still import.
         const newSettings: MapToSettingObject = (
           jsonImport.settings as unknown as Setting[]
         ).reduce((a: { [k: string]: Setting }, c: Setting) => {
-          if (c && typeof c.name === 'string' && !isObsoleteSetting(c.name)) {
+          if (!isObsoleteSetting(c.name)) {
             a[c.name] = c;
           }
           return a;
@@ -154,6 +167,23 @@ class Settings extends React.Component<SettingProps> {
               `${browser.i18n.getMessage(
                 'importCoreSettingsFailed',
               )}:  ${unknownKeys.join(', ')}`,
+            ),
+          );
+          return;
+        }
+        const invalid = settingKeys.filter(
+          (key) => readSettingValue(key, newSettings[key].value) === undefined,
+        );
+        if (invalid.length > 0) {
+          this.setError(
+            new Error(
+              `${browser.i18n.getMessage(
+                'importFileValidationFailed',
+              )}:  ${invalid
+                .map(
+                  (key) => `${key} (${JSON.stringify(newSettings[key].value)})`,
+                )
+                .join(', ')}`,
             ),
           );
           return;

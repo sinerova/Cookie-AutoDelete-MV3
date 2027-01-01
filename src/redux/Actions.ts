@@ -44,6 +44,7 @@ import {
   UPDATE_SETTING,
   UPDATE_SETTINGS,
 } from '../typings/ReduxConstants';
+import { readSettingValue } from './Migrate';
 import { initialState } from './State';
 import { ListType, SettingID } from '../typings/Enums';
 
@@ -284,97 +285,53 @@ export const resetAll = (): RESET_ALL => ({
   type: ReduxConstants.RESET_ALL,
 });
 
-// Validates the setting object and adds missing settings if it doesn't already exist in the initialState
+/** Settings that cannot work on this platform. */
+const unusableSettings = (cache: CacheMap): SettingID[] => {
+  if (isChrome(cache)) return [SettingID.CONTEXTUAL_IDENTITIES];
+  if (!isFirefoxAndroid(cache)) return [];
+  return [
+    SettingID.NUM_COOKIES_ICON,
+    SettingID.CLEANUP_CACHE,
+    SettingID.CLEANUP_INDEXEDDB,
+    SettingID.CLEANUP_LOCALSTORAGE,
+    SettingID.CLEANUP_SERVICEWORKERS,
+    SettingID.CONTEXTUAL_IDENTITIES,
+    SettingID.CONTEXT_MENUS,
+  ];
+};
+
+/**
+ * Adds missing settings and repairs values that cannot be right, with at most one
+ * state update.
+ */
 export const validateSettings: ActionCreator<
   ThunkAction<void, State, null, ReduxAction>
 > = () => (dispatch, getState) => {
   const { cache, settings } = getState();
-  const initialSettings = initialState.settings;
-  const settingKeys = Object.keys(settings);
-  const initialSettingKeys = Object.keys(initialSettings);
-
-  settingKeys.forEach((k) => {
-    // Properties in a individual setting do not match up.  Repopulate from the default one and reuse existing value
-    if (
-      initialSettings[k] !== undefined &&
-      Object.keys(settings[k]).length !== Object.keys(initialSettings[k]).length
-    ) {
-      dispatch({
-        payload: {
-          ...initialSettings[k],
-          value: settings[k].value,
-        },
-        type: ReduxConstants.UPDATE_SETTING,
-      });
-    }
-  });
-
-  // Missing a setting
-  if (settingKeys.length !== initialSettingKeys.length) {
-    initialSettingKeys.forEach((k) => {
-      if (settings[k] === undefined) {
-        dispatch({
-          payload: initialSettings[k],
-          type: ReduxConstants.UPDATE_SETTING,
-        });
-      }
-    });
+  const valid: { [name: string]: Setting['value'] } = {};
+  for (const { name, value } of Object.values(initialState.settings)) {
+    valid[name] = readSettingValue(name, settings[name]?.value) ?? value;
   }
+  for (const id of unusableSettings(cache)) valid[id] = false;
+  // Keep the autoclean delay between 1 second and 2147483 seconds (the largest
+  // signed 32-bit number of milliseconds).
+  valid[SettingID.CLEAN_DELAY] = Math.min(
+    Math.max(Number(valid[SettingID.CLEAN_DELAY]), 1),
+    2147483,
+  );
+  // Without the cookie count in the badge, the icon color has to show the list.
+  if (!valid[SettingID.NUM_COOKIES_ICON])
+    valid[SettingID.KEEP_DEFAULT_ICON] = false;
 
-  function disableSettingIfTrue(s: Setting) {
-    if (s && s.value) {
-      dispatch({
-        payload: {
-          ...s,
-          value: false,
-        },
-        type: ReduxConstants.UPDATE_SETTING,
-      });
-    }
-  }
-
-  // Settings that cannot work on this platform. Read the state again so the
-  // defaults added above are included.
-  const unusable: SettingID[] = [];
-  if (isChrome(cache)) {
-    unusable.push(SettingID.CONTEXTUAL_IDENTITIES);
-  }
-  if (isFirefoxAndroid(cache)) {
-    unusable.push(
-      SettingID.NUM_COOKIES_ICON,
-      SettingID.CLEANUP_LOCALSTORAGE,
-      SettingID.CONTEXTUAL_IDENTITIES,
-      SettingID.CONTEXT_MENUS,
-    );
-  }
-  const withDefaults = getState().settings;
-  unusable.forEach((id) => disableSettingIfTrue(withDefaults[id]));
-
-  const currentSettings = getState().settings;
-
-  // Keep the autoclean delay between 1 second and 2147483 seconds (the
-  // largest signed 32-bit number of milliseconds); reset it if not a number.
-  const cleanDelay = Number(currentSettings[SettingID.CLEAN_DELAY].value);
-  const validDelay = Number.isNaN(cleanDelay)
-    ? initialSettings[SettingID.CLEAN_DELAY].value
-    : Math.min(Math.max(cleanDelay, 1), 2147483);
-  if (validDelay !== cleanDelay) {
-    dispatch({
-      payload: {
-        name: SettingID.CLEAN_DELAY,
-        value: validDelay,
-      },
-      type: ReduxConstants.UPDATE_SETTING,
-    });
-  }
-
-  // If show cookie count in badge is disabled, force change icon color instead
-  if (
-    !currentSettings[SettingID.NUM_COOKIES_ICON].value &&
-    currentSettings[SettingID.KEEP_DEFAULT_ICON].value
-  ) {
-    disableSettingIfTrue(currentSettings[SettingID.KEEP_DEFAULT_ICON]);
-  }
+  const payload = Object.entries(valid)
+    .filter(([name, value]) => {
+      const setting = settings[name];
+      // Other versions stored more properties than these two.
+      return setting?.value !== value || Object.keys(setting).length !== 2;
+    })
+    .map(([name, value]) => ({ name, value }));
+  if (payload.length > 0)
+    dispatch({ payload, type: ReduxConstants.UPDATE_SETTINGS });
 };
 
 export const cookieCleanupUI = (

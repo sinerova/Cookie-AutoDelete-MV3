@@ -39,6 +39,11 @@ export default class SettingService extends StoreUser {
   }
 
   public static onSettingsChange(): Promise<void> {
+    // First, so that nothing acts on a value that is wrong or cannot work here. A
+    // correction changes the store, which calls this again with the right values.
+    if (StoreUser.store.getState().settings !== SettingService.current) {
+      StoreUser.store.dispatch(validateSettings());
+    }
     const previous = SettingService.current;
     const { lists, settings } = StoreUser.store.getState();
     const listsChanged = lists !== SettingService.currentLists;
@@ -46,7 +51,7 @@ export default class SettingService extends StoreUser {
     // Most state changes (cookie counters, activity log, ...) touch neither.
     if (settings === previous) {
       // A changed list (also by a reset or an import) can change the icon.
-      if (!listsChanged) return Promise.resolve();
+      if (!listsChanged) return SettingService.queue;
       return SettingService.enqueue(() =>
         checkIfProtected(StoreUser.store.getState()),
       );
@@ -175,9 +180,6 @@ export default class SettingService extends StoreUser {
     }
 
     await checkIfProtected(StoreUser.store.getState());
-
-    // Validate Settings Again
-    StoreUser.store.dispatch(validateSettings());
 
     // What is cleaned may have changed, also for the pages that are open.
     await rememberOpenTabs(StoreUser.store.getState());

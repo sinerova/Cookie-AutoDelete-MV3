@@ -242,8 +242,8 @@ export const cleanCookies = async (
         () => cookieRemove,
       );
       try {
-        await browser.cookies.remove(cookieRemove);
-        return true;
+        // Browsers answer null when the cookie was already gone.
+        return (await browser.cookies.remove(cookieRemove)) !== null;
       } catch (e: unknown) {
         errors.push(e);
         return false;
@@ -410,8 +410,11 @@ export const clearSiteDataForThisDomain = async (
     if (port) domains.push(isChrome(state.cache) ? origin : host);
   }
   if (siteData === 'All') {
+    const types = SITEDATATYPES.filter(
+      (sd) => !(tab.incognito && sd === SiteDataType.INDEXEDDB),
+    );
     const removed = await Promise.all(
-      SITEDATATYPES.map((sd) =>
+      types.map((sd) =>
         removeSiteData(
           state,
           sd,
@@ -424,9 +427,9 @@ export const clearSiteDataForThisDomain = async (
       ),
     );
     // removeSiteData() has already reported the types that failed.
-    const siteDataCleaned = SITEDATATYPES.filter((_, i) => removed[i]).map(
-      (sd) => browser.i18n.getMessage(`${siteDataToBrowser(sd)}Text`),
-    );
+    const siteDataCleaned = types
+      .filter((_, i) => removed[i])
+      .map((sd) => browser.i18n.getMessage(`${siteDataToBrowser(sd)}Text`));
     if (siteDataCleaned.length === 0) return false;
     // To consolidate the notification shown, we do it out here.
     notifyManual(
@@ -912,12 +915,9 @@ export const cleanCookiesOperation = async (
         );
       }
       for (const obj of isSafeToCleanObjects) {
-        // A site can be open while a cookie it set on another page is cleaned.
-        // Its site data stays.
-        if (
-          obj.cleanCookie &&
-          hasOpenTabDomain(openTabDomains[id], obj.cookie.mainDomain)
-        ) {
+        // A site can be open while a cookie it set on another page is cleaned or
+        // kept by a rule. Its site data stays.
+        if (hasOpenTabDomain(openTabDomains[id], obj.cookie.mainDomain)) {
           continue;
         }
         nonPrivateSafeToCleanObjects.push(obj);
